@@ -221,8 +221,8 @@
   color: var(--colorNeutralForeground3);
 }
 
-/* Markdown 里直接写 <video>/<audio>/<media-player> 时统一圆角 */
-.prose :where(video, audio, media-player) {
+/* Markdown 里直接写 <video>/<audio>，或内嵌播放器自定义元素时统一圆角 */
+.prose :where(video, audio, video-player, audio-player) {
   width: 100%;
   border-radius: var(--borderRadiusXLarge);
   overflow: hidden;
