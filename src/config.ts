@@ -12,7 +12,7 @@ export const SITE = {
   lang: 'zh-CN',
   /** 社交链接，填了才显示 */
   links: {
-    github: 'https://github.com/',
+    github: 'https://github.com/aeon20071/Pirrorism_Blog',
     rss: '/rss.xml',
   },
 } as const;
