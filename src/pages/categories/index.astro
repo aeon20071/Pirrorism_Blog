@@ -1,0 +1,33 @@
+---
+/** 分类总览：列出所有分类及文章数。 */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getCategories } from '@/lib/posts';
+import { categoryUrl } from '@/lib/url';
+
+const categories = await getCategories();
+---
+
+<BaseLayout title="分类" description="按分类浏览文章">
+  <div class="content-width py-xl">
+    <h1 class="text-title2 font-semibold text-fg1">分类</h1>
+    <p class="mt-s text-body1 text-fg2">共 {categories.length} 个分类</p>
+
+    <ul class="mt-xl grid gap-m sm:grid-cols-2 lg:grid-cols-3">
+      {
+        categories.map(([name, posts]) => (
+          <li>
+            <a
+              href={categoryUrl(name)}
+              class="flex items-center justify-between gap-m rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8"
+            >
+              <span class="text-subtitle2 font-semibold text-fg1">{name}</span>
+              <span class="rounded-full bg-subtle px-s py-xxs text-caption1 text-fg3">
+                {posts.length} 篇
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</BaseLayout>

@@ -1,0 +1,178 @@
+/*
+ * theme.css — 把 Fluent 2 官方 token 映射成 Tailwind 工具类
+ *
+ * 结构：
+ *   fluent-tokens.css  原始 token（--colorNeutralBackground1 …，官方 camelCase）
+ *   theme.css         语义化映射（--color-canvas → --colorNeutralBackground1 …）
+ *   base.css          页面基础样式、Acrylic / Mica 材质
+ *   prose.css         Markdown 正文排版
+ *
+ * 用 @theme inline 而不是 @theme：inline 会让工具类直接输出
+ * `var(--colorNeutralBackground1)`，而不是先包一层自定义属性，
+ * 这样 html.dark 切换时值能正确跟着变。
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  /* ───────────── 背景 ───────────── */
+  --color-canvas: var(--colorNeutralBackground1); /* 页面画布 */
+  --color-layer: var(--colorNeutralBackground2); /* 次级层 */
+  --color-layer-alt: var(--colorNeutralBackground3); /* 更深的层 */
+  --color-card: var(--colorNeutralCardBackground); /* 卡片 */
+  --color-card-hover: var(--colorNeutralCardBackgroundHover);
+  --color-card-pressed: var(--colorNeutralCardBackgroundPressed);
+  --color-subtle: var(--colorSubtleBackground);
+  --color-subtle-hover: var(--colorSubtleBackgroundHover);
+  --color-subtle-pressed: var(--colorSubtleBackgroundPressed);
+  --color-inverted: var(--colorNeutralBackgroundInverted);
+  --color-overlay: var(--colorBackgroundOverlay); /* 弹窗遮罩 */
+
+  /* ───────────── 品牌 ───────────── */
+  --color-brand: var(--colorBrandBackground);
+  --color-brand-hover: var(--colorBrandBackgroundHover);
+  --color-brand-pressed: var(--colorBrandBackgroundPressed);
+  --color-brand-tint: var(--colorBrandBackground2); /* 浅品牌底色 */
+  --color-brand-tint-hover: var(--colorBrandBackground2Hover);
+  --color-compound-brand: var(--colorCompoundBrandBackground);
+  --color-compound-brand-hover: var(--colorCompoundBrandBackgroundHover);
+
+  /* ───────────── 文本 ───────────── */
+  --color-fg1: var(--colorNeutralForeground1); /* 主文本 */
+  --color-fg2: var(--colorNeutralForeground2); /* 次要文本 */
+  --color-fg3: var(--colorNeutralForeground3); /* 辅助/图标 */
+  --color-fg4: var(--colorNeutralForeground4); /* 占位/禁用 */
+  --color-fg-disabled: var(--colorNeutralForegroundDisabled);
+  --color-fg-brand: var(--colorBrandForeground1);
+  --color-fg-brand-hover: var(--colorBrandForeground2Hover);
+  --color-fg-link: var(--colorBrandForegroundLink);
+  --color-fg-link-hover: var(--colorBrandForegroundLinkHover);
+  --color-fg-on-brand: var(--colorNeutralForegroundOnBrand);
+  --color-fg-inverted: var(--colorNeutralForegroundInverted);
+
+  /* ───────────── 描边 ───────────── */
+  --color-stroke1: var(--colorNeutralStroke1); /* 卡片/分隔线 */
+  --color-stroke2: var(--colorNeutralStroke2); /* 控件描边 */
+  --color-stroke-subtle: var(--colorNeutralStrokeSubtle);
+  --color-stroke-accessible: var(--colorNeutralStrokeAccessible);
+  --color-stroke-brand: var(--colorBrandStroke1);
+  --color-stroke-focus: var(--colorStrokeFocus2); /* 焦点环 */
+
+  /* ───────────── 状态色 ───────────── */
+  --color-success-bg: var(--colorStatusSuccessBackground1);
+  --color-success-fg: var(--colorStatusSuccessForeground1);
+  --color-warning-bg: var(--colorStatusWarningBackground1);
+  --color-warning-fg: var(--colorStatusWarningForeground1);
+  --color-danger-bg: var(--colorStatusDangerBackground1);
+  --color-danger-fg: var(--colorStatusDangerForeground1);
+
+  /* ───────────── 圆角（Fluent 2 Shape） ───────────── */
+  --radius-none: var(--borderRadiusNone); /* 0 */
+  --radius-sm: var(--borderRadiusSmall); /* 2px  小控件 */
+  --radius-md: var(--borderRadiusMedium); /* 4px  按钮/输入框 */
+  --radius-lg: var(--borderRadiusLarge); /* 6px  标签 */
+  --radius-xl: var(--borderRadiusXLarge); /* 8px  卡片 */
+  --radius-2xl: var(--borderRadius2XLarge); /* 12px 浮层 */
+  --radius-3xl: var(--borderRadius3XLarge); /* 16px 对话框 */
+  --radius-full: var(--borderRadiusCircular); /* 9999px */
+
+  /* ───────────── 阴影（Fluent 2 Elevation） ───────────── */
+  --shadow-2: var(--shadow2); /* 卡片静止态 */
+  --shadow-4: var(--shadow4);
+  --shadow-8: var(--shadow8); /* 卡片悬浮 */
+  --shadow-16: var(--shadow16); /* 下拉/悬浮卡 */
+  --shadow-28: var(--shadow28); /* 抽屉/浮层 */
+  --shadow-64: var(--shadow64); /* 对话框 */
+  --shadow-2-brand: var(--shadow2Brand);
+  --shadow-8-brand: var(--shadow8Brand);
+
+  /* ───────────── 间距（Fluent 2 Spacing） ───────────── */
+  --spacing-xxs: var(--spacingHorizontalXXS); /* 2px */
+  --spacing-xs: var(--spacingHorizontalXS); /* 4px */
+  --spacing-s-nudge: var(--spacingHorizontalSNudge); /* 6px */
+  --spacing-s: var(--spacingHorizontalS); /* 8px */
+  --spacing-m-nudge: var(--spacingHorizontalMNudge); /* 10px */
+  --spacing-m: var(--spacingHorizontalM); /* 12px */
+  --spacing-l: var(--spacingHorizontalL); /* 16px */
+  --spacing-xl: var(--spacingHorizontalXL); /* 20px */
+  --spacing-xxl: var(--spacingHorizontalXXL); /* 24px */
+  --spacing-xxxl: var(--spacingHorizontalXXXL); /* 32px */
+
+  /* ───────────── 字体 ───────────── */
+  --font-sans: var(--fontFamilyBase);
+  --font-mono: var(--fontFamilyMonospace);
+  --font-numeric: var(--fontFamilyNumeric);
+
+  --font-weight-regular: var(--fontWeightRegular); /* 400 */
+  --font-weight-medium: var(--fontWeightMedium); /* 500 */
+  --font-weight-semibold: var(--fontWeightSemibold); /* 600 */
+  --font-weight-bold: var(--fontWeightBold); /* 700 */
+
+  /* ───────────── 字号 + 行高（Fluent 2 Typography Ramp） ─────────────
+   * 名称与 @fluentui/tokens 的 typographyStyles 一一对应，括号内是 字号/行高。
+   * 用法：text-body1 / font-weight-semibold
+   */
+  --text-caption2: var(--fontSizeBase100); /* 10/14 */
+  --text-caption2--line-height: var(--lineHeightBase100);
+  --text-caption1: var(--fontSizeBase200); /* 12/16 */
+  --text-caption1--line-height: var(--lineHeightBase200);
+  --text-body1: var(--fontSizeBase300); /* 14/20 */
+  --text-body1--line-height: var(--lineHeightBase300);
+  --text-body2: var(--fontSizeBase400); /* 16/22 */
+  --text-body2--line-height: var(--lineHeightBase400);
+  --text-subtitle2: var(--fontSizeBase400); /* 16/22 · semibold */
+  --text-subtitle2--line-height: var(--lineHeightBase400);
+  --text-subtitle1: var(--fontSizeBase500); /* 20/28 · semibold */
+  --text-subtitle1--line-height: var(--lineHeightBase500);
+  --text-title3: var(--fontSizeBase600); /* 24/32 · semibold */
+  --text-title3--line-height: var(--lineHeightBase600);
+  --text-title2: var(--fontSizeHero700); /* 28/36 · semibold */
+  --text-title2--line-height: var(--lineHeightHero700);
+  --text-title1: var(--fontSizeHero800); /* 32/40 · semibold */
+  --text-title1--line-height: var(--lineHeightHero800);
+  --text-large-title: var(--fontSizeHero900); /* 40/52 · semibold */
+  --text-large-title--line-height: var(--lineHeightHero900);
+  --text-display: var(--fontSizeHero1000); /* 68/92 · semibold */
+  --text-display--line-height: var(--lineHeightHero1000);
+
+  /* ───────────── 动效（Fluent 2 Motion） ─────────────
+   * ease-* 来自 --ease-* 命名空间；
+   * 时长 Tailwind v4 没有对应命名空间，直接用 duration-150 / 200 / 300
+   * （分别对应 --durationFast / --durationNormal / --durationSlow）。
+   */
+  --ease-fluent: var(--curveEasyEase);
+  --ease-fluent-max: var(--curveEasyEaseMax);
+  --ease-decelerate: var(--curveDecelerateMid);
+  --ease-accelerate: var(--curveAccelerateMid);
+}
+
+/* ───────────── 本地化覆盖 ─────────────
+ * 官方 fontFamilyBase 只有西文字体，中文会掉到系统默认衬线体，这里补上中文回退。
+ * 想换字体只改这两行。
+ */
+:root {
+  --fontFamilyBase:
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont,
+    'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'Noto Sans SC', Roboto, 'Helvetica Neue', sans-serif;
+
+  --fontFamilyMonospace:
+    'Cascadia Code', 'JetBrains Mono', Consolas, 'Sarasa Mono SC',
+    'Noto Sans Mono CJK SC', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ───────────── 换品牌色（可选） ─────────────
+ * Fluent 2 默认品牌色是 #0f6cbd 蓝。品牌色是「主题级」变量，
+ * 换色时要把 brand 相关 token 一起覆盖，否则前景/描边会不协调。
+ * 从 https://fluent2.microsoft.design/color 生成对应色阶后填进来。
+ *
+ * :root {
+ *   --colorBrandBackground: #your-brand;
+ *   --colorBrandBackgroundHover: #...;
+ *   --colorBrandBackgroundPressed: #...;
+ *   --colorBrandBackground2: #...;
+ *   --colorBrandForeground1: #...;
+ *   --colorBrandForegroundLink: #...;
+ *   --colorCompoundBrandBackground: #...;
+ * }
+ */

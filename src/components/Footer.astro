@@ -1,0 +1,26 @@
+---
+/** 页脚：版权、社交链接、构建信息。 */
+import { SITE } from '@/config';
+import { asset } from '@/lib/url';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-xxxl border-t border-stroke-subtle">
+  <div
+    class="content-width flex flex-col gap-s py-xl text-caption1 text-fg3 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <p>© {year} {SITE.author} · {SITE.title}</p>
+
+    <nav aria-label="页脚链接" class="flex items-center gap-l">
+      {
+        SITE.links.github && (
+          <a href={SITE.links.github} target="_blank" rel="noopener noreferrer" class="no-underline hover:underline">
+            GitHub
+          </a>
+        )
+      }
+      <a href={asset(SITE.links.rss)} class="no-underline hover:underline">RSS</a>
+    </nav>
+  </div>
+</footer>

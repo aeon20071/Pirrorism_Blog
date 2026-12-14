@@ -1,0 +1,238 @@
+---
+/**
+ * 站内搜索弹窗（Pagefind）。
+ *
+ * 工作方式：Pagefind 在 `npm run build` 之后对 dist/ 生成静态索引（public/pagefind/），
+ * 前端用 /pagefind/pagefind.js 的 JS API 检索。这里自己写 UI 而不是用 Pagefind 自带的
+ * pagefind-ui.js，是为了让它跟 Fluent 2 的材质、圆角、配色保持一致。
+ *
+ * 注意：索引只在构建后存在。`npm run dev` 下打开搜索会看到「索引未生成」的提示，
+ * 这是预期行为 —— 要测搜索请用 `npm run build && npm run preview`。
+ */
+import { url } from '@/lib/url';
+
+const pagefindEntry = url('pagefind/pagefind.js');
+const base = import.meta.env.BASE_URL;
+---
+
+<dialog
+  id="search-dialog"
+  data-pagefind-ignore
+  data-pagefind-url={pagefindEntry}
+  data-base={base}
+  aria-label="站内搜索"
+  class="m-auto w-[min(44rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100dvh-4rem))] overflow-hidden rounded-3xl border border-stroke1 bg-transparent p-0 text-fg1 shadow-64 backdrop:bg-overlay backdrop:backdrop-blur-xs"
+>
+  <div class="acrylic flex max-h-[min(36rem,calc(100dvh-4rem))] flex-col">
+    <!-- 输入区 -->
+    <div class="flex items-center gap-s border-b border-stroke-subtle px-l py-m">
+      <svg
+        class="size-5 shrink-0 text-fg3"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        aria-hidden="true"
+      >
+        <circle cx="9" cy="9" r="5.5"></circle>
+        <path d="M13.2 13.2 17 17" stroke-linecap="round"></path>
+      </svg>
+
+      <input
+        id="search-input"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="搜索文章标题与正文…"
+        aria-label="搜索文章标题与正文"
+        class="w-full bg-transparent text-body2 text-fg1 outline-none placeholder:text-fg4"
+      />
+
+      <button
+        type="button"
+        data-search-close
+        class="shrink-0 rounded-md border border-stroke-subtle px-s py-xxs text-caption1 text-fg3 transition-colors hover:bg-subtle-hover hover:text-fg1"
+      >
+        Esc
+      </button>
+    </div>
+
+    <!-- 状态提示 -->
+    <p
+      id="search-status"
+      role="status"
+      aria-live="polite"
+      class="px-l pt-s text-caption1 text-fg3 empty:hidden"
+    >
+    </p>
+
+    <!-- 结果列表 -->
+    <ul id="search-results" class="flex-1 overflow-y-auto px-s pb-s"></ul>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#search-dialog');
+  const input = document.querySelector<HTMLInputElement>('#search-input');
+  const statusEl = document.querySelector<HTMLElement>('#search-status');
+  const listEl = document.querySelector<HTMLUListElement>('#search-results');
+
+  const PAGEFIND_URL = dialog?.dataset.pagefindUrl ?? '/pagefind/pagefind.js';
+  const BASE = dialog?.dataset.base ?? '/';
+
+  type PagefindResult = {
+    data: () => Promise<{
+      url: string;
+      excerpt: string;
+      meta: { title?: string; category?: string };
+    }>;
+  };
+  type Pagefind = {
+    options: (opts: Record<string, unknown>) => Promise<void>;
+    search: (query: string) => Promise<{ results: PagefindResult[] }>;
+  };
+
+  let pagefind: Pagefind | null = null;
+  let loading: Promise<Pagefind> | null = null;
+  let latestToken = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function loadPagefind(): Promise<Pagefind> {
+    if (pagefind) return Promise.resolve(pagefind);
+    loading ??= import(/* @vite-ignore */ PAGEFIND_URL).then(async (mod: Pagefind) => {
+      const opts: Record<string, unknown> = { excerptLength: 28 };
+      // 部署到子路径时，索引里存的是相对根的 URL，需要把 base 补回去
+      if (BASE !== '/') opts.baseUrl = BASE;
+      await mod.options(opts);
+      pagefind = mod;
+      return mod;
+    });
+    return loading;
+  }
+
+  /** 只保留 <mark>，去掉 Pagefind 摘要里可能出现的其它标签 */
+  function sanitizeExcerpt(html: string): string {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    tpl.content.querySelectorAll('*').forEach((el) => {
+      if (el.tagName !== 'MARK') el.replaceWith(...el.childNodes);
+    });
+    return tpl.innerHTML;
+  }
+
+  function render(
+    items: { url: string; excerpt: string; meta: { title?: string; category?: string } }[],
+  ) {
+    if (!listEl) return;
+    listEl.replaceChildren(
+      ...items.map((item) => {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = item.url;
+        link.className =
+          'block rounded-lg px-m py-s no-underline transition-colors hover:bg-subtle-hover';
+
+        const title = document.createElement('p');
+        title.className = 'text-body1 font-semibold text-fg1';
+        title.textContent = item.meta.title ?? item.url;
+
+        const excerpt = document.createElement('p');
+        excerpt.className = 'mt-xxs text-caption1 leading-relaxed text-fg3';
+        excerpt.innerHTML = sanitizeExcerpt(item.excerpt);
+
+        link.append(title, excerpt);
+        if (item.meta.category) {
+          const badge = document.createElement('span');
+          badge.className = 'mt-xs inline-block text-caption2 text-fg-brand';
+          badge.textContent = item.meta.category;
+          link.append(badge);
+        }
+
+        li.append(link);
+        return li;
+      }),
+    );
+  }
+
+  async function run(query: string) {
+    const token = ++latestToken;
+    const setStatus = (text: string) => {
+      if (statusEl) statusEl.textContent = text;
+    };
+
+    if (!query.trim()) {
+      listEl?.replaceChildren();
+      setStatus('');
+      return;
+    }
+
+    setStatus('搜索中…');
+
+    let pf: Pagefind;
+    try {
+      pf = await loadPagefind();
+    } catch {
+      setStatus('搜索索引还没生成。运行 npm run build && npm run preview 后再试。');
+      listEl?.replaceChildren();
+      return;
+    }
+
+    const res = await pf.search(query);
+    if (token !== latestToken) return; // 输入已经更新，丢弃这次结果
+
+    if (!res.results.length) {
+      listEl?.replaceChildren();
+      setStatus(`没有找到与「${query}」相关的内容`);
+      return;
+    }
+
+    const data = await Promise.all(res.results.slice(0, 12).map((r) => r.data()));
+    if (token !== latestToken) return;
+
+    render(data);
+    setStatus(`找到 ${res.results.length} 条结果`);
+  }
+
+  function open() {
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    input?.focus();
+  }
+
+  function close() {
+    dialog?.close();
+  }
+
+  document.querySelectorAll('[data-search-open]').forEach((btn) =>
+    btn.addEventListener('click', open),
+  );
+  document.querySelector('[data-search-close]')?.addEventListener('click', close);
+
+  // 点击遮罩（dialog 元素本身）关闭
+  dialog?.addEventListener('click', (event) => {
+    if (event.target === dialog) close();
+  });
+
+  // 全局快捷键 Ctrl/Cmd + K
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      dialog?.open ? close() : open();
+    }
+  });
+
+  input?.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void run(input.value), 180);
+  });
+</script>
+
+<style>
+  /* 搜索结果里的关键词高亮。元素由 JS 动态创建，所以要用 :global() 绕过 Astro 的样式作用域。 */
+  #search-results :global(mark) {
+    background-color: var(--colorBrandBackground2);
+    color: var(--colorBrandForeground1);
+    border-radius: var(--borderRadiusSmall);
+    padding-inline: 0.15em;
+  }
+</style>

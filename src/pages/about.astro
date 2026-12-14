@@ -1,0 +1,34 @@
+---
+/** 关于页。内容直接写在这里（不是内容集合），改文案改这个文件即可。 */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config';
+---
+
+<BaseLayout title="关于" description={`关于 ${SITE.title}`}>
+  <div class="content-width py-xl">
+    <h1 class="text-title1 font-semibold text-fg1">关于</h1>
+
+    <div class="prose mt-l max-w-3xl">
+      <p>
+        这里是 {SITE.title}，一个基于 Astro + Tailwind CSS 搭建的个人博客。
+        视觉上遵循 <a href="https://fluent2.microsoft.design/" target="_blank" rel="noopener noreferrer">Fluent 2 Design System</a>：
+        Acrylic / Mica 材质、柔和圆角、分级阴影，以及浅色 / 深色两套主题。
+      </p>
+
+      <h2>这个博客用什么搭的</h2>
+      <ul>
+        <li><strong>Astro</strong> — 静态站点框架，文章用 Content Collections 管理</li>
+        <li><strong>Tailwind CSS</strong> — 样式，token 直接映射 Fluent 2 官方设计变量</li>
+        <li><strong>Pagefind</strong> — 站内全文搜索，构建后生成纯静态索引</li>
+        <li><strong>Vidstack</strong> — 音视频播放器</li>
+        <li><strong>Giscus</strong> — 评论，接 GitHub Discussions，不自建用户系统</li>
+      </ul>
+
+      <h2>怎么联系</h2>
+      <p>
+        文章下方可以直接评论（需要 GitHub 账号）。也可以在
+        <a href={SITE.links.github} target="_blank" rel="noopener noreferrer">GitHub</a> 上找到我。
+      </p>
+    </div>
+  </div>
+</BaseLayout>

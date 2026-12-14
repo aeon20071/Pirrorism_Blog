@@ -1,0 +1,349 @@
+# Pirrorism Blog
+
+基于 **Astro + Tailwind CSS** 的个人博客，视觉遵循 [Fluent 2 Design System](https://fluent2.microsoft.design/)。
+
+| 模块 | 选型 | 说明 |
+| --- | --- | --- |
+| 静态框架 | Astro 7 | Content Collections 管理 Markdown 文章 |
+| 样式 | Tailwind CSS 4 | 通过 `@tailwindcss/vite` 接入，token 映射 Fluent 2 官方变量 |
+| 站内搜索 | Pagefind 1.6 | 构建后生成纯静态索引，无后端 |
+| 音视频 | Vidstack 1.15 | Web Components 实现，不依赖 UI 框架 |
+| 评论 | Giscus | 基于 GitHub Discussions，不自建用户系统 |
+
+没有引入其他插件：RSS 用 Astro 自带 API 路由实现，代码高亮用 Astro 内置的 Shiki，目录来自 `render()` 返回的 headings。
+
+---
+
+## 一、环境要求
+
+- **Node.js ≥ 22.23.4**（Astro 7 的硬性要求）
+- **npm ≥ 9.6.5**
+- Git
+
+```bash
+node -v   # 确认版本
+```
+
+## 二、初始化步骤
+
+> 当前目录已经是初始化完成的状态。下面是从零复现的完整过程，换机器或重建时照做即可。
+
+### 1. 建目录并初始化
+
+```bash
+mkdir Pirrorism_Blog && cd Pirrorism_Blog
+git init
+```
+
+### 2. 写 `package.json`
+
+依赖只有 6 个，版本如下：
+
+```json
+{
+  "name": "pirrorism-blog",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build && npm run index",
+    "index": "pagefind --site dist",
+    "preview": "astro preview",
+    "check": "astro check",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "^7.5.1",
+    "vidstack": "^1.15.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "pagefind": "^1.6.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3"
+  }
+}
+```
+
+> `typescript` 锁在 5.x：`@astrojs/check` 的 peerDependency 只支持 `^5 || ^6`。
+
+### 3. 安装依赖
+
+```bash
+npm install
+```
+
+### 4. 同步类型
+
+```bash
+npx astro sync
+```
+
+生成 `.astro/types.d.ts` 和内容集合的类型，编辑器才有补全。
+
+### 5. 配置 Giscus（可选）
+
+```bash
+cp .env.example .env
+```
+
+打开 <https://giscus.app>，填入仓库（需公开 + 开启 Discussions + 装好 giscus App），
+把生成代码里的四个 `data-*` 值填进 `.env`：
+
+```ini
+PUBLIC_GISCUS_REPO=你的用户名/仓库名
+PUBLIC_GISCUS_REPO_ID=R_kgDOxxxxxxxx
+PUBLIC_GISCUS_CATEGORY=Announcements
+PUBLIC_GISCUS_CATEGORY_ID=DIC_kwDOxxxxxxxx
+```
+
+没配也不影响其他功能，文章页会显示一张「评论还没接入」的提示卡。
+
+### 6. 启动
+
+```bash
+npm run dev
+```
+
+浏览器打开 <http://localhost:4321>。
+
+---
+
+## 三、命令速查
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run dev` | 本地开发，改文件自动热更新。**搜索不可用**（索引只在构建后存在） |
+| `npm run build` | 生产构建 + 生成 Pagefind 索引，产物在 `dist/` |
+| `npm run index` | 单独重建 Pagefind 索引（`dist/` 已存在时用） |
+| `npm run preview` | 本地预览 `dist/`，**搜索可用**，最接近线上效果 |
+| `npm run check` | 类型检查（`.astro` + `.ts`），改完代码提交前跑一下 |
+| `npx astro sync` | 改了 `content.config.ts` 之后重新生成类型 |
+
+**要测搜索，必须走 `npm run build && npm run preview`。** 这是 Pagefind 的工作方式决定的：索引是构建期产物。
+
+---
+
+## 四、各部分怎么单独调试
+
+### 文章 / 内容集合
+
+- 改 schema：编辑 `src/content.config.ts`，然后 `npx astro sync`。schema 不匹配时 `npm run dev` 会直接报错并指出文件和字段。
+- 草稿：`frontmatter` 里 `draft: true`。`npm run dev` 可见，`npm run build` 自动隐藏。
+- 调试某个页面：`npm run dev` 后直接访问 `/posts/<文件名>/`、`/categories/<分类>/`、`/tags/<标签>/`。
+- 新增文章：在 `src/content/blog/` 下新建 `.md`，无需重启。
+
+### 样式 / 设计系统
+
+样式分四层，逐层定位：
+
+| 文件 | 内容 |
+| --- | --- |
+| `src/styles/fluent-tokens.css` | Fluent 2 官方原始 token（459 个，浅/深两套），**不要手改** |
+| `src/styles/theme.css` | 语义映射（`@theme inline`）+ 中文字体回退 + 换品牌色的注释模板 |
+| `src/styles/base.css` | 页面基础样式、Acrylic / Mica 材质 |
+| `src/styles/prose.css` | Markdown 正文排版、Shiki 双主题配色 |
+
+- 想看某个工具类对应哪个官方 token：查 `theme.css` 里的映射表。
+- 想调 Acrylic 模糊强度 / Mica 光晕颜色：改 `base.css` 里的 `.acrylic` / `.mica-backdrop`。
+- 调试主题：浏览器控制台执行 `document.documentElement.classList.toggle('dark')`，立刻看到深色效果；
+  `localStorage.setItem('theme','light')` 可以固定主题（刷新后生效）。
+- 查 token 数值：打开 DevTools → 元素 → `:root` 的计算样式，所有 `--colorNeutral*` 都在那里。
+
+### 搜索（Pagefind）
+
+- 索引范围：只有带 `data-pagefind-body` 的元素（文章详情页的 `<article>`）。导航、页脚、评论不会被索引。
+- 改索引范围：给要排除的元素加 `data-pagefind-ignore`（页头/页脚/搜索弹窗/目录已经加了）。
+- 单独重建索引：`npm run build` 之后改了点内容，只跑 `npm run index` 更快。
+- 看索引内容：`dist/pagefind/` 下是索引文件；`dist/pagefind/pagefind-entry.json` 记录了页面数。
+- 调试 UI：`src/components/SearchDialog.astro`。快捷键 `Ctrl/Cmd + K`。
+- 中文分词：Pagefind 1.6 的 extended 版用 ICU4X 分词，索引端和浏览器端（`Intl.Segmenter`）策略对齐，中文搜索可直接用。
+
+### 音视频（Vidstack）
+
+- 播放器封装：`src/components/media/VideoPlayer.astro`、`AudioPlayer.astro`。
+- 样式：`vidstack/player/styles/default/theme.css`，在组件里 import。
+- 调试：`<media-player>` 是自定义元素，DevTools 里能看到 `data-*` 状态属性（`data-paused`、`data-load` 等）。
+- 换播放器：只改这两个文件，文章 frontmatter 的 `attachments` 结构不用动。
+  ⚠️ Vidstack 官方已标记 deprecated（只维护安全补丁到 2028 年 1 月），建议后续迁移到 Video.js 10。
+
+### 评论（Giscus）
+
+- 配置在 `src/config.ts`，值来自 `.env`。
+- 主题同步：`Giscus.astro` 监听 `themechange` 事件，用 `postMessage` 通知 giscus 的 iframe。
+- 调试：控制台看 `document.querySelector('iframe.giscus-frame')` 是否存在；不存在说明脚本没加载（检查 `.env` 和网络）。
+
+### 主题切换
+
+- 初始主题：`<head>` 里的内联脚本（`BaseLayout.astro`）读 `localStorage` → 兜底 `prefers-color-scheme`，在首屏绘制前执行，不会闪白。
+- 切换逻辑：`src/components/ThemeToggle.astro`，切换后派发 `window` 的 `themechange` 事件。
+
+---
+
+## 五、写文章
+
+在 `src/content/blog/` 新建 `.md`：
+
+```markdown
+---
+title: 标题
+description: 摘要，用于列表卡片、SEO、RSS
+cover: /media/images/cover.svg      # 可选，封面图
+coverAlt: 封面图描述                 # 可选
+category: 技术                       # 单个分类
+tags: [Astro, Tailwind CSS]          # 可多个
+pubDate: 2026-12-14
+updatedDate: 2026-12-15              # 可选
+draft: false                         # 可选，true = 草稿
+toc: true                            # 可选，是否显示目录
+attachments:                         # 可选，文末资源附件
+  - type: video                      # image | audio | video | file
+    src: /media/video/demo.mp4
+    title: 演示视频
+    poster: /media/images/poster.svg
+    size: 2.3 MB
+    note: 1280×720
+---
+
+正文…
+```
+
+**注意**：`description` 里如果出现 `冒号 + 空格`，整个值要用引号包起来（YAML 语法），否则构建会报解析错误。
+
+### 在正文里内嵌媒体
+
+图片用标准 Markdown 语法：
+
+```markdown
+![描述](/media/images/demo.svg)
+```
+
+音视频直接写原生标签，样式由 `prose.css` 统一处理：
+
+```html
+<video src="/media/video/demo.mp4" poster="/media/images/poster.svg" controls></video>
+<audio src="/media/audio/demo.mp3" controls></audio>
+```
+
+站内链接建议写相对路径（如 `../other-post/`），这样以后部署到子路径也不会失效。
+
+---
+
+## 六、媒体资源
+
+所有资源放在 `public/media/`，按类型分目录，**暂不接入对象存储**：
+
+```text
+public/media/
+├── images/   封面、插图、poster
+├── video/    mp4 / webm
+├── audio/    mp3 / m4a
+└── files/    任意格式的下载文件
+```
+
+frontmatter 里写根路径（`/media/...`），组件会用 `asset()` 自动补 `base`。
+
+当前仓库里的 `demo.mp4` / `demo.mp3` / `sample.pdf` / `*.svg` 都是演示用的占位资源，可以直接删掉。
+
+### 以后扩展成独立的资源分享板块
+
+现有结构已经留好口子：
+
+1. `attachments` 的 schema 集中在 `src/content.config.ts`，加字段只改一处
+2. 类型分发集中在 `src/components/media/AttachmentList.astro`，加新类型加一个分支 + 一个组件
+3. 想做独立页面：新建内容集合 `src/content/resources/`（在 `content.config.ts` 里加一个 `defineCollection`），
+   新建 `src/pages/resources/[...id].astro`，复用 `media/` 下现有组件
+
+---
+
+## 七、设计系统
+
+### token 来源
+
+`src/styles/fluent-tokens.css` 是从官方包 `@fluentui/tokens@1.0.0-alpha.25` 的 `webLightTheme` / `webDarkTheme`
+全量导出的（459 个 token），命名保持官方 camelCase。重新导出方式：
+
+```bash
+npm pack @fluentui/tokens && tar -xzf fluentui-tokens-*.tgz
+# 用 node 读取 package/lib/index.js 的 webLightTheme / webDarkTheme，写成 :root / .dark 两个块
+```
+
+### 常用映射
+
+| 工具类 | 官方 token |
+| --- | --- |
+| `bg-canvas` / `bg-layer` / `bg-card` | `--colorNeutralBackground1/2` / `--colorNeutralCardBackground` |
+| `text-fg1` / `text-fg2` / `text-fg3` | `--colorNeutralForeground1/2/3` |
+| `border-stroke1` / `border-stroke-subtle` | `--colorNeutralStroke1` / `--colorNeutralStrokeSubtle` |
+| `bg-brand` / `text-fg-brand` | `--colorBrandBackground` / `--colorBrandForeground1` |
+| `rounded-sm/md/lg/xl/2xl/3xl` | `--borderRadiusSmall…3XLarge`（2/4/6/8/12/16px） |
+| `shadow-2/4/8/16/28/64` | `--shadow2…64` |
+| `text-caption1` / `text-body1` / `text-title1` | Fluent 2 Typography Ramp |
+| `p-xs` / `p-s` / `p-m` / `p-l` / `p-xl` / `p-xxl` | `--spacingHorizontalXS…XXL`（4/8/12/16/20/24px） |
+
+### 换品牌色
+
+Fluent 2 默认品牌色是 `#0f6cbd` 蓝。品牌色是主题级变量，换色要整组覆盖，
+在 `src/styles/theme.css` 末尾有注释模板。
+
+---
+
+## 八、以后上线
+
+1. `astro.config.mjs` 里改 `site` 为真实域名
+2. 如果仓库名不是 `<用户名>.github.io`，GitHub Pages 会把站点放在 `/<仓库名>/` 子路径下：
+   取消 `base` 的注释并填上仓库名。站内链接都由 `src/lib/url.ts` 生成，不用全站搜替换。
+3. 部署：GitHub Actions 里跑 `npm ci && npm run build`，把 `dist/` 发布到 Pages。
+   需要时我可以补一份 workflow。
+
+---
+
+## 九、目录结构
+
+```text
+Pirrorism_Blog/
+├── astro.config.mjs          站点配置（site / trailingSlash / Shiki / Vite）
+├── package.json
+├── tsconfig.json             继承 astro/tsconfigs/strict，@/* → src/*
+├── .env.example              Giscus 配置模板
+├── public/
+│   ├── favicon.svg
+│   └── media/                图片 / 音频 / 视频 / 附件
+└── src/
+    ├── config.ts             站点信息、导航、Giscus 配置
+    ├── content.config.ts     内容集合 schema
+    ├── env.d.ts              自定义元素 + 环境变量类型
+    ├── content/blog/         Markdown 文章
+    ├── layouts/
+    │   ├── BaseLayout.astro  <head> + 主题初始化 + Mica + 页头页脚 + 搜索弹窗
+    │   └── PostLayout.astro  文章详情页排版
+    ├── components/
+    │   ├── Header.astro / Footer.astro / ThemeToggle.astro
+    │   ├── PostCard.astro / PostList.astro / PostNav.astro
+    │   ├── Pagination.astro / TableOfContents.astro
+    │   ├── SearchDialog.astro   Pagefind 搜索弹窗
+    │   ├── Giscus.astro         评论
+    │   └── media/               VideoPlayer / AudioPlayer / ImageFigure / AttachmentList / MediaIcon
+    ├── lib/
+    │   ├── posts.ts          取文章、聚合分类标签、分页、前后篇
+    │   ├── url.ts            站内链接与资源路径（处理 base 和尾部斜杠）
+    │   └── format.ts         日期格式化、阅读时长估算
+    ├── pages/
+    │   ├── index.astro       首页（第 1 页）
+    │   ├── page/[page].astro 分页
+    │   ├── posts/[...id].astro
+    │   ├── categories/       分类总览 + 单分类
+    │   ├── tags/             标签总览 + 单标签
+    │   ├── about.astro
+    │   ├── 404.astro
+    │   └── rss.xml.ts        RSS（无插件）
+    └── styles/
+        ├── global.css        入口（按顺序 import 下面五个）
+        ├── fluent-tokens.css 官方 token 全量
+        ├── theme.css         Tailwind 语义映射
+        ├── base.css          基础样式 + Acrylic / Mica
+        └── prose.css         Markdown 排版
+```

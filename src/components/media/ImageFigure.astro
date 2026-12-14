@@ -1,0 +1,26 @@
+---
+/**
+ * 图片附件：圆角 + 描边 + 轻阴影，带可选说明文字。
+ */
+import { asset } from '@/lib/url';
+
+interface Props {
+  src: string;
+  alt?: string;
+  caption?: string;
+  class?: string;
+}
+
+const { src, alt = '', caption, class: className } = Astro.props;
+---
+
+<figure class:list={['m-0', className]}>
+  <img
+    src={asset(src)}
+    alt={alt}
+    loading="lazy"
+    decoding="async"
+    class="w-full rounded-xl border border-stroke-subtle bg-layer object-cover shadow-2"
+  />
+  {caption && <figcaption class="mt-s text-caption1 text-fg3">{caption}</figcaption>}
+</figure>

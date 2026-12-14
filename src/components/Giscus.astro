@@ -1,0 +1,79 @@
+---
+/**
+ * Giscus 评论（基于 GitHub Discussions，不自建用户系统）。
+ *
+ * 实现要点：
+ *   1. 参数从 src/config.ts 读，写在 .env 里（PUBLIC_ 前缀才能到浏览器）。
+ *   2. 没配置时显示一张提示卡，而不是留空白或报错。
+ *   3. 脚本在客户端动态注入，这样 data-theme 能取到「当前」主题，
+ *      避免静态 HTML 写死浅色、深色模式下评论框闪一下。
+ *   4. 之后切换主题时，用 postMessage 通知 giscus 的 iframe 换主题。
+ */
+import { GISCUS, GISCUS_READY } from '@/config';
+---
+
+{
+  GISCUS_READY ? (
+    <>
+      <div id="giscus-container" class="giscus"></div>
+
+      <script is:inline define:vars={{ giscus: GISCUS }}>
+        (function () {
+          var theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+          var s = document.createElement('script');
+          s.src = 'https://giscus.app/client.js';
+          s.async = true;
+          s.crossOrigin = 'anonymous';
+          s.setAttribute('data-repo', giscus.repo);
+          s.setAttribute('data-repo-id', giscus.repoId);
+          s.setAttribute('data-category', giscus.category);
+          s.setAttribute('data-category-id', giscus.categoryId);
+          s.setAttribute('data-mapping', giscus.mapping);
+          s.setAttribute('data-strict', '0');
+          s.setAttribute('data-reactions-enabled', '1');
+          s.setAttribute('data-emit-metadata', '0');
+          s.setAttribute('data-input-position', 'top');
+          s.setAttribute('data-theme', theme);
+          s.setAttribute('data-lang', giscus.lang);
+          s.setAttribute('data-loading', 'lazy');
+          document.getElementById('giscus-container').appendChild(s);
+        })();
+      </script>
+
+      <script>
+        // 主题同步：giscus 的 iframe 加载完成后会 postMessage 一次，
+        // 之后每次本站切换主题再主动通知一次。
+        const currentTheme = () =>
+          document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+
+        const syncGiscusTheme = () => {
+          const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+          frame?.contentWindow?.postMessage(
+            { giscus: { setConfig: { theme: currentTheme() } } },
+            'https://giscus.app',
+          );
+        };
+
+        window.addEventListener('themechange', syncGiscusTheme);
+        window.addEventListener('message', (event) => {
+          if (event.origin !== 'https://giscus.app') return;
+          syncGiscusTheme();
+        });
+      </script>
+    </>
+  ) : (
+    <div class="rounded-xl border border-dashed border-stroke2 bg-subtle p-l">
+      <p class="m-0 text-body1 font-semibold text-fg1">评论还没接入</p>
+      <p class="mt-xs mb-0 text-caption1 leading-relaxed text-fg3">
+        在项目根目录新建 <code>.env</code>，按 <code>.env.example</code> 填入
+        <code>PUBLIC_GISCUS_REPO</code>、<code>PUBLIC_GISCUS_REPO_ID</code>、
+        <code>PUBLIC_GISCUS_CATEGORY</code>、<code>PUBLIC_GISCUS_CATEGORY_ID</code>，
+        重启 <code>npm run dev</code> 即可。参数在{' '}
+        <a href="https://giscus.app" target="_blank" rel="noopener noreferrer">
+          giscus.app
+        </a>{' '}
+        生成（仓库需开启 Discussions 并安装 giscus App）。
+      </p>
+    </div>
+  )
+}

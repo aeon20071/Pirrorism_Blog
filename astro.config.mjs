@@ -1,0 +1,49 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import tailwindcss from '@tailwindcss/vite';
+
+// 站点根地址：影响 RSS、canonical、og:url。
+// 本地开发时无所谓；以后上线（GitHub Pages / 自定义域名）把这里改成真实地址即可。
+// 注意：若仓库名不是 <用户名>.github.io，GitHub Pages 会把站点放在 /<仓库名>/ 子路径下，
+// 这时除了改 site，还要取消下面 base 的注释。
+const SITE_URL = 'https://example.com';
+
+export default defineConfig({
+  site: SITE_URL,
+
+  // 所有页面 URL 以 / 结尾，生成目录式 index.html。
+  // 好处：纯静态托管（GitHub Pages / Nginx）不用配 rewrite，链接不会多一次 301。
+  // 对应地，站内链接统一由 src/lib/url.ts 生成，别手写。
+  trailingSlash: 'always',
+
+  // Astro 7 默认 compressHTML: 'jsx'，会吞掉行内元素之间的空格
+  // （<span>a</span><em>b</em> → "ab"）。中文正文里中英混排很常见，
+  // 这里用 HTML 感知的压缩，保留单个空格。
+  compressHTML: true,
+
+  // Markdown 代码高亮：Shiki 双主题，浅/深色由 CSS 变量切换（见 prose.css）
+  markdown: {
+    shikiConfig: {
+      themes: { light: 'github-light', dark: 'github-dark' },
+      // false = 不直接输出颜色，而是输出 --shiki-light / --shiki-dark 变量，
+      // 这样深浅色切换时不需要重新渲染页面。
+      defaultColor: false,
+      wrap: false,
+    },
+  },
+
+  vite: {
+    plugins: [tailwindcss()],
+    build: {
+      // Astro 7 用 Vite 8，CSS 压缩会按目标浏览器裁掉「多余」的厂商前缀。
+      // Acrylic 依赖 -webkit-backdrop-filter（Safari），所以把目标压低一点，
+      // 让前缀保留下来。
+      cssTarget: ['chrome90', 'edge90', 'firefox90', 'safari15', 'ios15'],
+    },
+  },
+
+  // —— 以后上线时取消注释 ——
+  // 若仓库名不是 <用户名>.github.io，GitHub Pages 会把站点放在 /<仓库名>/ 子路径下，
+  // 这时必须同时设置 base 和 site。
+  // base: '/Pirrorism_Blog',
+});

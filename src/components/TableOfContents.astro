@@ -1,0 +1,51 @@
+---
+/**
+ * 文章目录（h2 / h3）。
+ * 数据来自 render(post) 返回的 headings，不需要额外插件。
+ */
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: Heading[];
+  /** 外层已经有标题（移动端折叠面板）时传 true，避免出现两个「目录」 */
+  hideTitle?: boolean;
+}
+
+const { headings, hideTitle = false } = Astro.props;
+const items = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+{
+  items.length > 0 && (
+    <nav aria-labelledby={hideTitle ? undefined : 'toc-heading'} class="text-body1" data-pagefind-ignore>
+      {!hideTitle && (
+        <h2
+          id="toc-heading"
+          class="mb-s text-caption1 font-semibold uppercase tracking-wide text-fg3"
+        >
+          目录
+        </h2>
+      )}
+      <ul class="flex flex-col gap-xxs border-l border-stroke-subtle">
+        {items.map((heading) => (
+          <li>
+            <a
+              href={`#${heading.slug}`}
+              class:list={[
+                'block border-l-2 border-transparent py-xxs text-fg2 no-underline transition-colors',
+                'hover:border-stroke-brand hover:text-fg-brand',
+                heading.depth === 2 ? 'pl-m' : 'pl-xl text-caption1',
+              ]}
+            >
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

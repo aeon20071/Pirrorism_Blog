@@ -1,0 +1,31 @@
+---
+/**
+ * Vidstack 音频播放器。结构与 VideoPlayer.astro 相同，只是换成音频布局。
+ */
+import 'vidstack/player/styles/default/theme.css';
+import { asset } from '@/lib/url';
+
+interface Props {
+  src: string;
+  title?: string;
+  class?: string;
+}
+
+const { src, title, class: className } = Astro.props;
+---
+
+<media-player
+  src={asset(src)}
+  title={title}
+  view-type="audio"
+  stream-type="on-demand"
+  class:list={['block w-full', className]}
+>
+  <media-provider></media-provider>
+  <media-audio-layout></media-audio-layout>
+</media-player>
+
+<script>
+  import 'vidstack/player';
+  import 'vidstack/player/layouts/default';
+</script>

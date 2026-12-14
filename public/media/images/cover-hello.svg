@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f6cbd" />
+      <stop offset="0.55" stop-color="#3b8fe0" />
+      <stop offset="1" stop-color="#c6b1de" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.18" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.38" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)" />
+  <rect width="1200" height="675" fill="url(#glow)" />
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2">
+    <circle cx="980" cy="180" r="150" />
+    <circle cx="980" cy="180" r="230" />
+    <circle cx="980" cy="180" r="320" />
+  </g>
+  <rect x="96" y="112" width="120" height="120" rx="28" fill="#ffffff" fill-opacity="0.18" />
+  <text x="156" y="196" font-family="Segoe UI, sans-serif" font-size="78" font-weight="700" fill="#ffffff" text-anchor="middle">P</text>
+  <text x="96" y="360" font-family="Segoe UI, sans-serif" font-size="74" font-weight="600" fill="#ffffff">Pirrorism Blog</text>
+  <text x="96" y="430" font-family="Segoe UI, sans-serif" font-size="34" fill="#ffffff" fill-opacity="0.86">Astro · Tailwind CSS · Fluent 2</text>
+</svg>

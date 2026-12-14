@@ -1,0 +1,104 @@
+---
+/**
+ * 文末「资源附件」区块。
+ *
+ * 数据来自文章 frontmatter 的 attachments 数组（schema 见 src/content.config.ts）。
+ * 这里按 type 分发到具体组件，是以后做「资源分享板块」时唯一需要改的地方：
+ * 想加新类型（比如 model / link），在这里加一个分支 + 一个组件即可。
+ */
+import type { CollectionEntry } from 'astro:content';
+import { asset } from '@/lib/url';
+import { fileName } from '@/lib/format';
+import MediaIcon from './MediaIcon.astro';
+import VideoPlayer from './VideoPlayer.astro';
+import AudioPlayer from './AudioPlayer.astro';
+import ImageFigure from './ImageFigure.astro';
+
+type Attachment = CollectionEntry<'blog'>['data']['attachments'][number];
+
+interface Props {
+  attachments: Attachment[];
+}
+
+const { attachments } = Astro.props;
+
+const TYPE_LABEL: Record<Attachment['type'], string> = {
+  video: '视频',
+  audio: '音频',
+  image: '图片',
+  file: '文件',
+};
+---
+
+{
+  attachments.length > 0 && (
+    <section aria-labelledby="attachments-heading" class="mt-xxxl">
+      <h2
+        id="attachments-heading"
+        class="text-title3 font-semibold text-fg1"
+      >
+        资源附件
+      </h2>
+
+      <ul class="mt-l flex flex-col gap-l">
+        {attachments.map((item) => {
+          const title = item.title ?? fileName(item.src);
+          const meta = [TYPE_LABEL[item.type], item.size, item.note].filter(Boolean).join(' · ');
+
+          return (
+            <li class="overflow-hidden rounded-xl border border-stroke1 bg-card shadow-2">
+              {/* 头部：类型图标 + 标题/元信息 + 下载 */}
+              <div class="flex items-center gap-m border-b border-stroke-subtle px-l py-m">
+                <span
+                  class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-tint text-fg-brand"
+                  aria-hidden="true"
+                >
+                  <MediaIcon type={item.type} />
+                </span>
+
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-body1 font-semibold text-fg1">{title}</p>
+                  <p class="truncate text-caption1 text-fg3">{meta}</p>
+                </div>
+
+                <a
+                  href={asset(item.src)}
+                  download
+                  class="flex shrink-0 items-center gap-xs rounded-md border border-stroke2 px-m py-xs text-caption1 font-medium text-fg1 no-underline transition-colors hover:bg-subtle-hover"
+                >
+                  <svg
+                    class="size-4"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    aria-hidden="true"
+                  >
+                    <path d="M10 3.5v9M6.2 9.3 10 13l3.8-3.7M4 16.5h12" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  下载
+                </a>
+              </div>
+
+              {/* 主体：按类型渲染预览 */}
+              <div class="p-l">
+                {item.type === 'video' && (
+                  <VideoPlayer src={item.src} title={title} poster={item.poster} />
+                )}
+                {item.type === 'audio' && <AudioPlayer src={item.src} title={title} />}
+                {item.type === 'image' && (
+                  <ImageFigure src={item.src} alt={title} caption={item.note} />
+                )}
+                {item.type === 'file' && (
+                  <p class="m-0 text-body1 text-fg2">
+                    该文件不提供在线预览，点击右上角「下载」保存到本地查看。
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )
+}

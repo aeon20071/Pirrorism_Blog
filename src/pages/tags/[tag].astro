@@ -1,0 +1,40 @@
+---
+/** 单个标签下的文章列表。 */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import type { Post } from '@/lib/posts';
+import { getTags } from '@/lib/posts';
+import { url } from '@/lib/url';
+import PostList from '@/components/PostList.astro';
+
+export async function getStaticPaths() {
+  const tags = await getTags();
+  return tags.map(([name, posts]) => ({
+    params: { tag: name },
+    props: { name, posts },
+  }));
+}
+
+interface Props {
+  name: string;
+  posts: Post[];
+}
+
+const { name, posts } = Astro.props;
+---
+
+<BaseLayout title={`标签：${name}`} description={`「${name}」标签下的文章`}>
+  <div class="content-width py-xl">
+    <nav aria-label="面包屑" class="mb-s text-caption1 text-fg3">
+      <a href={url('tags/')}>标签</a>
+      <span aria-hidden="true"> / </span>
+      <span class="text-fg2">#{name}</span>
+    </nav>
+
+    <h1 class="text-title2 font-semibold text-fg1">#{name}</h1>
+    <p class="mt-s text-body1 text-fg2">共 {posts.length} 篇</p>
+
+    <div class="mt-xl">
+      <PostList posts={posts} emptyText="这个标签下还没有文章。" />
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#292929" />
+      <stop offset="1" stop-color="#115ea3" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg2)" />
+  <g fill="#ffffff" fill-opacity="0.1">
+    <rect x="96" y="96" width="300" height="190" rx="18" />
+    <rect x="430" y="96" width="300" height="190" rx="18" />
+    <rect x="764" y="96" width="340" height="190" rx="18" />
+    <rect x="96" y="320" width="470" height="258" rx="18" />
+    <rect x="600" y="320" width="504" height="258" rx="18" />
+  </g>
+  <g fill="#479ef5">
+    <rect x="130" y="130" width="120" height="14" rx="7" />
+    <rect x="464" y="130" width="150" height="14" rx="7" />
+    <rect x="798" y="130" width="110" height="14" rx="7" />
+  </g>
+  <text x="96" y="640" font-family="Segoe UI, sans-serif" font-size="40" font-weight="600" fill="#ffffff" fill-opacity="0.9">Fluent 2 Design Tokens</text>
+</svg>

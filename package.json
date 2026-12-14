@@ -1,0 +1,27 @@
+{
+  "name": "pirrorism-blog",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pirrorism Blog — 基于 Astro + Tailwind CSS 的个人博客，视觉遵循 Fluent 2 Design System",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build && npm run index",
+    "index": "pagefind --site dist",
+    "preview": "astro preview",
+    "check": "astro check",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "^7.5.1",
+    "vidstack": "^1.15.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "pagefind": "^1.6.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3"
+  }
+}

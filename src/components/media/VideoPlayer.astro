@@ -1,0 +1,49 @@
+---
+/**
+ * Vidstack 视频播放器。
+ *
+ * 只做一件事：把 src / poster / title 塞进 <media-player>。
+ * 播放器本体和默认布局由下面的 <script> 注册（Vidstack 是 Web Components 实现，
+ * 不依赖任何 UI 框架，所以能在 Astro 里直接用）。
+ *
+ * 换播放器时只需要改这一个文件 + AudioPlayer.astro，
+ * 文章 frontmatter 的 attachments 结构不用动。
+ *
+ * Markdown 正文里想内嵌视频，可以直接写原生标签（见 README「在正文里内嵌媒体」）。
+ */
+import 'vidstack/player/styles/default/theme.css';
+import { asset } from '@/lib/url';
+
+interface Props {
+  /** public 下的路径，如 /media/video/demo.mp4 */
+  src: string;
+  title?: string;
+  /** 封面图，public 下的路径 */
+  poster?: string;
+  /** CSS aspect-ratio 值，默认 16/9 */
+  aspect?: string;
+  class?: string;
+}
+
+const { src, title, poster, aspect = '16 / 9', class: className } = Astro.props;
+---
+
+<media-player
+  src={asset(src)}
+  title={title}
+  poster={poster ? asset(poster) : undefined}
+  view-type="video"
+  stream-type="on-demand"
+  playsinline
+  crossorigin
+  class:list={['block w-full overflow-hidden rounded-xl bg-black', className]}
+  style={`aspect-ratio: ${aspect};`}
+>
+  <media-provider></media-provider>
+  <media-video-layout></media-video-layout>
+</media-player>
+
+<script>
+  import 'vidstack/player';
+  import 'vidstack/player/layouts/default';
+</script>

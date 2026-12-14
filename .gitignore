@@ -1,0 +1,19 @@
+# 依赖
+node_modules/
+
+# 构建产物（Pagefind 索引在 dist/pagefind 里，随 dist 一起忽略）
+dist/
+.astro/
+
+# 环境变量（仅 .env.example 入库）
+.env
+.env.local
+.env.production
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

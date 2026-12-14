@@ -1,0 +1,83 @@
+---
+/**
+ * 文章卡片：首页、分类页、标签页共用。
+ *
+ * 交互细节（对齐 Fluent 2 Card）：
+ *   静止态 shadow-2 + 1px stroke，悬浮时抬升到 shadow-8 并上移 2px。
+ *   整卡可点：用「拉伸链接」实现 —— 标题链接的 ::after 铺满整张卡片，
+ *   这样分类/标签等次级链接叠在它上面仍然可以单独点。
+ */
+import type { Post } from '@/lib/posts';
+import { asset, categoryUrl, postUrl, tagUrl } from '@/lib/url';
+import { formatDate, readingMinutes, toISODate } from '@/lib/format';
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const { title, description, cover, coverAlt, category, tags, pubDate } = post.data;
+const href = postUrl(post.id);
+---
+
+<article
+  class="group relative flex flex-col overflow-hidden rounded-xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,transform,background-color] duration-200 ease-fluent hover:-translate-y-0.5 hover:bg-card-hover hover:shadow-8"
+>
+  {
+    cover && (
+      <div class="aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
+        <img
+          src={asset(cover)}
+          alt={coverAlt ?? ''}
+          loading="lazy"
+          decoding="async"
+          class="size-full object-cover transition-transform duration-300 ease-fluent group-hover:scale-[1.03]"
+        />
+      </div>
+    )
+  }
+
+  <div class="flex flex-1 flex-col gap-s p-l">
+    <!-- 分类 + 日期 -->
+    <div class="flex flex-wrap items-center gap-s text-caption1 text-fg3">
+      <a
+        href={categoryUrl(category)}
+        class="relative z-10 rounded-md bg-brand-tint px-s py-xxs font-medium text-fg-brand no-underline transition-colors hover:bg-brand-tint-hover"
+      >
+        {category}
+      </a>
+      <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
+      <span aria-hidden="true">·</span>
+      <span>{readingMinutes(post.body)} 分钟阅读</span>
+    </div>
+
+    <!-- 标题：拉伸链接 -->
+    <h3 class="text-subtitle1 font-semibold leading-snug text-fg1">
+      <a
+        href={href}
+        class="text-fg1 no-underline transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-fg-brand"
+      >
+        {title}
+      </a>
+    </h3>
+
+    <p class="line-clamp-2 text-body1 leading-relaxed text-fg2">{description}</p>
+
+    {
+      tags.length > 0 && (
+        <ul class="mt-auto flex flex-wrap gap-xs pt-s">
+          {tags.map((tag) => (
+            <li>
+              <a
+                href={tagUrl(tag)}
+                class="relative z-10 inline-block rounded-md border border-stroke-subtle px-s py-xxs text-caption1 text-fg3 no-underline transition-colors hover:border-stroke-brand hover:text-fg-brand"
+              >
+                #{tag}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</article>

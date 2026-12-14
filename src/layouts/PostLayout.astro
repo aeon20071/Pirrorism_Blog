@@ -1,0 +1,161 @@
+---
+/**
+ * 文章详情页外壳。
+ *
+ * 页面本身（src/pages/posts/[...id].astro）只负责取数据、把 post 传进来，
+ * 正文渲染（render(post)）在这里完成，这样目录和正文用的是同一份渲染结果。
+ */
+import { render } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import type { Post } from '@/lib/posts';
+import { asset, categoryUrl, tagUrl } from '@/lib/url';
+import { formatDate, readingMinutes, toISODate } from '@/lib/format';
+import TableOfContents from '@/components/TableOfContents.astro';
+import AttachmentList from '@/components/media/AttachmentList.astro';
+import PostNav from '@/components/PostNav.astro';
+import Giscus from '@/components/Giscus.astro';
+
+interface Props {
+  post: Post;
+  newer?: Post;
+  older?: Post;
+}
+
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+
+const {
+  title,
+  description,
+  cover,
+  coverAlt,
+  category,
+  tags,
+  pubDate,
+  updatedDate,
+  toc,
+  attachments,
+  draft,
+} = post.data;
+
+const hasToc = toc && headings.some((h) => h.depth === 2 || h.depth === 3);
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  image={cover}
+  type="article"
+  publishedTime={pubDate}
+  noindex={draft}
+>
+  <div class="content-width py-xl">
+    {/* data-pagefind-body：只索引文章本体，导航/页脚/评论不会被搜到 */}
+    <article data-pagefind-body>
+      <header class="mb-xl">
+        <div class="flex flex-wrap items-center gap-s text-caption1 text-fg3">
+          <a
+            href={categoryUrl(category)}
+            data-pagefind-meta="category"
+            class="rounded-md bg-brand-tint px-s py-xxs font-medium text-fg-brand no-underline transition-colors hover:bg-brand-tint-hover"
+          >
+            {category}
+          </a>
+          <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
+          <span aria-hidden="true">·</span>
+          <span>{readingMinutes(post.body)} 分钟阅读</span>
+          {
+            updatedDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>更新于 {formatDate(updatedDate)}</span>
+              </>
+            )
+          }
+          {
+            draft && (
+              <span class="rounded-md bg-warning-bg px-s py-xxs font-medium text-warning-fg">
+                草稿
+              </span>
+            )
+          }
+        </div>
+
+        <h1
+          data-pagefind-meta="title"
+          class="mt-m text-title1 font-semibold leading-tight text-fg1"
+        >
+          {title}
+        </h1>
+
+        <p class="mt-s text-body2 leading-relaxed text-fg2">{description}</p>
+
+        {
+          tags.length > 0 && (
+            <ul class="mt-m flex flex-wrap gap-xs">
+              {tags.map((tag) => (
+                <li>
+                  <a
+                    href={tagUrl(tag)}
+                    class="inline-block rounded-md border border-stroke-subtle px-s py-xxs text-caption1 text-fg3 no-underline transition-colors hover:border-stroke-brand hover:text-fg-brand"
+                  >
+                    #{tag}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </header>
+
+      {
+        cover && (
+          <img
+            src={asset(cover)}
+            alt={coverAlt ?? ''}
+            class="mb-xl w-full rounded-xl border border-stroke-subtle bg-layer object-cover shadow-2"
+          />
+        )
+      }
+
+      {/* 移动端目录：折叠面板 */}
+      {
+        hasToc && (
+          <details class="mb-xl rounded-xl border border-stroke1 bg-card p-l lg:hidden">
+            <summary class="cursor-pointer text-body1 font-semibold text-fg1">目录</summary>
+            <div class="mt-s">
+              <TableOfContents headings={headings} hideTitle />
+            </div>
+          </details>
+        )
+      }
+
+      <div class:list={['gap-xxl', hasToc && 'lg:grid lg:grid-cols-[minmax(0,1fr)_15rem]']}>
+        <div class="prose min-w-0">
+          <Content />
+        </div>
+
+        {
+          hasToc && (
+            <aside class="hidden lg:block">
+              <div class="sticky top-24">
+                <TableOfContents headings={headings} />
+              </div>
+            </aside>
+          )
+        }
+      </div>
+
+      <AttachmentList attachments={attachments} />
+    </article>
+
+    <div class="mt-xxxl flex flex-col gap-xxl">
+      <PostNav newer={newer} older={older} />
+
+      <section aria-labelledby="comments-heading">
+        <h2 id="comments-heading" class="mb-l text-title3 font-semibold text-fg1">评论</h2>
+        <Giscus />
+      </section>
+    </div>
+  </div>
+</BaseLayout>

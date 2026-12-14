@@ -1,0 +1,27 @@
+---
+/**
+ * 文章详情页动态路由。
+ * 这里只做「取数据 + 交给 PostLayout」，排版全在 layouts/PostLayout.astro。
+ */
+import PostLayout from '@/layouts/PostLayout.astro';
+import type { Post } from '@/lib/posts';
+import { getNeighbors, getPosts } from '@/lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post, ...getNeighbors(posts, post) },
+  }));
+}
+
+interface Props {
+  post: Post;
+  newer?: Post;
+  older?: Post;
+}
+
+const { post, newer, older } = Astro.props;
+---
+
+<PostLayout post={post} newer={newer} older={older} />

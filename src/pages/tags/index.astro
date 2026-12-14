@@ -1,0 +1,49 @@
+---
+/** 标签总览：标签云（字号按文章数分档）。 */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getTags } from '@/lib/posts';
+import { tagUrl } from '@/lib/url';
+
+const tags = await getTags();
+const max = Math.max(1, ...tags.map(([, posts]) => posts.length));
+
+/** 文章数映射到 3 档字号，避免标签云大小差异过大 */
+const sizeClass = (count: number) => {
+  const ratio = count / max;
+  if (ratio > 0.66) return 'text-subtitle1';
+  if (ratio > 0.33) return 'text-subtitle2';
+  return 'text-body1';
+};
+---
+
+<BaseLayout title="标签" description="按标签浏览文章">
+  <div class="content-width py-xl">
+    <h1 class="text-title2 font-semibold text-fg1">标签</h1>
+    <p class="mt-s text-body1 text-fg2">共 {tags.length} 个标签</p>
+
+    {
+      tags.length > 0 ? (
+        <ul class="mt-xl flex flex-wrap items-baseline gap-m">
+          {tags.map(([name, posts]) => (
+            <li>
+              <a
+                href={tagUrl(name)}
+                class:list={[
+                  'inline-flex items-baseline gap-xs rounded-lg border border-stroke1 bg-card px-m py-xs no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8',
+                  sizeClass(posts.length),
+                ]}
+              >
+                <span class="font-medium text-fg1">#{name}</span>
+                <span class="text-caption1 text-fg3">{posts.length}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="mt-xl rounded-xl border border-dashed border-stroke2 bg-subtle p-xxl text-center text-body1 text-fg3">
+          还没有任何标签。
+        </p>
+      )
+    }
+  </div>
+</BaseLayout>

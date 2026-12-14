@@ -1,0 +1,39 @@
+---
+/** 文章底部的前后篇导航。 */
+import type { Post } from '@/lib/posts';
+import { postUrl } from '@/lib/url';
+
+interface Props {
+  newer?: Post;
+  older?: Post;
+}
+
+const { newer, older } = Astro.props;
+---
+
+<nav aria-label="前后文章导航" class="grid gap-m sm:grid-cols-2">
+  {
+    newer ? (
+      <a
+        href={postUrl(newer.id)}
+        class="flex flex-col gap-xxs rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8"
+      >
+        <span class="text-caption1 text-fg3">← 更新的一篇</span>
+        <span class="text-body1 font-semibold text-fg1">{newer.data.title}</span>
+      </a>
+    ) : (
+      <span class="hidden sm:block" />
+    )
+  }
+  {
+    older && (
+      <a
+        href={postUrl(older.id)}
+        class="flex flex-col gap-xxs rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8 sm:text-right"
+      >
+        <span class="text-caption1 text-fg3">更早的一篇 →</span>
+        <span class="text-body1 font-semibold text-fg1">{older.data.title}</span>
+      </a>
+    )
+  }
+</nav>

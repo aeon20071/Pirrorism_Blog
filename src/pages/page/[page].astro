@@ -1,0 +1,35 @@
+---
+/** 列表分页：/page/2/、/page/3/ …（第 1 页在首页，不生成 /page/1/）。 */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config';
+import type { Post } from '@/lib/posts';
+import { getPosts, paginate } from '@/lib/posts';
+import PostList from '@/components/PostList.astro';
+import Pagination from '@/components/Pagination.astro';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return paginate(posts)
+    .filter((entry) => entry.page > 1)
+    .map((entry) => ({
+      params: { page: String(entry.page) },
+      props: entry,
+    }));
+}
+
+interface Props {
+  page: number;
+  total: number;
+  posts: Post[];
+}
+
+const { page, total, posts } = Astro.props;
+---
+
+<BaseLayout title={`第 ${page} 页`} description={`${SITE.title} 文章列表第 ${page} 页`}>
+  <div class="content-width py-xl">
+    <h1 class="mb-l text-title2 font-semibold text-fg1">文章列表 · 第 {page} 页</h1>
+    <PostList posts={posts} />
+    <Pagination page={page} total={total} />
+  </div>
+</BaseLayout>

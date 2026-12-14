@@ -1,0 +1,63 @@
+---
+/** 列表分页导航。第 1 页在首页，第 2 页起在 /page/N/。 */
+import { pageUrl } from '@/lib/url';
+
+interface Props {
+  page: number;
+  total: number;
+}
+
+const { page, total } = Astro.props;
+const pages = Array.from({ length: total }, (_, i) => i + 1);
+---
+
+{
+  total > 1 && (
+    <nav aria-label="分页导航" class="mt-xxl flex items-center justify-center gap-xs">
+      {page > 1 ? (
+        <a
+          href={pageUrl(page - 1)}
+          class="rounded-md border border-stroke2 px-m py-xs text-body1 text-fg1 no-underline transition-colors hover:bg-subtle-hover"
+        >
+          上一页
+        </a>
+      ) : (
+        <span class="cursor-not-allowed rounded-md border border-stroke-subtle px-m py-xs text-body1 text-fg4">
+          上一页
+        </span>
+      )}
+
+      <ul class="flex items-center gap-xxs">
+        {pages.map((p) => (
+          <li>
+            <a
+              href={pageUrl(p)}
+              aria-current={p === page ? 'page' : undefined}
+              class:list={[
+                'grid size-9 place-items-center rounded-md text-body1 no-underline transition-colors',
+                p === page
+                  ? 'bg-brand font-semibold text-fg-on-brand'
+                  : 'text-fg2 hover:bg-subtle-hover',
+              ]}
+            >
+              {p}
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      {page < total ? (
+        <a
+          href={pageUrl(page + 1)}
+          class="rounded-md border border-stroke2 px-m py-xs text-body1 text-fg1 no-underline transition-colors hover:bg-subtle-hover"
+        >
+          下一页
+        </a>
+      ) : (
+        <span class="cursor-not-allowed rounded-md border border-stroke-subtle px-m py-xs text-body1 text-fg4">
+          下一页
+        </span>
+      )}
+    </nav>
+  )
+}

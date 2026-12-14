@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#02494c" />
+      <stop offset="0.6" stop-color="#0f6cbd" />
+      <stop offset="1" stop-color="#3f3682" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg3)" />
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round">
+    <path d="M140 470c60-90 120-90 180 0s120 90 180 0 120-90 180 0 120 90 180 0 120-90 180 0" />
+  </g>
+  <g fill="#ffffff" fill-opacity="0.9">
+    <circle cx="600" cy="240" r="62" />
+    <path d="M584 214v52l44-26z" fill="#0f6cbd" />
+  </g>
+  <text x="600" y="590" font-family="Segoe UI, sans-serif" font-size="44" font-weight="600" fill="#ffffff" text-anchor="middle">图片 · 音频 · 视频 · 附件</text>
+</svg>

@@ -1,0 +1,115 @@
+---
+/**
+ * 全站页面外壳：<head> + 主题初始化 + Mica 背景 + 页头/页脚 + 搜索弹窗。
+ * 其他 Layout 都套在它里面。
+ */
+import '@/styles/global.css';
+import { SITE } from '@/config';
+import { asset } from '@/lib/url';
+import Header from '@/components/Header.astro';
+import Footer from '@/components/Footer.astro';
+import SearchDialog from '@/components/SearchDialog.astro';
+
+interface Props {
+  /** 页面标题；不传则用站点名 */
+  title?: string;
+  /** 页面描述，用于 SEO / og；不传则用站点描述 */
+  description?: string;
+  /** 分享卡片图，public 根路径 */
+  image?: string;
+  /** og:type */
+  type?: 'website' | 'article';
+  /** 文章发布时间，配合 type="article" 输出 og:article:published_time */
+  publishedTime?: Date;
+  /** 草稿页等不希望被收录的页面设为 true */
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description = SITE.description,
+  image,
+  type = 'website',
+  publishedTime,
+  noindex = false,
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${SITE.title}` : `${SITE.title} — ${SITE.tagline}`;
+const origin = Astro.site ?? Astro.url;
+const canonical = new URL(Astro.url.pathname, origin).href;
+const ogImage = image ? new URL(asset(image), origin).href : undefined;
+---
+
+<!doctype html>
+<html lang={SITE.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={asset('/favicon.svg')} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={SITE.title}
+      href={asset('/rss.xml')}
+    />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <meta property="og:site_name" content={SITE.title} />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {publishedTime && (
+      <meta property="article:published_time" content={publishedTime.toISOString()} />
+    )}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+
+    {/*
+      主题初始化必须在首屏绘制前同步执行，否则深色模式下会闪一下白屏。
+      放在 <head> 里、用 is:inline 阻止打包（打包会变成 module 自动 defer）。
+    */}
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var theme =
+            stored === 'light' || stored === 'dark'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          var root = document.documentElement;
+          root.classList.toggle('dark', theme === 'dark');
+          root.dataset.theme = theme;
+        } catch (e) {
+          /* 隐私模式下 localStorage 可能不可用，静默降级到系统主题 */
+        }
+      })();
+    </script>
+  </head>
+
+  <body class="text-fg1 selection:bg-brand-tint">
+    {/* Mica 背景层：全站唯一一份，Acrylic 表面模糊的就是它 */}
+    <div class="mica-backdrop" aria-hidden="true"></div>
+
+    <a
+      href="#main"
+      class="sr-only-focusable fixed top-s left-s z-50 rounded-md bg-brand px-l py-s text-body1 font-semibold text-fg-on-brand shadow-8"
+    >
+      跳到主要内容
+    </a>
+
+    <Header />
+
+    <main id="main" class="min-h-[calc(100dvh-14rem)]">
+      <slot />
+    </main>
+
+    <Footer />
+    <SearchDialog />
+  </body>
+</html>

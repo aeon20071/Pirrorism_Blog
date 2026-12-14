@@ -1,0 +1,103 @@
+---
+/**
+ * 顶部导航栏：Acrylic 材质 + 粘性定位。
+ * 搜索按钮和主题切换是独立组件，行为各自内聚。
+ */
+import { NAV, SITE } from '@/config';
+import { url } from '@/lib/url';
+import ThemeToggle from '@/components/ThemeToggle.astro';
+
+const pathname = Astro.url.pathname;
+
+/** 当前页高亮：首页要精确匹配，其它按前缀匹配 */
+const isActive = (href: string) => {
+  const home = url('');
+  if (href === home) return pathname === home;
+  return pathname === href || pathname.startsWith(href);
+};
+---
+
+<header class="acrylic sticky top-0 z-40 border-b border-stroke-subtle">
+  <div class="content-width flex h-16 items-center gap-m">
+    <!-- 站点标识 -->
+    <a
+      href={url('')}
+      class="flex shrink-0 items-center gap-s rounded-md px-xs py-xxs text-fg1 no-underline transition-colors hover:text-fg-brand"
+    >
+      <span
+        class="grid size-8 place-items-center rounded-lg bg-brand text-body1 font-bold text-fg-on-brand shadow-2"
+        aria-hidden="true">P</span
+      >
+      <span class="hidden text-subtitle2 font-semibold sm:inline">{SITE.title}</span>
+    </a>
+
+    <!-- 桌面端导航 -->
+    <nav aria-label="主导航" class="hidden items-center gap-xxs md:flex">
+      {
+        NAV.map((item) => (
+          <a
+            href={item.href}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+            class:list={[
+              'relative rounded-md px-m py-s text-body1 no-underline transition-colors',
+              'hover:bg-subtle-hover',
+              isActive(item.href) ? 'font-semibold text-fg1' : 'text-fg2',
+            ]}
+          >
+            {item.label}
+            {isActive(item.href) && (
+              <span
+                class="absolute inset-x-m bottom-0 h-[3px] rounded-full bg-brand"
+                aria-hidden="true"
+              />
+            )}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="ml-auto flex items-center gap-xs">
+      <!-- 搜索入口：实际弹窗在 SearchDialog.astro -->
+      <button
+        type="button"
+        data-search-open
+        aria-label="搜索文章"
+        class="flex items-center gap-s rounded-md border border-stroke2 bg-canvas/60 px-m py-s text-body1 text-fg2 transition-colors hover:bg-subtle-hover"
+      >
+        <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="9" cy="9" r="5.5" />
+          <path d="M13.2 13.2 17 17" stroke-linecap="round" />
+        </svg>
+        <span class="hidden sm:inline">搜索</span>
+        <kbd
+          class="hidden rounded-sm border border-stroke-subtle px-xxs text-caption1 text-fg3 lg:inline"
+          >Ctrl K</kbd
+        >
+      </button>
+
+      <ThemeToggle />
+    </div>
+  </div>
+
+  <!-- 移动端导航：单独一行，可横向滚动 -->
+  <nav
+    aria-label="主导航（移动端）"
+    class="content-width flex gap-xxs overflow-x-auto border-t border-stroke-subtle py-xs md:hidden"
+  >
+    {
+      NAV.map((item) => (
+        <a
+          href={item.href}
+          aria-current={isActive(item.href) ? 'page' : undefined}
+          class:list={[
+            'shrink-0 rounded-md px-m py-xs text-body1 no-underline transition-colors',
+            'hover:bg-subtle-hover',
+            isActive(item.href) ? 'bg-subtle font-semibold text-fg1' : 'text-fg2',
+          ]}
+        >
+          {item.label}
+        </a>
+      ))
+    }
+  </nav>
+</header>

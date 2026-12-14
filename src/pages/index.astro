@@ -1,0 +1,30 @@
+---
+/** 首页：站点标题 + 最新文章列表（第 1 页）。 */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config';
+import { getPosts, paginate } from '@/lib/posts';
+import PostList from '@/components/PostList.astro';
+import Pagination from '@/components/Pagination.astro';
+
+const posts = await getPosts();
+const [first] = paginate(posts);
+---
+
+<BaseLayout>
+  <div class="content-width py-xl">
+    <section class="mb-xxl">
+      <h1 class="text-title1 font-semibold text-fg1">{SITE.title}</h1>
+      <p class="mt-s max-w-2xl text-body2 leading-relaxed text-fg2">{SITE.tagline}</p>
+    </section>
+
+    <section aria-labelledby="latest-heading">
+      <div class="mb-l flex items-baseline justify-between gap-m">
+        <h2 id="latest-heading" class="text-title3 font-semibold text-fg1">最新文章</h2>
+        <span class="text-caption1 text-fg3">共 {posts.length} 篇</span>
+      </div>
+
+      <PostList posts={first.posts} />
+      <Pagination page={first.page} total={first.total} />
+    </section>
+  </div>
+</BaseLayout>

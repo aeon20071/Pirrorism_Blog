@@ -1,0 +1,17 @@
+/*
+ * global.css — 样式入口
+ *
+ * 引入顺序很重要：
+ *   1. tailwindcss           Tailwind v4 本体（含 preflight）
+ *   2. fluent-tokens.css     Fluent 2 官方原始 token（:root / .dark）
+ *   3. theme.css             语义化映射（@theme inline）+ 本地化覆盖
+ *   4. base.css              页面基础样式 + Acrylic / Mica 材质
+ *   5. prose.css             Markdown 正文排版
+ *
+ * 只在 BaseLayout.astro 里 import 一次。
+ */
+@import 'tailwindcss';
+@import './fluent-tokens.css';
+@import './theme.css';
+@import './base.css';
+@import './prose.css';
