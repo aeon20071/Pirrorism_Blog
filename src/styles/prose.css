@@ -1,71 +1,125 @@
 /*
- * prose.css — Markdown 正文排版（类名沿用 Tailwind Typography 的 .prose 约定，
- * 但这里不引入 @tailwindcss/typography 插件，全部按 Fluent 2 token 手写）
+ * prose.css — Markdown 正文排版
  *
- * 作用范围：<div class="prose"> 内部。
+ * 设计基准：https://fluent2.microsoft.design/color 的 .content 文章区。
+ * 数值取自官网实际计算样式（Chrome 实测，浅/深两套一致），
+ * 令牌名仍走 Fluent 2 官方 token，不硬编码色值。
+ *
+ * 官网实测关键尺度（与旧版最大的差别）：
+ *   - 正文 20px / 28px（旧版 16px / 28px）→ 中文阅读更松弛
+ *   - 段落 margin-bottom 40px（旧版 ~20px）→ 段落之间有明显呼吸
+ *   - h2 32px/40px，上下各 40px，无下划线（旧版有下划线）
+ *   - h3 24px/32px，下 24px
+ *   - h1 68px/92px，字距 -0.04em（文章页 h1 由布局单独渲染）
+ *   - 章节之间用 <hr> 分隔，40px 上下间距
+ *   - 列表 16px/21px，文字用 NeutralForeground2（比正文轻一档）
+ *   - 正文链接：中性前景 + 下划线（官网不是品牌蓝）
+ *
+ * 动画：入场淡入 + 轻微上移，使用 Fluent 2 的缓动曲线；
+ * 仅在 prefers-reduced-motion: no-preference 时启用。
  */
 
 /* ───────────── 正文容器 ───────────── */
 .prose {
   color: var(--colorNeutralForeground1);
-  font-size: var(--fontSizeBase400); /* 16px */
-  line-height: 1.75;
+  font-size: var(--fontSizeBase500); /* 20px · 官网正文 */
+  line-height: var(--lineHeightBase500); /* 28px */
+  font-weight: var(--fontWeightRegular);
   overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
 }
 
+/* 官网节奏：大部分元素靠 margin-bottom 分隔，不用相邻的 + 选择器统一压扁 */
+.prose > * {
+  margin-top: 0;
+}
 .prose > * + * {
-  margin-top: var(--spacingL);
+  margin-top: 0;
 }
 
 /* ───────────── 标题 ───────────── */
 .prose :where(h1, h2, h3, h4, h5, h6) {
   color: var(--colorNeutralForeground1);
+  font-family: var(--fontFamilyBase);
   font-weight: var(--fontWeightSemibold);
-  line-height: 1.3;
+  letter-spacing: normal;
   scroll-margin-top: 5.5rem; /* 固定导航栏高度 */
 }
 
+/* 官网 h1: 68 / 92 / -0.04em / 下 24 */
 .prose :where(h1) {
+  font-size: var(--fontSizeHero1000);
+  line-height: var(--lineHeightHero1000);
+  letter-spacing: -0.04em;
+  margin-bottom: var(--spacing-xxl); /* 24px */
+}
+
+/* 官网 h2: 32 / 40 / 上下 40 / 无边框 —— 靠 hr 分隔章节 */
+.prose :where(h2) {
   font-size: var(--fontSizeHero800);
   line-height: var(--lineHeightHero800);
+  margin-top: var(--spacing-article); /* 40px */
+  margin-bottom: var(--spacing-article); /* 40px */
 }
-.prose :where(h2) {
-  font-size: var(--fontSizeHero700);
-  line-height: var(--lineHeightHero700);
-  margin-top: var(--spacingXXXL);
-  padding-bottom: var(--spacingXS);
-  border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
-}
+
+/* 官网 h3: 24 / 32 / 下 24 */
 .prose :where(h3) {
   font-size: var(--fontSizeBase600);
   line-height: var(--lineHeightBase600);
-  margin-top: var(--spacingXXL);
+  margin-top: var(--spacing-xxl); /* 32px */
+  margin-bottom: var(--spacing-xxl); /* 24px */
 }
+
 .prose :where(h4) {
   font-size: var(--fontSizeBase500);
   line-height: var(--lineHeightBase500);
-  margin-top: var(--spacingXL);
+  margin-top: var(--spacing-xxxl); /* 32px */
+  margin-bottom: var(--spacing-l); /* 16px */
 }
+
 .prose :where(h5, h6) {
   font-size: var(--fontSizeBase400);
   line-height: var(--lineHeightBase400);
-  margin-top: var(--spacingXL);
-}
-.prose :where(h2 + *, h3 + *, h4 + *, h5 + *, h6 + *) {
-  margin-top: var(--spacingM);
+  margin-top: var(--spacing-xxl);
+  margin-bottom: var(--spacing-m);
 }
 
-/* 标题锚点（由 rehype 自动加的 id 不会生成链接，这里用 CSS 做个悬停提示符） */
-.prose :where(h2, h3):hover::after {
+/* 标题紧跟正文时收一点上边距，避免大块空白 */
+.prose :where(h3 + p, h4 + p, h5 + p, h6 + p) {
+  margin-top: 0;
+}
+
+/* 标题锚点：悬停显示 #，用 Fluent 动效淡入 */
+.prose :where(h2, h3, h4)::after {
   content: '#';
-  margin-left: 0.4em;
+  display: inline-block;
+  margin-left: 0.35em;
   color: var(--colorNeutralForeground4);
   font-weight: var(--fontWeightRegular);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+.prose :where(h2, h3, h4):hover::after {
+  opacity: 1;
+  transform: translateX(0);
+}
+.prose :where(h2, h3, h4)::after:hover {
+  color: var(--colorBrandForegroundLink);
 }
 
 /* ───────────── 段落 / 文本 ───────────── */
+/* 官网 p: 20 / 28 / 下 40 */
 .prose :where(p) {
   margin-block: 0;
+  margin-bottom: var(--spacing-article); /* 40px */
+}
+
+.prose :where(p:last-child) {
+  margin-bottom: 0;
 }
 
 .prose :where(strong, b) {
@@ -73,17 +127,33 @@
   color: var(--colorNeutralForeground1);
 }
 
+.prose :where(em, i) {
+  font-style: italic;
+}
+
+/* 官网正文链接：中性前景 + 下划线，hover 才变品牌色 */
 .prose :where(a) {
-  color: var(--colorBrandForegroundLink);
+  color: var(--colorNeutralForeground1);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: color var(--durationFaster) var(--curveEasyEase);
+  text-decoration-color: var(--colorNeutralStroke2);
+  transition:
+    color var(--durationFast) var(--curveEasyEase),
+    text-decoration-color var(--durationFast) var(--curveEasyEase),
+    background-color var(--durationFast) var(--curveEasyEase);
+  border-radius: var(--borderRadiusSmall);
 }
 
 .prose :where(a:hover) {
-  color: var(--colorBrandForegroundLinkHover);
-  text-decoration-thickness: 2px;
+  color: var(--colorBrandForegroundLink);
+  text-decoration-color: var(--colorBrandForegroundLink);
+  background-color: var(--colorBrandBackground2);
+}
+
+.prose :where(a:focus-visible) {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
 }
 
 .prose :where(mark) {
@@ -95,25 +165,32 @@
 
 .prose :where(kbd) {
   font-family: var(--fontFamilyMonospace);
-  font-size: 0.85em;
-  padding: 0.1em 0.4em;
-  border-radius: var(--borderRadiusSmall);
+  font-size: 0.8em;
+  padding: 0.15em 0.45em;
+  border-radius: var(--borderRadiusMedium);
   border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
   border-bottom-width: var(--strokeWidthThick);
   background-color: var(--colorNeutralBackground1);
   box-shadow: var(--shadow2);
 }
 
+/* 官网 hr: 40px 上下 / 1px NeutralStroke3 —— 章节分隔主力 */
 .prose :where(hr) {
   border: 0;
   height: var(--strokeWidthThin);
-  background-color: var(--colorNeutralStrokeSubtle);
-  margin-block: var(--spacingXXXL);
+  background-color: var(--colorNeutralStroke3);
+  margin-block: var(--spacing-article); /* 40px */
 }
 
 /* ───────────── 列表 ───────────── */
+/* 官网 li: 16 / 21 / NeutralForeground2，ul 下 24px */
 .prose :where(ul, ol) {
   padding-left: 1.5em;
+  margin-top: 0;
+  margin-bottom: var(--spacing-xxxl); /* 24px */
+  font-size: var(--fontSizeBase400); /* 16px */
+  line-height: 1.3125; /* 21px */
+  color: var(--colorNeutralForeground2);
 }
 
 .prose :where(ul) {
@@ -124,29 +201,51 @@
 }
 
 .prose :where(li) {
-  margin-block: var(--spacingXS);
+  margin-block: 0;
+  padding-left: 0.25em;
+}
+
+.prose :where(li:not(:last-child)) {
+  margin-bottom: var(--spacing-xs); /* 4px */
 }
 
 .prose :where(li)::marker {
   color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyBase);
 }
 
 .prose :where(li > ul, li > ol) {
-  margin-top: var(--spacingXS);
+  margin-top: var(--spacing-xs);
+  margin-bottom: var(--spacing-xs);
 }
 
 /* ───────────── 引用 ───────────── */
+/* Fluent 卡片式：品牌色左边框 + 次级背景 + 圆角，hover 抬一档阴影 */
 .prose :where(blockquote) {
-  margin-inline: 0;
-  padding: var(--spacingM) var(--spacingL);
+  margin: var(--spacing-xxxl) 0;
+  padding: var(--spacing-l) var(--spacing-xl);
   border-left: var(--strokeWidthThicker) solid var(--colorBrandBackground);
   background-color: var(--colorSubtleBackground);
-  border-radius: 0 var(--borderRadiusLarge) var(--borderRadiusLarge) 0;
+  border-radius: 0 var(--borderRadiusXLarge) var(--borderRadiusXLarge) 0;
   color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase400);
+  line-height: var(--lineHeightBase400);
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationNormal) var(--curveEasyEase);
+}
+
+.prose :where(blockquote:hover) {
+  background-color: var(--colorSubtleBackgroundHover);
+  box-shadow: var(--shadow4);
 }
 
 .prose :where(blockquote > * + *) {
-  margin-top: var(--spacingS);
+  margin-top: var(--spacing-s);
+}
+
+.prose :where(blockquote p:last-child) {
+  margin-bottom: 0;
 }
 
 /* ───────────── 代码 ───────────── */
@@ -154,11 +253,11 @@
   font-family: var(--fontFamilyMonospace);
 }
 
-/* 行内代码 */
+/* 行内代码：Fluent 6px 圆角 + 浅底 */
 .prose :where(:not(pre) > code) {
-  font-size: 0.875em;
+  font-size: 0.85em;
   padding: 0.15em 0.4em;
-  border-radius: var(--borderRadiusMedium);
+  border-radius: var(--borderRadiusLarge);
   background-color: var(--colorNeutralBackground3);
   border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
   color: var(--colorNeutralForeground1);
@@ -167,8 +266,8 @@
 
 /* 代码块（Shiki 输出 <pre class="astro-code"><code>…） */
 .prose :where(pre) {
-  margin-inline: 0;
-  padding: var(--spacingL);
+  margin: var(--spacing-xxxl) 0;
+  padding: var(--spacing-xl);
   overflow-x: auto;
   border-radius: var(--borderRadiusXLarge);
   border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
@@ -176,6 +275,14 @@
   font-size: var(--fontSizeBase300);
   line-height: var(--lineHeightBase500);
   tab-size: 2;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    border-color var(--durationNormal) var(--curveEasyEase);
+}
+
+.prose :where(pre:hover) {
+  border-color: var(--colorNeutralStroke2);
+  box-shadow: var(--shadow4);
 }
 
 .prose :where(pre > code) {
@@ -203,18 +310,29 @@
 
 /* ───────────── 图片 / 媒体 ───────────── */
 .prose :where(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
   border-radius: var(--borderRadiusXLarge);
   border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
   box-shadow: var(--shadow2);
-  margin-inline: auto;
+  margin: var(--spacing-xxxl) auto;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.prose :where(img:hover) {
+  box-shadow: var(--shadow8);
+  transform: translateY(-2px);
 }
 
 .prose :where(figure) {
-  margin-inline: 0;
+  margin: var(--spacing-xxxl) 0;
 }
 
 .prose :where(figcaption) {
-  margin-top: var(--spacingS);
+  margin-top: var(--spacing-s);
   text-align: center;
   font-size: var(--fontSizeBase200);
   line-height: var(--lineHeightBase200);
@@ -226,10 +344,7 @@
   width: 100%;
   border-radius: var(--borderRadiusXLarge);
   overflow: hidden;
-}
-
-.prose :where(audio) {
-  border-radius: var(--borderRadiusXLarge);
+  margin-block: var(--spacing-xxxl);
 }
 
 /* ───────────── 表格 ───────────── */
@@ -237,7 +352,8 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--fontSizeBase300);
+  margin: var(--spacing-xxxl) 0;
+  font-size: var(--fontSizeBase400); /* 16px */
   line-height: var(--lineHeightBase400);
   border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
   border-radius: var(--borderRadiusLarge);
@@ -245,7 +361,7 @@
 }
 
 .prose :where(th, td) {
-  padding: var(--spacingS) var(--spacingM);
+  padding: var(--spacing-s) var(--spacing-l);
   text-align: left;
   border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
 }
@@ -253,6 +369,14 @@
 .prose :where(th) {
   background-color: var(--colorNeutralBackground3);
   font-weight: var(--fontWeightSemibold);
+  color: var(--colorNeutralForeground1);
+}
+
+.prose :where(tbody tr) {
+  transition: background-color var(--durationFast) var(--curveEasyEase);
+}
+.prose :where(tbody tr:hover) {
+  background-color: var(--colorSubtleBackground);
 }
 
 .prose :where(tr:last-child > td) {
@@ -268,4 +392,35 @@
 .prose :where(input[type='checkbox']) {
   accent-color: var(--colorBrandBackground);
   margin-right: 0.5em;
+}
+
+/* ───────────── 入场动画 ─────────────
+ * 官网只用了 fade-in；这里按 Fluent 2 Motion 缓动补上轻微上移，
+ * 让正文块依次浮现。尊重系统的「减少动态效果」设置。
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes prose-fade-in-up {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .prose > * {
+    animation: prose-fade-in-up var(--durationSlow) var(--curveDecelerateMid) both;
+  }
+
+  /* 轻微错峰，最多 8 档，避免长文章整体延迟太久 */
+  .prose > :nth-child(1) { animation-delay: 0ms; }
+  .prose > :nth-child(2) { animation-delay: 40ms; }
+  .prose > :nth-child(3) { animation-delay: 80ms; }
+  .prose > :nth-child(4) { animation-delay: 120ms; }
+  .prose > :nth-child(5) { animation-delay: 160ms; }
+  .prose > :nth-child(6) { animation-delay: 200ms; }
+  .prose > :nth-child(7) { animation-delay: 240ms; }
+  .prose > :nth-child(n + 8) { animation-delay: 280ms; }
 }

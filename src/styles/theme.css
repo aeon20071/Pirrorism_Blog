@@ -97,6 +97,9 @@
   --spacing-xl: var(--spacingHorizontalXL); /* 20px */
   --spacing-xxl: var(--spacingHorizontalXXL); /* 24px */
   --spacing-xxxl: var(--spacingHorizontalXXXL); /* 32px */
+  /* 官网文章区用 40px 节奏（段落 / hr / h2），Fluent 官方阶梯最大 32px，
+     这里基于官方 token 推导，不硬编码像素值。 */
+  --spacing-article: calc(var(--spacingHorizontalXXXL) + var(--spacingHorizontalS)); /* 40px */
 
   /* ───────────── 字体 ───────────── */
   --font-sans: var(--fontFamilyBase);

@@ -208,7 +208,23 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 | `src/styles/fluent-tokens.css` | Fluent 2 官方原始 token（459 个，浅/深两套），**不要手改** |
 | `src/styles/theme.css` | 语义映射（`@theme inline`）+ 中文字体回退 + 换品牌色的注释模板 |
 | `src/styles/base.css` | 页面基础样式、Acrylic / Mica 材质 |
-| `src/styles/prose.css` | Markdown 正文排版、Shiki 双主题配色 |
+| `src/styles/prose.css` | Markdown 正文排版、Shiki 双主题配色、入场动画 |
+
+**正文排版基准**：`fluent2.microsoft.design/color` 文章区的实际计算样式（Chrome 实测，非目测）。关键尺度：
+
+| 元素 | 官网 | 对应 token |
+| --- | --- | --- |
+| 正文 | 20px / 28px | `--fontSizeBase500` |
+| 段落间距 | 下 40px | `--spacing-article` |
+| h2 | 32px / 40px，上下 40px，无下划线 | `--fontSizeHero800` |
+| h3 | 24px / 32px，下 24px | `--fontSizeBase600` |
+| h1 | 68px / 92px，字距 -0.04em | `--fontSizeHero1000` |
+| 列表 | 16px / 21px，次要前景色 | `--fontSizeBase400` |
+| `hr` 章节分隔 | 上下 40px | `--spacing-article` |
+
+标签、引用、表格、代码块是 Fluent 卡片风格（圆角 + 悬浮阴影），标题锚点悬停淡入；入场动画走 Fluent 的 `--curveDecelerateMid`，`prefers-reduced-motion` 下自动关闭。
+
+> **踩过的坑**：Fluent 官方 spacing token 叫 `--spacingHorizontalXL`，语义映射叫 `--spacing-xl`。早期版本写成 `--spacingXL`（不存在），导致声明整条失效、间距全丢。现在所有 token 引用都经过校验，新增样式时注意命名。
 
 - 想看某个工具类对应哪个官方 token：查 `theme.css` 里的映射表。
 - 想调 Acrylic 模糊强度 / Mica 光晕颜色：改 `base.css` 里的 `.acrylic` / `.mica-backdrop`。
