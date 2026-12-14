@@ -14,8 +14,8 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.1",
-    "vidstack": "^1.15.7"
+    "@videojs/html": "^10.9.0",
+    "astro": "^7.5.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

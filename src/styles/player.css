@@ -1,0 +1,31 @@
+/*
+ * player.css — Video.js 10 播放器的 Fluent 2 主题映射
+ *
+ * Video.js 10 的皮肤把可定制项开放成 CSS 自定义属性，
+ * 设在外层元素上即可穿透进 Shadow DOM（自定义属性是继承的）。
+ *
+ * 这里只映射官方文档列出的「公开设置」，不依赖皮肤内部的类名或私有变量，
+ * 这样以后升级 @videojs/html 版本不会因为内部结构变化而破版。
+ *
+ * 参考：https://videojs.org/docs/framework/html/guides/customize-skins
+ */
+.videojs-player {
+  /* 品牌色：进度条填充、高亮控件、主操作按钮 */
+  --media-accent-color: var(--colorBrandBackground);
+  /* 品牌色上的文字/图标颜色。官方建议和 accent 一起设，
+     因为老浏览器不支持 contrast-color() 自动取反色 */
+  --media-accent-text-color: var(--colorNeutralForegroundOnBrand);
+
+  /* 播放器圆角：跟随 Fluent 2 卡片圆角 */
+  --media-border-radius: var(--borderRadiusXLarge);
+  /* 键盘焦点环：与全站 :focus-visible 用同一个 token */
+  --media-focus-ring-color: var(--colorCompoundBrandStroke);
+  /* 界面字体：跟随全站字体栈 */
+  --media-font-family: var(--fontFamilyBase);
+
+  /* 控件尺寸基准。默认写死 16px，改成 1rem 后会跟随根字号缩放 */
+  --media-scale-unit: 1rem;
+
+  /* 封面和视频统一铺满播放器，避免播放前后画面跳动 */
+  --media-object-fit: cover;
+}

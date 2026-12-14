@@ -7,7 +7,7 @@
 | 静态框架 | Astro 7 | Content Collections 管理 Markdown 文章 |
 | 样式 | Tailwind CSS 4 | 通过 `@tailwindcss/vite` 接入，token 映射 Fluent 2 官方变量 |
 | 站内搜索 | Pagefind 1.6 | 构建后生成纯静态索引，无后端 |
-| 音视频 | Vidstack 1.15 | Web Components 实现，不依赖 UI 框架 |
+| 音视频 | Video.js 10（`@videojs/html`） | Web Components 实现，不依赖 UI 框架 |
 | 评论 | Giscus | 基于 GitHub Discussions，不自建用户系统 |
 
 没有引入其他插件：RSS 用 Astro 自带 API 路由实现，代码高亮用 Astro 内置的 Shiki，目录来自 `render()` 返回的 headings。
@@ -55,8 +55,8 @@ git init
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.1",
-    "vidstack": "^1.15.7"
+    "@videojs/html": "^10.9.0",
+    "astro": "^7.5.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -110,6 +110,23 @@ npm run dev
 
 浏览器打开 <http://localhost:4321>。
 
+### 一键启动脚本
+
+项目根目录有 `start-blog.bat`，**双击即可**，不用记命令。菜单里有四个选项：
+
+| 选项 | 作用 |
+| --- | --- |
+| `1` | 启动开发服务器（自动开浏览器） |
+| `2` | 构建 + 预览（自动开浏览器，搜索可用） |
+| `3` | 在 VS Code 中打开项目 |
+| `4` | 在 IntelliJ IDEA 中打开项目 |
+
+脚本会自己定位所在目录、首次运行自动 `npm install`、检查 Node 是否安装。
+
+> **改这个脚本时注意**：文件必须是 **纯 ASCII + CRLF 换行 + 无 BOM**。
+> Windows 的 `cmd.exe` 按控制台代码页（本机是 936 / GBK）读取 `.bat`，
+> 里面写中文或用 LF 换行都会导致乱码和语法错误。
+
 ---
 
 ## 三、命令速查
@@ -162,13 +179,15 @@ npm run dev
 - 调试 UI：`src/components/SearchDialog.astro`。快捷键 `Ctrl/Cmd + K`。
 - 中文分词：Pagefind 1.6 的 extended 版用 ICU4X 分词，索引端和浏览器端（`Intl.Segmenter`）策略对齐，中文搜索可直接用。
 
-### 音视频（Vidstack）
+### 音视频（Video.js 10）
 
 - 播放器封装：`src/components/media/VideoPlayer.astro`、`AudioPlayer.astro`。
-- 样式：`vidstack/player/styles/default/theme.css`，在组件里 import。
-- 调试：`<media-player>` 是自定义元素，DevTools 里能看到 `data-*` 状态属性（`data-paused`、`data-load` 等）。
+- 依赖：`@videojs/html`。**注意 Video.js 10 的播放器不在 `video.js` 这个包里** —— 那个包只放 v8 兼容垫片，装了也没有播放器。HTML / Web Components 场景要装 `@videojs/html`。
+- 皮肤用的是 **Neutral**：官方文档明确说「要套自己的品牌设计系统时从 Neutral 开始」，它把配色 / 字体 / 圆角开放成 CSS 自定义属性，正好对接 Fluent 2 token。
+- 主题映射：`src/styles/player.css` 的 `.videojs-player`，只映射官方公开的设置项，不依赖皮肤内部类名，升级 `@videojs/html` 不会破版。
+- 封面要挂在 `<video-player poster>` 上；挂在 `<video poster>` 上皮肤读不到（只影响浏览器原生封面）。
+- 调试：播放器是自定义元素 + Shadow DOM，DevTools 里勾上「Show user agent shadow DOM」才能看到皮肤内部。
 - 换播放器：只改这两个文件，文章 frontmatter 的 `attachments` 结构不用动。
-  ⚠️ Vidstack 官方已标记 deprecated（只维护安全补丁到 2028 年 1 月），建议后续迁移到 Video.js 10。
 
 ### 评论（Giscus）
 

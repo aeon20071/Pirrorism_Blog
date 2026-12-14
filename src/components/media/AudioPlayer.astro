@@ -1,8 +1,10 @@
 ---
 /**
- * Vidstack 音频播放器。结构与 VideoPlayer.astro 相同，只是换成音频布局。
+ * Video.js 10 音频播放器。结构与 VideoPlayer.astro 相同，只是换成音频预设。
+ *
+ * 音频皮肤会自动跟随继承到的 color-scheme 切换浅色/深色，
+ * 本站在 :root / .dark 上都设了 color-scheme，所以不用额外处理。
  */
-import 'vidstack/player/styles/default/theme.css';
 import { asset } from '@/lib/url';
 
 interface Props {
@@ -14,18 +16,15 @@ interface Props {
 const { src, title, class: className } = Astro.props;
 ---
 
-<media-player
-  src={asset(src)}
-  title={title}
-  view-type="audio"
-  stream-type="on-demand"
-  class:list={['block w-full', className]}
->
-  <media-provider></media-provider>
-  <media-audio-layout></media-audio-layout>
-</media-player>
+<audio-player content-title={title} class:list={['videojs-player block w-full', className]}>
+  <audio-neutral-skin>
+    <audio src={asset(src)}>
+      <a href="https://videojs.org/help">音频无法播放？</a>
+    </audio>
+  </audio-neutral-skin>
+</audio-player>
 
 <script>
-  import 'vidstack/player';
-  import 'vidstack/player/layouts/default';
+  import '@videojs/html/audio/player';
+  import '@videojs/html/audio/neutral-skin';
 </script>

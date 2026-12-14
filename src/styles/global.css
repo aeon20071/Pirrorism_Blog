@@ -7,6 +7,7 @@
  *   3. theme.css             语义化映射（@theme inline）+ 本地化覆盖
  *   4. base.css              页面基础样式 + Acrylic / Mica 材质
  *   5. prose.css             Markdown 正文排版
+ *   6. player.css            Video.js 10 播放器的 Fluent 2 主题映射
  *
  * 只在 BaseLayout.astro 里 import 一次。
  */
@@ -15,3 +16,4 @@
 @import './theme.css';
 @import './base.css';
 @import './prose.css';
+@import './player.css';

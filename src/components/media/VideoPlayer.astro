@@ -1,24 +1,27 @@
 ---
 /**
- * Vidstack 视频播放器。
+ * Video.js 10 视频播放器。
  *
- * 只做一件事：把 src / poster / title 塞进 <media-player>。
- * 播放器本体和默认布局由下面的 <script> 注册（Vidstack 是 Web Components 实现，
- * 不依赖任何 UI 框架，所以能在 Astro 里直接用）。
+ * 只做一件事：把 src / poster / title 塞进 <video-player>。
+ * 播放器本体和 Neutral 皮肤由下面的 <script> 注册（Video.js 10 是 Web Components
+ * 实现，不依赖任何 UI 框架，所以能在 Astro 里直接用）。
+ *
+ * 为什么用 Neutral 皮肤：官方文档明确说「要套自己的品牌设计系统时，从 Neutral 开始」，
+ * 它把配色 / 字体 / 圆角都开放成 CSS 自定义属性，正好对接 Fluent 2 token。
+ * 这些变量定义在 src/styles/player.css 的 .videojs-player 上。
  *
  * 换播放器时只需要改这一个文件 + AudioPlayer.astro，
  * 文章 frontmatter 的 attachments 结构不用动。
  *
  * Markdown 正文里想内嵌视频，可以直接写原生标签（见 README「在正文里内嵌媒体」）。
  */
-import 'vidstack/player/styles/default/theme.css';
 import { asset } from '@/lib/url';
 
 interface Props {
   /** public 下的路径，如 /media/video/demo.mp4 */
   src: string;
   title?: string;
-  /** 封面图，public 下的路径 */
+  /** 封面图，public 下的路径。注意要挂在 <video-player> 上，挂在 <video> 上皮肤读不到 */
   poster?: string;
   /** CSS aspect-ratio 值，默认 16/9 */
   aspect?: string;
@@ -28,22 +31,19 @@ interface Props {
 const { src, title, poster, aspect = '16 / 9', class: className } = Astro.props;
 ---
 
-<media-player
-  src={asset(src)}
-  title={title}
+<video-player
+  content-title={title}
   poster={poster ? asset(poster) : undefined}
-  view-type="video"
-  stream-type="on-demand"
-  playsinline
-  crossorigin
-  class:list={['block w-full overflow-hidden rounded-xl bg-black', className]}
-  style={`aspect-ratio: ${aspect};`}
+  class:list={['videojs-player block w-full overflow-hidden rounded-xl bg-black', className]}
 >
-  <media-provider></media-provider>
-  <media-video-layout></media-video-layout>
-</media-player>
+  <video-neutral-skin style={`aspect-ratio: ${aspect};`}>
+    <video src={asset(src)} playsinline>
+      <a href="https://videojs.org/help">视频无法播放？</a>
+    </video>
+  </video-neutral-skin>
+</video-player>
 
 <script>
-  import 'vidstack/player';
-  import 'vidstack/player/layouts/default';
+  import '@videojs/html/video/player';
+  import '@videojs/html/video/neutral-skin';
 </script>

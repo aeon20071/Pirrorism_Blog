@@ -4,7 +4,7 @@ description: 这篇文章演示博客支持的四种资源类型：图片、音�
 cover: /media/images/cover-media.svg
 coverAlt: 图片、音频、视频、附件
 category: 技术
-tags: [Vidstack, Astro, 资源分享]
+tags: [Video.js, Astro, 资源分享]
 pubDate: 2026-12-14
 attachments:
   - type: video
@@ -55,7 +55,7 @@ attachments:
     note: 1280×720 · 6 秒
 ```
 
-`type` 决定用哪个组件渲染：`video` / `audio` 走 Vidstack 播放器，`image` 渲染成带说明的图，`file` 只给下载卡片。字段定义在 `src/content.config.ts`，写错类型构建会直接报错。
+`type` 决定用哪个组件渲染：`video` / `audio` 走 Video.js 10 播放器，`image` 渲染成带说明的图，`file` 只给下载卡片。字段定义在 `src/content.config.ts`，写错类型构建会直接报错。
 
 ## 在正文里内嵌媒体
 
@@ -83,4 +83,4 @@ attachments:
 3. 想做独立的 `/resources/` 页面，新建一个内容集合（`src/content/resources/`），
    复用 `media/` 下现有的组件即可
 
-播放器封装在 `VideoPlayer.astro` / `AudioPlayer.astro` 两个文件里。Vidstack 官方已经标记为 deprecated（只维护安全补丁到 2028 年 1 月），以后要换成别的播放器，只动这两个文件，文章里的 `attachments` 数据不用改。
+播放器封装在 `VideoPlayer.astro` / `AudioPlayer.astro` 两个文件里，用的是 Video.js 10（Web Components 版）。播放器主题通过 `src/styles/player.css` 映射到 Fluent 2 token。以后要换播放器，只动这两个文件，文章里的 `attachments` 数据不用改。
