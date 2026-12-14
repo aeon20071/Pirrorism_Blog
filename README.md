@@ -139,8 +139,54 @@ npm run dev
 | `npm run preview` | 本地预览 `dist/`，**搜索可用**，最接近线上效果 |
 | `npm run check` | 类型检查（`.astro` + `.ts`），改完代码提交前跑一下 |
 | `npx astro sync` | 改了 `content.config.ts` 之后重新生成类型 |
+| `npm run version:check` | 校验当前版本号是否符合规则 |
+| `npm run version:patch` | 修订号 +1（`0.1.0` → `0.1.1`） |
+| `npm run version:minor` | 次版本号 +1（`0.1.1` → `0.2.0`） |
 
 **要测搜索，必须走 `npm run build && npm run preview`。** 这是 Pagefind 的工作方式决定的：索引是构建期产物。
+
+---
+
+## 版本号规则
+
+版本号写在 `package.json` 的 `version` 字段，从 `0.1.0` 开始。
+
+**正式上线前，版本号不得超过 `0.99.999`。**
+
+| 段 | 含义 | 什么时候加 | 上限 |
+| --- | --- | --- | --- |
+| 主版本 | 正式上线后的大版本 | 预上线阶段**恒为 0**，不允许改 | `0` |
+| 次版本 | 新功能、结构调整 | 加了新页面/组件、改了数据结构 | `99` |
+| 修订号 | 修复、文档、样式微调 | 修 bug、改文案、调样式 | `999` |
+
+也就是说可用区间是 `0.0.0` ~ `0.99.999`，最多 99×1000 ≈ 10 万个版本。
+
+### 怎么用
+
+```bash
+npm run version:check                    # 只校验，不改文件
+npm run version:patch -- --dry-run       # 先看结果，不写文件
+npm run version:patch -- --commit --tag  # 改版本号 + 提交 + 打 tag
+git push origin main --follow-tags       # 确认无误后自己推
+```
+
+完整参数见 `scripts/version.mjs` 文件头注释。脚本是零依赖的，只用 Node 内置模块。
+
+### 脚本会拦掉什么
+
+- 格式不对（`0.1`、`abc`）→ 报错
+- 版本号没有递增（回退或重复）→ 报错
+- 主版本号非 0（`1.0.0`）→ 报错，提示加 `--allow-release`
+- 次版本号 > 99 或修订号 > 999 → 报错
+- 整体超过 `0.99.999` → 报错
+
+### 正式上线
+
+上线当天，用 `--allow-release` 突破上限：
+
+```bash
+node scripts/version.mjs 1.0.0 --allow-release --commit --tag
+```
 
 ---
 

@@ -11,7 +11,10 @@
     "index": "pagefind --site dist",
     "preview": "astro preview",
     "check": "astro check",
-    "astro": "astro"
+    "astro": "astro",
+    "version:check": "node scripts/version.mjs check",
+    "version:patch": "node scripts/version.mjs patch",
+    "version:minor": "node scripts/version.mjs minor"
   },
   "dependencies": {
     "@videojs/html": "^10.9.0",
