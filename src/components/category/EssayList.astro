@@ -1,0 +1,47 @@
+---
+/** 随笔列表：杂志式单列，左侧日期栏 + 右侧标题摘要，读起来像目录页。 */
+import type { Post } from '@/lib/posts';
+import { postUrl, tagUrl } from '@/lib/url';
+import { formatDate, readingMinutes, toISODate } from '@/lib/format';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+---
+
+<ol class="essay-list">
+  {
+    posts.map((post, index) => (
+      <li data-reveal>
+        <article class="essay-item">
+          <div class="essay-item__aside">
+            <span class="essay-item__no">{String(index + 1).padStart(2, '0')}</span>
+            <time class="essay-item__date" datetime={toISODate(post.data.pubDate)}>
+              {formatDate(post.data.pubDate)}
+            </time>
+            <span class="essay-item__time">{readingMinutes(post.body)} 分钟</span>
+          </div>
+
+          <div class="essay-item__body">
+            <h2 class="essay-item__title">
+              <a href={postUrl(post.id)}>{post.data.title}</a>
+            </h2>
+            <p class="essay-item__desc">{post.data.description}</p>
+
+            {post.data.tags.length > 0 && (
+              <ul class="essay-item__tags">
+                {post.data.tags.map((tag) => (
+                  <li>
+                    <a href={tagUrl(tag)}>#{tag}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </article>
+      </li>
+    ))
+  }
+</ol>

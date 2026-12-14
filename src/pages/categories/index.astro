@@ -1,29 +1,62 @@
 ---
-/** 分类总览：列出所有分类及文章数。 */
+/** 分类总览：固定五个分类（见 config.ts），每个一张强调色卡片。 */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getCategories } from '@/lib/posts';
+import { CATEGORIES, MEDIA_LABEL } from '@/config';
+import { getCategoryFeed, getPosts } from '@/lib/posts';
 import { categoryUrl } from '@/lib/url';
+import PageHero from '@/components/PageHero.astro';
+import CategoryIcon from '@/components/CategoryIcon.astro';
 
-const categories = await getCategories();
+const feed = await getCategoryFeed();
+const posts = await getPosts();
 ---
 
-<BaseLayout title="分类" description="按分类浏览文章">
-  <div class="content-width py-xl">
-    <h1 class="text-title2 font-semibold text-fg1">分类</h1>
-    <p class="mt-s text-body1 text-fg2">共 {categories.length} 个分类</p>
+<BaseLayout title="分类" description="按分类浏览文章：随笔、技术、播客、设计、视频">
+  <div class="content-width page">
+    <PageHero
+      compact
+      eyebrow="Categories"
+      title="分类"
+      lead="五个固定的去处。每类有自己的排法：随笔按篇读，播客按集听，设计看图，视频直接点开。"
+    >
+      <ul class="hero__meta">
+        <li><strong>{CATEGORIES.length}</strong> 个分类</li>
+        <li><strong>{posts.length}</strong> 篇内容</li>
+      </ul>
+    </PageHero>
 
-    <ul class="mt-xl grid gap-m sm:grid-cols-2 lg:grid-cols-3">
+    <ul class="cat-grid">
       {
-        categories.map(([name, posts]) => (
-          <li>
-            <a
-              href={categoryUrl(name)}
-              class="flex items-center justify-between gap-m rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8"
-            >
-              <span class="text-subtitle2 font-semibold text-fg1">{name}</span>
-              <span class="rounded-full bg-subtle px-s py-xxs text-caption1 text-fg3">
-                {posts.length} 篇
+        feed.map(({ def, posts: list }) => (
+          <li data-reveal>
+            <a class="cat-card" href={categoryUrl(def.slug)} data-accent={def.accent}>
+              <span class="cat-card__top">
+                <span class="cat-card__icon" aria-hidden="true">
+                  <CategoryIcon name={def.icon} size={22} />
+                </span>
+                <span class="cat-card__count">{list.length} 篇</span>
               </span>
+
+              <span class="cat-card__name">{def.name}</span>
+              <span class="cat-card__lead">{def.lead}</span>
+
+              <span class="cat-card__kinds">
+                {def.kinds.map((kind) => (
+                  <span class="cat-kind">{MEDIA_LABEL[kind]}</span>
+                ))}
+              </span>
+
+              {list.length > 0 ? (
+                <ul class="cat-card__list">
+                  {list.slice(0, 2).map((post) => (
+                    <li>{post.data.title}</li>
+                  ))}
+                </ul>
+              ) : (
+                <span class="cat-card__list cat-card__list--empty">还没有内容</span>
+              )}
+
+              <span class="cat-card__more">进入分类 →</span>
             </a>
           </li>
         ))

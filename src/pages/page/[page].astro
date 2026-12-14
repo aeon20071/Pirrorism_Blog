@@ -6,6 +6,7 @@ import type { Post } from '@/lib/posts';
 import { getPosts, paginate } from '@/lib/posts';
 import PostList from '@/components/PostList.astro';
 import Pagination from '@/components/Pagination.astro';
+import PageHero from '@/components/PageHero.astro';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -27,8 +28,9 @@ const { page, total, posts } = Astro.props;
 ---
 
 <BaseLayout title={`第 ${page} 页`} description={`${SITE.title} 文章列表第 ${page} 页`}>
-  <div class="content-width py-xl">
-    <h1 class="mb-l text-title2 font-semibold text-fg1">文章列表 · 第 {page} 页</h1>
+  <div class="content-width page">
+    <PageHero compact title={`文章列表 · 第 ${page} 页`} lead={`共 ${total} 页，按发布时间从新到旧排列。`} />
+
     <PostList posts={posts} />
     <Pagination page={page} total={total} />
   </div>

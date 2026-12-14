@@ -1,0 +1,54 @@
+---
+/**
+ * 播客列表：每期一行——圆形播放钮 + 期号/标题/摘要 + 波形 + 时长。
+ * 播放钮是视觉入口（整行都可点，点进去在文章里播音频），不是播放器本身。
+ */
+import type { Post } from '@/lib/posts';
+import { audioLength } from '@/lib/posts';
+import { postUrl } from '@/lib/url';
+import { formatDate, toISODate } from '@/lib/format';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+
+/** 固定的伪随机波形，服务端算好，避免每帧抖动 */
+const bars = Array.from({ length: 32 }, (_, i) => Math.round(6 + Math.abs(Math.sin(i * 1.7 + 0.6)) * 16));
+---
+
+<ol class="podcast-list">
+  {
+    posts.map((post, index) => (
+      <li data-reveal>
+        <a class="podcast-row" href={postUrl(post.id)}>
+          <span class="podcast-row__play" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M5.2 3.4v9.2l7-4.6-7-4.6Z" />
+            </svg>
+          </span>
+
+          <span class="podcast-row__text">
+            <span class="podcast-row__eyebrow">
+              EP {String(posts.length - index).padStart(2, '0')}
+              <span class="podcast-row__dot" aria-hidden="true" />
+              <time datetime={toISODate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
+            </span>
+            <span class="podcast-row__title">{post.data.title}</span>
+            <span class="podcast-row__desc">{post.data.description}</span>
+          </span>
+
+          <span class="podcast-row__side">
+            <span class="podcast-row__wave" aria-hidden="true">
+              {bars.map((height, i) => (
+                <span style={`--h:${height}px;--i:${i}`} />
+              ))}
+            </span>
+            <span class="podcast-row__len">{audioLength(post) || '音频'}</span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ol>

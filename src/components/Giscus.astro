@@ -2,14 +2,40 @@
 /**
  * Giscus 评论（基于 GitHub Discussions，不自建用户系统）。
  *
+ * 为什么不用官方 client.js 注入、而是自己挂 iframe：
+ *   client.js 在页面里动态插 iframe，本站在构建产物里出现过「iframe 按注入瞬间的
+ *   窄宽度完成首次排版、之后只把元素拉到正文宽度、内部不重排」的问题——评论框
+ *   只有半宽、高度也按半宽内容算，看起来像被截断。改用自己创建的静态 iframe
+ *   （width:100% + 高度靠 giscus 的 resizeHeight 消息同步）后布局稳定。
+ *
  * 实现要点：
  *   1. 参数从 src/config.ts 读，写在 .env 里（PUBLIC_ 前缀才能到浏览器）。
  *   2. 没配置时显示一张提示卡，而不是留空白或报错。
- *   3. 脚本在客户端动态注入，这样 data-theme 能取到「当前」主题，
- *      避免静态 HTML 写死浅色、深色模式下评论框闪一下。
- *   4. 之后切换主题时，用 postMessage 通知 giscus 的 iframe 换主题。
+ *   3. iframe 在客户端创建，data-theme 能取到「当前」主题，深色模式下不闪白。
+ *   4. 切换主题时用 postMessage 的 setConfig 通知，不重载 iframe，不丢草稿。
+ *   5. 高度由 giscus 主动 postMessage 的 resizeHeight 决定，避免写死高度导致裁切。
+ *   6. 主题不是 giscus 内置的 light/dark，而是 public/giscus/fluent-*.css ——
+ *      一份把 Primer 变量重映射到 Fluent 2 色阶的样式表，由 giscus 自己在
+ *      iframe 里当 theme 加载（它支持 theme 直接给 URL）。
  */
 import { GISCUS, GISCUS_READY } from '@/config';
+import { url } from '@/lib/url';
+
+/**
+ * 主题文件按 PUBLIC 路径走，部署到子路径时也正确。
+ *
+ * 为什么要带 `?v=`：public/ 下的文件没有内容指纹，浏览器会一直吃旧缓存，
+ * 改完主题看不到任何变化就是它（已经踩过一次，比样式写错更难查）。
+ * 项目没有装 @types/node，这里不读文件算哈希，改完 fluent-*.css 把下面这个
+ * 数字 +1 就行 —— 一行成本，换掉整类「改了不生效」的困惑。
+ */
+const THEME_VERSION = 2;
+
+const themeDir = url('giscus/');
+const GISCUS_THEME = {
+  light: `${themeDir}fluent-light.css?v=${THEME_VERSION}`,
+  dark: `${themeDir}fluent-dark.css?v=${THEME_VERSION}`,
+} as const;
 ---
 
 {
@@ -17,48 +43,139 @@ import { GISCUS, GISCUS_READY } from '@/config';
     <>
       <div id="giscus-container" class="giscus"></div>
 
-      <script is:inline define:vars={{ giscus: GISCUS }}>
+      <script is:inline define:vars={{ giscus: GISCUS, themes: GISCUS_THEME }}>
         (function () {
-          var theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-          var s = document.createElement('script');
-          s.src = 'https://giscus.app/client.js';
-          s.async = true;
-          s.crossOrigin = 'anonymous';
-          s.setAttribute('data-repo', giscus.repo);
-          s.setAttribute('data-repo-id', giscus.repoId);
-          s.setAttribute('data-category', giscus.category);
-          s.setAttribute('data-category-id', giscus.categoryId);
-          s.setAttribute('data-mapping', giscus.mapping);
-          s.setAttribute('data-strict', '0');
-          s.setAttribute('data-reactions-enabled', '1');
-          s.setAttribute('data-emit-metadata', '0');
-          s.setAttribute('data-input-position', 'top');
-          s.setAttribute('data-theme', theme);
-          s.setAttribute('data-lang', giscus.lang);
-          s.setAttribute('data-loading', 'lazy');
-          document.getElementById('giscus-container').appendChild(s);
+          var mount = document.getElementById('giscus-container');
+          if (!mount) return;
+
+          var isDark = function () {
+            return document.documentElement.classList.contains('dark');
+          };
+
+          /** giscus 的 theme 参数可以直接给 URL，这里始终给绝对地址 */
+          var themeUrl = function () {
+            return location.origin + (isDark() ? themes.dark : themes.light);
+          };
+
+          var widgetUrl = function () {
+            var q = new URLSearchParams();
+            q.set('origin', location.origin);
+            q.set('session', '');
+            q.set('theme', themeUrl());
+            q.set('reactionsEnabled', '1');
+            // 打开 metadata：giscus 会把讨论的评论数回传给父页面，
+            // 评论区标题旁边的计数徽章就靠这个，不需要额外请求 GitHub API
+            q.set('emitMetadata', '1');
+            q.set('inputPosition', 'top');
+            q.set('repo', giscus.repo);
+            q.set('repoId', giscus.repoId);
+            q.set('category', giscus.category);
+            q.set('categoryId', giscus.categoryId);
+            q.set('strict', '0');
+            q.set('mapping', giscus.mapping);
+            // mapping=pathname 时 term 就是当前路径；用 specific / number 时取配置里的值
+            q.set('term', giscus.term || location.pathname);
+            q.set('lang', giscus.lang);
+            q.set('backLink', location.href);
+            return 'https://giscus.app/' + giscus.lang + '/widget?' + q.toString();
+          };
+
+          // 进入视口附近才真正加载 iframe：既省第三方请求，也避开
+          // 「离屏加载 → 首次合成按旧尺寸光栅化 → 半宽画面停留一两秒」的问题
+          var booted = false;
+
+          var boot = function () {
+            if (booted) return;
+            booted = true;
+
+            var frame = document.createElement('iframe');
+            frame.className = 'giscus-frame';
+            frame.title = '评论区（GitHub Discussions）';
+            frame.setAttribute('scrolling', 'no');
+            // 先透明，加载好再淡入；自己提升合成层，避免跨域 iframe 首次光栅化
+            // 沿用旧尺寸导致的「半宽 + 截断」残影
+            frame.style.cssText =
+              'width:100%;border:0;display:block;height:260px;background:transparent;opacity:0;transition:opacity .25s ease;transform:translateZ(0);will-change:transform;';
+            mount.appendChild(frame);
+
+            var revealed = false;
+            var reveal = function () {
+              if (revealed) return;
+              revealed = true;
+              frame.style.opacity = '1';
+            };
+
+            frame.addEventListener('load', function () {
+              // 正常情况下下面按「报到真实高度」淡入，这里只是消息没来时的兜底
+              setTimeout(reveal, 2500);
+            });
+
+            // 隔一拍再挂 src：此时 iframe 在文档里已拿到 100% 的最终宽度
+            setTimeout(function () {
+              frame.src = widgetUrl();
+            }, 0);
+
+            /**
+             * 高度与显隐：giscus 会先报一个「骨架」高度（80 上下），
+             * 拿到 GitHub 数据后才重排成真实高度并给出最终布局。
+             * 这里等它报到正常高度（> 200）再淡入，直接把半成品状态藏掉，
+             * 否则用户会先看到半宽、截断的评论框，一两秒后才跳成正常版式。
+             */
+            window.addEventListener('message', function (event) {
+              if (event.origin !== 'https://giscus.app') return;
+              var data = event.data;
+              if (!data || !data.giscus) return;
+
+              // 讨论元数据：把评论数抛给页面上层的评论区外壳（标题旁的计数徽章）
+              var discussion = data.giscus.discussion;
+              if (discussion && typeof discussion.totalCommentCount === 'number') {
+                window.dispatchEvent(
+                  new CustomEvent('giscus:meta', {
+                    detail: {
+                      comments: discussion.totalCommentCount,
+                      replies: discussion.totalReplyCount || 0,
+                    },
+                  }),
+                );
+              }
+
+              var h = data.giscus.resizeHeight;
+              if (typeof h !== 'number') return;
+              frame.style.height = h + 'px';
+              if (h > 200) {
+                setTimeout(reveal, 400);
+              }
+            });
+
+            // 兜底：网络异常时也别让评论区永远是空白
+            setTimeout(reveal, 5000);
+
+            // 主题：切换时通知 iframe 换皮（换成另一份自定义主题 URL），不重载、不丢草稿
+            window.addEventListener('themechange', function () {
+              if (!frame.contentWindow) return;
+              frame.contentWindow.postMessage(
+                { giscus: { setConfig: { theme: themeUrl() } } },
+                'https://giscus.app',
+              );
+            });
+          };
+
+          if (!('IntersectionObserver' in window)) {
+            boot();
+            return;
+          }
+
+          var io = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+              if (entries[i].isIntersecting) {
+                io.disconnect();
+                boot();
+                return;
+              }
+            }
+          }, { rootMargin: '400px 0px' });
+          io.observe(mount);
         })();
-      </script>
-
-      <script>
-        // 主题同步：giscus 的 iframe 加载完成后会 postMessage 一次，
-        // 之后每次本站切换主题再主动通知一次。
-        const currentTheme = () =>
-          document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-
-        const syncGiscusTheme = () => {
-          const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
-          frame?.contentWindow?.postMessage(
-            { giscus: { setConfig: { theme: currentTheme() } } },
-            'https://giscus.app',
-          );
-        };
-
-        window.addEventListener('themechange', syncGiscusTheme);
-        window.addEventListener('message', (event) => {
-          if (event.origin !== 'https://giscus.app') return;
-          syncGiscusTheme();
-        });
       </script>
     </>
   ) : (

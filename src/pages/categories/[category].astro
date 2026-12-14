@@ -1,40 +1,114 @@
 ---
-/** 单个分类下的文章列表。 */
+/**
+ * 单个分类页。五个分类共用外壳（面包屑 + hero + 强调色），
+ * 列表区按 def.layout 换成各自的排版：
+ *   essay   随笔 —— 杂志式单列阅读列表
+ *   tech    技术 —— 卡片网格 + 媒体角标
+ *   podcast 播客 —— 单集行 + 波形
+ *   design  设计 —— 图片画廊
+ *   video   视频 —— 视频墙
+ *
+ * 路由用 slug（/categories/tech/）。中文旧地址（/categories/技术/）仍会生成，
+ * 但那是一个 meta refresh 跳转页，不渲染内容，旧书签和外部链接不会 404。
+ */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { CATEGORIES, MEDIA_LABEL, type CategoryDef } from '@/config';
 import type { Post } from '@/lib/posts';
-import { getCategories } from '@/lib/posts';
-import { url } from '@/lib/url';
-import PostList from '@/components/PostList.astro';
+import { getCategoryFeed } from '@/lib/posts';
+import { categoryUrl, url } from '@/lib/url';
+import PageHero from '@/components/PageHero.astro';
+import EssayList from '@/components/category/EssayList.astro';
+import TechGrid from '@/components/category/TechGrid.astro';
+import PodcastList from '@/components/category/PodcastList.astro';
+import DesignGallery from '@/components/category/DesignGallery.astro';
+import VideoGrid from '@/components/category/VideoGrid.astro';
+import CategoryEmpty from '@/components/category/CategoryEmpty.astro';
 
 export async function getStaticPaths() {
-  const categories = await getCategories();
-  return categories.map(([name, posts]) => ({
-    params: { category: name },
-    props: { name, posts },
+  const feed = await getCategoryFeed();
+
+  const pages = feed.map((entry) => ({
+    params: { category: entry.def.slug },
+    props: { def: entry.def, posts: entry.posts, legacy: false },
   }));
+
+  const legacyPages = feed
+    .filter((entry) => entry.def.name !== entry.def.slug)
+    .map((entry) => ({
+      params: { category: entry.def.name },
+      props: { def: entry.def, posts: entry.posts, legacy: true },
+    }));
+
+  return [...pages, ...legacyPages];
 }
 
 interface Props {
-  name: string;
+  def: CategoryDef;
   posts: Post[];
+  legacy: boolean;
 }
 
-const { name, posts } = Astro.props;
+const { def, posts, legacy } = Astro.props;
+const href = categoryUrl(def.slug);
 ---
 
-<BaseLayout title={`分类：${name}`} description={`「${name}」分类下的文章`}>
-  <div class="content-width py-xl">
-    <nav aria-label="面包屑" class="mb-s text-caption1 text-fg3">
-      <a href={url('categories/')}>分类</a>
-      <span aria-hidden="true"> / </span>
-      <span class="text-fg2">{name}</span>
-    </nav>
+{
+  legacy ? (
+    <html lang="zh-CN">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="robots" content="noindex" />
+        <title>分类：{def.name} · 地址已更新</title>
+        <link rel="canonical" href={href} />
+        <meta http-equiv="refresh" content={`0; url=${href}`} />
+      </head>
+      <body
+        style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:0.9375rem;line-height:1.6;color:#242424;background:#f5f5f5"
+      >
+        <p>
+          分类「{def.name}」的地址已改成 <a href={href} style="color:#0f6cbd">{href}</a>，正在跳转…
+        </p>
+        <script is:inline define:vars={{ href }}>
+          location.replace(href);
+        </script>
+      </body>
+    </html>
+  ) : (
+    <BaseLayout title={`分类：${def.name}`} description={def.lead}>
+      <div class="content-width page cat-page" data-accent={def.accent} data-layout={def.layout}>
+        <nav aria-label="面包屑" class="crumb">
+          <a href={url('categories/')}>分类</a>
+          <span class="crumb__sep" aria-hidden="true">/</span>
+          <span class="crumb__current">{def.name}</span>
+        </nav>
 
-    <h1 class="text-title2 font-semibold text-fg1">{name}</h1>
-    <p class="mt-s text-body1 text-fg2">共 {posts.length} 篇</p>
+        <PageHero compact eyebrow="Category" icon={def.icon} title={def.name} lead={def.lead}>
+          <div class="cat-kinds">
+            {def.kinds.map((kind) => (
+              <span class="cat-kind">{MEDIA_LABEL[kind]}</span>
+            ))}
+            <span class="cat-kinds__count">共 {posts.length} 篇</span>
+          </div>
+        </PageHero>
 
-    <div class="mt-xl">
-      <PostList posts={posts} emptyText="这个分类下还没有文章。" />
-    </div>
-  </div>
-</BaseLayout>
+        {posts.length === 0 ? (
+          <CategoryEmpty def={def} />
+        ) : def.layout === 'essay' ? (
+          <EssayList posts={posts} />
+        ) : def.layout === 'tech' ? (
+          <TechGrid posts={posts} />
+        ) : def.layout === 'podcast' ? (
+          <PodcastList posts={posts} />
+        ) : def.layout === 'design' ? (
+          <DesignGallery posts={posts} />
+        ) : (
+          <VideoGrid posts={posts} />
+        )}
+
+        <p class="cat-footnote">
+          共 {CATEGORIES.length} 个分类 · <a href={url('categories/')}>看看其他分类</a>
+        </p>
+      </div>
+    </BaseLayout>
+  )
+}

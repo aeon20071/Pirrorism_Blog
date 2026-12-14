@@ -1,0 +1,294 @@
+---
+/**
+ * 评论区外壳（文章页底部）。
+ *
+ * 为什么要有这一层：
+ *   giscus 自己渲染的是一整块 GitHub 风格的 UI，直接贴在正文末尾时，和文章之间
+ *   只有一条空隙，读起来像同一层内容，层级是糊的。这里补三层：
+ *     1. .comments        分区：上方一条 hairline + 大留白 + 带品牌竖线的标题
+ *     2. .comments__panel 卡片：neutralBackground2 底 + 描边 + 12px 圆角 + shadow2
+ *     3. giscus 内部      每条评论是白卡（样式在 public/giscus/fluent-*.css）
+ *   底色一层比一层亮，评论区和正文就分得开了。
+ *
+ * 交互：
+ *   - 标题行的「评论 N」药丸、右下角浮动按钮都能跳到评论区；
+ *   - 跳之前记住当前滚动位置，之后的按钮变成「回到阅读位置」；
+ *   - 评论数来自 giscus 的 metadata postMessage（Giscus.astro 转成 giscus:meta 事件）。
+ */
+import { GISCUS, GISCUS_READY } from '@/config';
+import Giscus from '@/components/Giscus.astro';
+
+const discussionsUrl = GISCUS.repo ? `https://github.com/${GISCUS.repo}/discussions` : null;
+---
+
+<section id="comments" class="comments" aria-labelledby="comments-heading">
+  <div class="comments__head">
+    <div class="comments__titles">
+      <h2 id="comments-heading" class="comments__title">评论</h2>
+      <span class="comments__badge" data-comment-count hidden></span>
+    </div>
+
+    <div class="comments__actions">
+      <button type="button" class="comments__action" data-share-post aria-label="分享本文" title="分享本文">
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path
+            d="M12.5 3.5h4v4M16.25 3.75 9 11"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"></path>
+          <path
+            d="M15.5 11.5v3.25a1.75 1.75 0 0 1-1.75 1.75H5.25A1.75 1.75 0 0 1 3.5 14.75V6.25c0-.97.78-1.75 1.75-1.75H8.5"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"></path>
+        </svg>
+        <span>分享</span>
+      </button>
+
+      {
+        discussionsUrl && (
+          <a
+            class="comments__action"
+            href={discussionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="在 GitHub Discussions 中查看这条讨论"
+            title="在 GitHub 上查看讨论"
+          >
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M10 17.5c4.14 0 7.5-3.13 7.5-7s-3.36-7-7.5-7-7.5 3.13-7.5 7c0 1.6.57 3.08 1.53 4.26L3.2 17.2l4.02-1.1c.87.26 1.8.4 2.78.4Z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+            <span>Discussions</span>
+          </a>
+        )
+      }
+    </div>
+  </div>
+
+  <p class="comments__note">
+    {GISCUS_READY
+      ? '用 GitHub 账号参与讨论，评论会同步到本站仓库的 Discussions。'
+      : '评论区还没接入，需要先配置 Giscus。'}
+  </p>
+
+  <div class="comments__panel">
+    <Giscus />
+    <div class="comments__toast" data-comments-toast role="status" aria-live="polite"></div>
+  </div>
+</section>
+
+<button
+  type="button"
+  class="post-fab"
+  data-comments-fab
+  data-mode="jump"
+  aria-label="跳到评论区"
+  title="跳到评论区"
+>
+  <span data-fab-icon>
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M10 16.75c3.87 0 7-2.91 7-6.5s-3.13-6.5-7-6.5-7 2.91-7 6.5c0 1.43.5 2.75 1.35 3.82l-.83 2.63 2.86-.78c1.07.53 2.29.83 3.62.83Z"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"></path>
+    </svg>
+  </span>
+  <span data-fab-icon-return hidden>
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M8 5.5 4 9.25l4 3.75"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"></path>
+      <path
+        d="M4.5 9.25h6.75c2.62 0 4.75 1.9 4.75 4.25"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"></path>
+    </svg>
+  </span>
+  <span class="post-fab__badge" data-fab-badge hidden></span>
+</button>
+
+<script>
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ── 1. 评论数：giscus 的 metadata → 标题旁的徽章 + 浮动按钮角标 ───────── */
+  const countBadge = document.querySelector<HTMLElement>('[data-comment-count]');
+  const fabBadge = document.querySelector<HTMLElement>('[data-fab-badge]');
+  const inlineCounts = [...document.querySelectorAll<HTMLElement>('[data-comment-count-inline]')];
+
+  window.addEventListener('giscus:meta', (event) => {
+    const detail = (event as CustomEvent<{ comments: number; replies: number }>).detail;
+    const total = detail.comments + detail.replies;
+
+    if (countBadge) {
+      countBadge.textContent = `${total} 条`;
+      countBadge.hidden = total === 0;
+    }
+    if (fabBadge) {
+      fabBadge.textContent = total > 99 ? '99+' : String(total);
+      fabBadge.hidden = total === 0;
+    }
+    inlineCounts.forEach((el) => {
+      el.textContent = String(total);
+      el.hidden = total === 0;
+    });
+  });
+
+  /* ── 2. 分享本文：优先系统分享面板，其次复制链接 ─────────────────────── */
+  const shareButton = document.querySelector<HTMLButtonElement>('[data-share-post]');
+  const toast = document.querySelector<HTMLElement>('[data-comments-toast]');
+  let toastTimer = 0;
+
+  const flash = (message: string) => {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('is-visible');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 1800);
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      return true;
+    } catch {
+      const helper = document.createElement('textarea');
+      helper.value = window.location.href;
+      helper.setAttribute('readonly', '');
+      helper.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+      document.body.appendChild(helper);
+      helper.select();
+      const ok = document.execCommand('copy');
+      helper.remove();
+      return ok;
+    }
+  };
+
+  shareButton?.addEventListener('click', async () => {
+    const data = { title: document.title, url: window.location.href };
+    if (navigator.share) {
+      try {
+        await navigator.share(data);
+        return;
+      } catch {
+        // 用户取消或系统面板不可用 → 退回复制
+      }
+    }
+    flash((await copyLink()) ? '链接已复制' : '复制失败，请手动复制地址栏');
+  });
+
+  /* ── 3. 跳到评论区 / 回到阅读位置 ──────────────────────────────────────
+   * savedY 只在内存里存：同一页面视图内跳回来有效，刷新后自然失效，
+   * 避免下次打开文章时莫名其妙被送回上一次的位置。
+   */
+  const section = document.getElementById('comments');
+  const fab = document.querySelector<HTMLButtonElement>('[data-comments-fab]');
+  const jumpIcon = fab?.querySelector<HTMLElement>('[data-fab-icon]');
+  const returnIcon = fab?.querySelector<HTMLElement>('[data-fab-icon-return]');
+  let savedY: number | null = null;
+  // 滚动动画会途经原始位置，不能一看「离原位近」就判定已经回来了，
+  // 得先确认真的离开过（离原位超过 200px）。
+  let leftOrigin = false;
+
+  const setFabMode = (mode: 'jump' | 'return') => {
+    if (!fab) return;
+    fab.dataset.mode = mode;
+    const isReturn = mode === 'return';
+    if (jumpIcon) jumpIcon.hidden = isReturn;
+    if (returnIcon) returnIcon.hidden = !isReturn;
+    fab.setAttribute('aria-label', isReturn ? '回到阅读位置' : '跳到评论区');
+    fab.title = isReturn ? '回到阅读位置' : '跳到评论区';
+  };
+
+  const scrollToComments = () => {
+    if (!section) return;
+    savedY = window.scrollY;
+    leftOrigin = false;
+    setFabMode('return');
+    section.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
+    // 焦点给标题，键盘用户跟得上
+    document.getElementById('comments-heading')?.setAttribute('tabindex', '-1');
+    (document.getElementById('comments-heading') as HTMLElement | null)?.focus({
+      preventScroll: true,
+    });
+  };
+
+  const backToReading = () => {
+    if (savedY === null) return;
+    const target = savedY;
+    window.scrollTo({ top: target, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    savedY = null;
+    leftOrigin = false;
+    setFabMode('jump');
+  };
+
+  // 页内所有「跳到评论」入口（标题区药丸、浮动按钮）
+  document.querySelectorAll<HTMLElement>('[data-jump-comments]').forEach((trigger) => {
+    trigger.addEventListener('click', (event) => {
+      event.preventDefault();
+      scrollToComments();
+    });
+  });
+
+  fab?.addEventListener('click', () => {
+    if (fab.dataset.mode === 'return') backToReading();
+    else scrollToComments();
+  });
+
+  /* 浮动按钮显隐：还没到评论区时是「跳到评论」，进到评论区后是「回到阅读位置」 */
+  if (fab && section) {
+    let frame = 0;
+    const updateFab = () => {
+      frame = 0;
+      const scrolled = window.scrollY;
+      const sectionTop = section.getBoundingClientRect().top;
+      const inComments = sectionTop <= window.innerHeight * 0.6;
+
+      if (inComments) {
+        if (savedY === null) {
+          fab.classList.remove('is-visible');
+          return;
+        }
+        setFabMode('return');
+      } else {
+        // 停在页面顶部时不打扰阅读
+        if (scrolled < window.innerHeight * 0.4) {
+          fab.classList.remove('is-visible');
+          return;
+        }
+        if (savedY !== null && !leftOrigin && Math.abs(scrolled - savedY) > 200) {
+          leftOrigin = true;
+        }
+        if (savedY !== null && leftOrigin && Math.abs(scrolled - savedY) < 48) {
+          // 已经真的回到原位 → 复位成「跳到评论」
+          savedY = null;
+          leftOrigin = false;
+          setFabMode('jump');
+        }
+      }
+
+      fab.classList.add('is-visible');
+    };
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (frame === 0) frame = window.requestAnimationFrame(updateFab);
+      },
+      { passive: true },
+    );
+    window.addEventListener('resize', updateFab);
+    updateFab();
+  }
+</script>

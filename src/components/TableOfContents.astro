@@ -2,6 +2,9 @@
 /**
  * 文章目录（h2 / h3）。
  * 数据来自 render(post) 返回的 headings，不需要额外插件。
+ *
+ * 高亮不在这里做：目录可能出现两份（桌面侧栏 + 移动端折叠面板），
+ * 统一由 PostLayout 的脚本按滚动位置给 .toc__link 加 is-active。
  */
 interface Heading {
   depth: number;
@@ -21,26 +24,21 @@ const items = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
 {
   items.length > 0 && (
-    <nav aria-labelledby={hideTitle ? undefined : 'toc-heading'} class="text-body1" data-pagefind-ignore>
+    <nav
+      class="toc"
+      aria-labelledby={hideTitle ? undefined : 'toc-heading'}
+      data-toc
+      data-pagefind-ignore
+    >
       {!hideTitle && (
-        <h2
-          id="toc-heading"
-          class="mb-s text-caption1 font-semibold uppercase tracking-wide text-fg3"
-        >
+        <p class="toc__title" id="toc-heading">
           目录
-        </h2>
+        </p>
       )}
-      <ul class="flex flex-col gap-xxs border-l border-stroke-subtle">
+      <ul class="toc__list">
         {items.map((heading) => (
-          <li>
-            <a
-              href={`#${heading.slug}`}
-              class:list={[
-                'block border-l-2 border-transparent py-xxs text-fg2 no-underline transition-colors',
-                'hover:border-stroke-brand hover:text-fg-brand',
-                heading.depth === 2 ? 'pl-m' : 'pl-xl text-caption1',
-              ]}
-            >
+          <li class:list={['toc__item', `toc__item--h${heading.depth}`]}>
+            <a class="toc__link" href={`#${heading.slug}`}>
               {heading.text}
             </a>
           </li>

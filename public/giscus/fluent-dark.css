@@ -1,0 +1,454 @@
+/*
+ * Giscus 深色主题 —— Fluent 2 Design System 版本
+ * ---------------------------------------------------------------------------
+ * 与 fluent-light.css 一一对应，只换色板与阴影强度：
+ *   neutralBackground1 #292929（评论白卡）> neutralBackground2 #1f1f1f（外层卡片）
+ *   > neutralBackground3 #141414（输入框顶栏这类内嵌槽位）。
+ * 深色下阴影几乎看不见，层级主要靠「一档更亮的底 + 1px 描边」拉出来。
+ * 改这里请同步改浅色那份，两份结构必须一致。
+ *
+ * 选择器末尾统一带 :not(#gsc)：giscus 自带的 Next 样式表在文档顺序上晚于 theme
+ * 加载，同权重会被它压掉，所以用一个不会匹配任何元素的 ID 级 :not() 把权重抬上去。
+ * 新增规则记得同样带上。
+ */
+
+@import url('https://giscus.app/themes/dark.css');
+
+/* ── 1. Fluent 2 色板（深色） ──────────────────────────────────────────── */
+main:not(#gsc) {
+  /* 文字 */
+  --color-fg-default: #ffffff; /* neutralForeground1 */
+  --color-fg-muted: #adadad; /* neutralForeground3 */
+  --color-fg-subtle: #9a9a9a; /* neutralForeground4 */
+
+  /* 画布 */
+  --color-canvas-default: #292929; /* neutralBackground1 */
+  --color-canvas-overlay: #292929;
+  --color-canvas-inset: #242424;
+  --color-canvas-subtle: #1f1f1f; /* neutralBackground2 */
+
+  /* 描边 */
+  --color-border-default: #525252; /* neutralStroke2 */
+  --color-border-muted: #3d3d3d; /* neutralStroke3 */
+  --color-neutral-muted: rgb(255 255 255 / 6%);
+
+  /* 品牌 */
+  --color-accent-fg: #479ef5; /* brandForeground1 */
+  --color-accent-emphasis: #479ef5;
+  --color-accent-subtle: #082338; /* brandBackground2 */
+  --color-accent-muted: rgb(71 158 245 / 40%);
+
+  /* 按钮 */
+  --color-btn-text: #ffffff;
+  --color-btn-bg: #292929;
+  --color-btn-border: #666666; /* neutralStroke1 */
+  --color-btn-shadow: none;
+  --color-btn-inset-shadow: none;
+  --color-btn-hover-bg: #3d3d3d;
+  --color-btn-hover-border: #757575;
+  --color-btn-active-bg: #333333;
+  --color-btn-active-border: #757575;
+  --color-btn-selected-bg: #3d3d3d;
+  --color-btn-primary-text: #ffffff;
+  --color-btn-primary-bg: #115ea3;
+  --color-btn-primary-border: transparent;
+  --color-btn-primary-shadow: none;
+  --color-btn-primary-inset-shadow: none;
+  --color-btn-primary-hover-bg: #0f6cbd;
+  --color-btn-primary-hover-border: transparent;
+  --color-btn-primary-selected-bg: #0c3b5e;
+  --color-btn-primary-selected-shadow: none;
+  --color-btn-primary-disabled-text: rgb(255 255 255 / 70%);
+  --color-btn-primary-disabled-bg: #14446e;
+
+  /* 表情反应气泡 */
+  --color-social-reaction-bg-hover: #3d3d3d;
+  --color-social-reaction-bg-reacted-hover: #0c3b5e;
+
+  /* 分段控件 */
+  --color-segmented-control-bg: #1f1f1f;
+  --color-segmented-control-button-bg: #292929;
+  --color-segmented-control-button-selected-border: #666666;
+
+  /* 状态色 */
+  --color-success-fg: #54b054;
+  --color-danger-fg: #ff99a4; /* dangerForeground1 */
+  --color-danger-subtle: #3b1b1d;
+  --color-attention-fg: #fce100;
+}
+
+/* ── 2. 基础排版 ──────────────────────────────────────────────────────── */
+html:not(#gsc),
+body:not(#gsc) {
+  background: transparent;
+  margin: 0;
+}
+
+body:not(#gsc) {
+  font-family:
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-fg-default);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a:not(#gsc) {
+  color: var(--color-accent-fg);
+  text-decoration: none;
+}
+
+a:hover:not(#gsc) {
+  text-decoration: underline;
+}
+
+/* 细滚动条，和站点其它滚动区一致 */
+*:not(#gsc) {
+  scrollbar-width: thin;
+  scrollbar-color: #525252 transparent;
+}
+
+/* ── 3. 结构：评论区整体 ──────────────────────────────────────────────── */
+.gsc-main:not(#gsc) {
+  gap: 1.5rem;
+}
+
+.gsc-comments:not(#gsc) {
+  gap: 1rem;
+}
+
+.gsc-header:not(#gsc),
+.gsc-left-header:not(#gsc) {
+  gap: 0.5rem;
+}
+
+.gsc-comments-count:not(#gsc),
+.gsc-comments-count-separator:not(#gsc) {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+  letter-spacing: 0.01em;
+}
+
+.gsc-timeline:not(#gsc) {
+  gap: 0.75rem;
+}
+
+/* ── 4. 写评论框 ──────────────────────────────────────────────────────── */
+.gsc-comment-box:not(.gsc-comment-box-is-reply):not(#gsc) {
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-canvas-default);
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.gsc-comment-box:not(.gsc-comment-box-is-reply):focus-within:not(#gsc) {
+  border-color: var(--color-accent-fg);
+  box-shadow:
+    0 0 0 2px var(--color-canvas-subtle),
+    0 0 0 3.5px var(--color-accent-fg);
+}
+
+.gsc-comment-box-tabs:not(#gsc) {
+  background: var(--color-canvas-subtle);
+  border-bottom: 1px solid var(--color-border-muted);
+  padding-inline: 0.5rem;
+}
+
+.gsc-comment-box-tabs button:not(#gsc) {
+  border-radius: 4px 4px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.gsc-comment-box-tabs button:hover:not(#gsc) {
+  color: var(--color-fg-default);
+}
+
+.gsc-comment-box-tabs button[aria-selected='true']:not(#gsc) {
+  color: var(--color-accent-fg);
+  background: var(--color-canvas-default);
+}
+
+.gsc-comment-box-main:not(#gsc) {
+  margin: 0.75rem;
+}
+
+.gsc-comment-box-textarea:not(#gsc) {
+  border: 1px solid var(--color-border-default);
+  border-bottom-style: solid;
+  border-radius: 4px;
+  min-height: 104px;
+  padding: 0.5rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-fg-default);
+  background: var(--color-canvas-subtle);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gsc-comment-box-textarea::placeholder:not(#gsc) {
+  color: var(--color-fg-subtle);
+}
+
+.gsc-comment-box-textarea:focus:not(#gsc) {
+  border-color: var(--color-accent-fg);
+  box-shadow: 0 0 0 2px rgb(71 158 245 / 22%);
+  outline: none;
+}
+
+.gsc-comment-box-textarea-extras:not(#gsc) {
+  border: 1px solid var(--color-border-default);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  background: var(--color-canvas-subtle);
+}
+
+.gsc-comment-box-write:not(#gsc) {
+  border-radius: 4px;
+}
+
+.gsc-comment-box-write:focus-within:not(#gsc) {
+  box-shadow: none;
+}
+
+.gsc-comment-box-bottom:not(#gsc) {
+  margin: 0.75rem;
+}
+
+.gsc-comment-box-markdown-hint:not(#gsc) {
+  font-size: 0.75rem;
+  color: var(--color-fg-subtle);
+}
+
+/* ── 5. 按钮 ──────────────────────────────────────────────────────────── */
+.btn:not(#gsc) {
+  border: 1px solid var(--color-btn-border);
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.25rem 0.75rem;
+  color: var(--color-fg-default);
+  background-color: var(--color-btn-bg);
+  box-shadow: none;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.btn:hover:not(#gsc) {
+  background-color: var(--color-btn-hover-bg);
+  border-color: var(--color-btn-hover-border);
+}
+
+.btn:active:not(#gsc) {
+  background-color: var(--color-btn-active-bg);
+}
+
+.btn:focus-visible:not(#gsc) {
+  outline: 2px solid var(--color-accent-fg);
+  outline-offset: 2px;
+}
+
+.btn-primary:not(#gsc) {
+  color: var(--color-btn-primary-text);
+  background-color: var(--color-btn-primary-bg);
+  border-color: var(--color-btn-primary-border);
+}
+
+.btn-primary:hover:not(:disabled):not(#gsc) {
+  background-color: var(--color-btn-primary-hover-bg);
+  border-color: transparent;
+}
+
+.btn-invisible:not(#gsc),
+.btn:where([data-gsc-invisible]):not(#gsc) {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-fg-muted);
+}
+
+.btn-invisible:hover:not(#gsc) {
+  background-color: var(--color-btn-hover-bg);
+  color: var(--color-fg-default);
+}
+
+/* ── 6. 单条评论 ──────────────────────────────────────────────────────── */
+.gsc-comment:not(#gsc) {
+  background: var(--color-canvas-default);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.gsc-comment:hover:not(#gsc) {
+  border-color: #666666;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 50%),
+    0 0 2px rgb(0 0 0 / 40%);
+}
+
+.gsc-comment-header:not(#gsc) {
+  padding: 0.875rem 1rem 0.25rem;
+}
+
+.gsc-comment-author:not(#gsc) {
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.5rem;
+}
+
+.gsc-comment-author-avatar img:not(#gsc),
+.gsc-reply-author-avatar img:not(#gsc) {
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 8%);
+}
+
+.gsc-comment-content:not(#gsc) {
+  padding: 0.5rem 1rem 0.875rem;
+  border-radius: 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.gsc-comment-content > :first-child:not(#gsc) {
+  margin-top: 0;
+}
+
+.gsc-comment-content > :last-child:not(#gsc) {
+  margin-bottom: 0;
+}
+
+.gsc-comment-footer:not(#gsc) {
+  margin: 0 1rem 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border-muted);
+}
+
+.gsc-comment-replies-count:not(#gsc) {
+  font-size: 0.75rem;
+  color: var(--color-fg-muted);
+}
+
+/* ── 7. 楼中楼回复 ────────────────────────────────────────────────────── */
+.gsc-replies:not(#gsc) {
+  background: var(--color-canvas-inset);
+  border-top: 1px solid var(--color-border-muted);
+  border-radius: 0 0 7px 7px;
+  padding: 0.5rem 1rem 0.25rem;
+}
+
+.gsc-reply:not(#gsc) {
+  padding: 0.75rem 0 0.5rem;
+}
+
+.gsc-reply-header:not(#gsc) {
+  font-size: 0.8125rem;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+
+.gsc-reply-author:not(#gsc) {
+  font-weight: 600;
+}
+
+.gsc-reply-content:not(#gsc) {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.gsc-tl-line:not(#gsc) {
+  background: var(--color-border-default);
+  width: 2px;
+  inset-inline-start: 28px;
+}
+
+.gsc-reply-box:not(#gsc) {
+  background: var(--color-canvas-default);
+  border-top: 1px solid var(--color-border-muted);
+  border-radius: 0 0 7px 7px;
+}
+
+/* ── 8. 表情反应 ──────────────────────────────────────────────────────── */
+.gsc-reactions-count:not(#gsc) {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+
+.gsc-social-reaction-summary-item:not(#gsc) {
+  height: 28px;
+  font-size: 0.75rem;
+  border-radius: 999px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.gsc-reactions-button:not(#gsc) {
+  border-radius: 999px;
+  background: var(--color-canvas-inset);
+  border: 1px solid var(--color-border-default);
+  width: 28px;
+  height: 28px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.gsc-reactions-button:hover:not(#gsc) {
+  background: var(--color-btn-hover-bg);
+  color: var(--color-accent-fg);
+}
+
+.gsc-reactions-button.popover-only:not(#gsc) {
+  border-style: solid;
+}
+
+.gsc-reactions-popover:not(#gsc) {
+  border-radius: 8px;
+  border-color: var(--color-border-default);
+  background: var(--color-canvas-overlay);
+  box-shadow:
+    0 8px 16px rgb(0 0 0 / 55%),
+    0 0 2px rgb(0 0 0 / 45%);
+}
+
+.gsc-emoji-button:not(#gsc) {
+  border-radius: 4px;
+}
+
+.gsc-emoji-button:hover:not(#gsc) {
+  background: var(--color-canvas-subtle);
+}
+
+/* ── 9. 加载态 / 空态 ─────────────────────────────────────────────────── */
+.gsc-loading-text:not(#gsc) {
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted);
+  white-space: normal;
+}
+
+.gsc-loading-image:not(#gsc) {
+  opacity: 0.55;
+}
+
+.gsc-pagination-button:not(#gsc) {
+  border-radius: 4px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-canvas-default);
+  font-size: 0.8125rem;
+  padding: 0.375rem 1.25rem;
+  transition: background-color 0.12s ease;
+}
+
+.gsc-pagination-button:hover:not(#gsc) {
+  background: var(--color-btn-hover-bg);
+}

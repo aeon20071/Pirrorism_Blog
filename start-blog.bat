@@ -5,8 +5,15 @@ title Pirrorism Blog
 rem ============================================================
 rem  Pirrorism Blog - launcher
 rem
-rem  Double-click to run. The script locates its own folder,
-rem  so it works no matter where you start it from.
+rem  Double-click to run. The script locates its own folder, so it
+rem  works no matter where you start it from.
+rem
+rem  PORT HANDLING
+rem  4321 (dev) and 4322 (preview) are only preferences. If a port
+rem  is already taken - for example an older dev server is still
+rem  running - the script walks forward and uses the first free one,
+rem  then opens the browser on that exact port. The URL printed in
+rem  the console is always the one that really works.
 rem
 rem  NOTE: This file is intentionally pure ASCII with CRLF line
 rem  endings. Windows cmd.exe reads .bat files using the console
@@ -14,6 +21,17 @@ rem  code page (936 on this machine), so Chinese text or LF line
 rem  endings here would garble and break the script.
 rem  If you edit it, keep it ASCII and keep CRLF endings.
 rem ============================================================
+
+rem ---------- helper modes (the script re-invokes itself) ----------
+rem  --wait-open PORT   poll until PORT accepts a TCP connection, then
+rem                     open the browser. Runs minimized in its own
+rem                     window so the slow start does not block the menu.
+rem  --free-port PORT   print the first free port at or above PORT.
+if /i "%~1"=="--wait-open" goto :wait_open
+if /i "%~1"=="--free-port" goto :probe_port
+
+set "DEV_PORT=4321"
+set "PREVIEW_PORT=4322"
 
 cd /d "%~dp0"
 echo.
@@ -72,7 +90,7 @@ if %NODE_MAJOR% LSS 22 (
     pause
     exit /b 1
 )
-for /f "delims=" %%v in ('node -v') do set NODE_VERSION=%%v
+for /f "delims=" %%v in ('node -v') do set "NODE_VERSION=%%v"
 echo   Node version: %NODE_VERSION%
 echo.
 
@@ -115,13 +133,14 @@ rem ---------- 1. dev server ----------
 :dev
 call :ensure_deps
 if errorlevel 1 goto menu
-echo   Starting the dev server...
-echo   Your browser will open http://localhost:4321 in a few seconds.
+call :find_free_port %DEV_PORT%
+if errorlevel 1 goto menu
+set "PORT=%FREE_PORT%"
+echo   Dev server: http://localhost:%PORT%/
 echo   Press Ctrl + C to stop the server.
 echo.
-rem wait a few seconds before opening the browser, so Astro is up
-start "" /b cmd /c "ping -n 6 127.0.0.1 >nul & start http://localhost:4321"
-call npm run dev
+start "" /min cmd /c ""%~f0" --wait-open %PORT%"
+call npm run dev -- --port %PORT% --host 127.0.0.1
 echo.
 echo   Dev server stopped.
 pause
@@ -142,11 +161,18 @@ if errorlevel 1 (
 )
 echo.
 echo   Build finished, starting preview...
-echo   Your browser will open http://localhost:4322 in a few seconds.
+rem Astro keeps a per-project registry of preview servers. A stale entry
+rem makes every new preview die with "Another astro preview server is
+rem already running", which looks exactly like a wrong port. Clear it first.
+call npx astro preview stop >nul 2>nul
+call :find_free_port %PREVIEW_PORT%
+if errorlevel 1 goto menu
+set "PORT=%FREE_PORT%"
+echo   Preview server: http://localhost:%PORT%/
 echo   Press Ctrl + C to stop the server.
 echo.
-start "" /b cmd /c "ping -n 6 127.0.0.1 >nul & start http://localhost:4322"
-call npm run preview -- --port 4322
+start "" /min cmd /c ""%~f0" --wait-open %PORT%"
+call npm run preview -- --port %PORT% --host 127.0.0.1
 echo.
 echo   Preview server stopped.
 pause
@@ -181,6 +207,46 @@ if not exist "%IDEA%" (
 echo   Opening the project in IntelliJ IDEA...
 start "" "%IDEA%" "%CD%"
 goto menu
+
+rem ---------- shared: first free TCP port at or above %1 ----------
+:find_free_port
+set "TRY_PORT=%~1"
+set "PORT_TRIES=0"
+:find_free_port_loop
+if %PORT_TRIES% GEQ 20 (
+    echo   [ERROR] No free port between %~1 and %TRY_PORT%.
+    echo           Close the program holding it, then try again.
+    echo.
+    pause
+    exit /b 1
+)
+netstat -ano -p tcp | findstr /C:":%TRY_PORT% " | findstr /C:"LISTENING" >nul 2>nul
+if errorlevel 1 (
+    set "FREE_PORT=%TRY_PORT%"
+    exit /b 0
+)
+set /a TRY_PORT+=1
+set /a PORT_TRIES+=1
+goto :find_free_port_loop
+
+rem ---------- helper: --free-port ----------
+:probe_port
+call :find_free_port %~2
+if errorlevel 1 exit /b 1
+echo %FREE_PORT%
+exit /b 0
+
+rem ---------- helper: --wait-open ----------
+:wait_open
+set "WAIT_PORT=%~2"
+echo   Waiting for http://localhost:%WAIT_PORT%/ to answer...
+powershell -NoProfile -Command "$p=%WAIT_PORT%; for($i=0;$i -lt 60;$i++){ try{ $c=New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1',$p); $c.Close(); exit 0 }catch{ Start-Sleep -Milliseconds 700 } }; exit 1" >nul 2>nul
+if errorlevel 1 (
+    echo   [WARN] Nothing is listening on port %WAIT_PORT% after 45s.
+    exit /b 1
+)
+start "" "http://localhost:%WAIT_PORT%/"
+exit /b 0
 
 rem ---------- shared: make sure dependencies are installed ----------
 :ensure_deps

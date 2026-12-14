@@ -1,0 +1,64 @@
+---
+/**
+ * 视频墙：16:9 大卡，封面取视频附件的 poster（没有再退到文章封面），
+ * 正中一个播放钮，悬浮时放大并加一层品牌色描边。
+ */
+import type { Post } from '@/lib/posts';
+import { audioLength, videoPoster } from '@/lib/posts';
+import { asset, postUrl } from '@/lib/url';
+import { formatDate } from '@/lib/format';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+
+const lengthOf = (post: Post) => {
+  const video = post.data.attachments.find((item) => item.type === 'video');
+  return video?.note ?? audioLength(post);
+};
+---
+
+<ul class="video-grid">
+  {
+    posts.map((post) => {
+      const poster = videoPoster(post);
+      return (
+        <li data-reveal>
+          <a class="video-tile" href={postUrl(post.id)}>
+            <span class="video-tile__media">
+              {poster ? (
+                <img
+                  class="video-tile__img"
+                  src={asset(poster)}
+                  alt={post.data.coverAlt ?? post.data.title}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <span class="video-tile__blank" aria-hidden="true" />
+              )}
+              <span class="video-tile__scrim" aria-hidden="true" />
+              <span class="video-tile__play" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M7 4.6v10.8l8.4-5.4L7 4.6Z" />
+                </svg>
+              </span>
+              {lengthOf(post) && <span class="video-tile__len">{lengthOf(post)}</span>}
+            </span>
+
+            <span class="video-tile__text">
+              <span class="video-tile__title">{post.data.title}</span>
+              <span class="video-tile__meta">
+                <time>{formatDate(post.data.pubDate)}</time>
+                <span aria-hidden="true">·</span>
+                <span>视频</span>
+              </span>
+            </span>
+          </a>
+        </li>
+      );
+    })
+  }
+</ul>

@@ -10,6 +10,9 @@ dist/
 .env.local
 .env.production
 
+# AI 交接文档（本地协作记录，不入库、不推送）
+AI_HANDOFF.md
+
 # 编辑器 / 系统
 .vscode/
 .idea/

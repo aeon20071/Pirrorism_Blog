@@ -13,14 +13,12 @@ const { posts, emptyText = '这里还没有文章。' } = Astro.props;
 
 {
   posts.length > 0 ? (
-    <div class="grid gap-l sm:grid-cols-2">
+    <div class="post-grid">
       {posts.map((post) => (
         <PostCard post={post} />
       ))}
     </div>
   ) : (
-    <p class="rounded-xl border border-dashed border-stroke2 bg-subtle p-xxl text-center text-body1 text-fg3">
-      {emptyText}
-    </p>
+    <p class="empty-state">{emptyText}</p>
   )
 }

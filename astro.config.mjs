@@ -34,6 +34,20 @@ export default defineConfig({
 
   vite: {
     plugins: [tailwindcss()],
+
+    // giscus 用 <link rel="stylesheet" crossorigin="anonymous"> 加载我们的主题 CSS。
+    // 只要响应里没有 CORS 头，样式表就会「加载成功但一条规则都不生效」——
+    // 本地调试时最难查的一类问题，所以 dev / preview 都显式放行。
+    // 线上部署同理：托管方必须给 public/giscus/*.css 带上 Access-Control-Allow-Origin。
+    server: {
+      cors: true,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    },
+    preview: {
+      cors: true,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    },
+
     build: {
       // Astro 7 用 Vite 8，CSS 压缩会按目标浏览器裁掉「多余」的厂商前缀。
       // Acrylic 依赖 -webkit-backdrop-filter（Safari），所以把目标压低一点，

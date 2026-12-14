@@ -1,0 +1,31 @@
+---
+/**
+ * 空分类：不是一句"暂无内容"，而是交代这个分类收什么、怎么发。
+ * 图标和强调色跟随所在分类。
+ */
+import type { CategoryDef } from '@/config';
+import CategoryIcon from '@/components/CategoryIcon.astro';
+import { MEDIA_LABEL } from '@/config';
+import { url } from '@/lib/url';
+
+interface Props {
+  def: CategoryDef;
+}
+
+const { def } = Astro.props;
+---
+
+<div class="cat-empty" data-reveal>
+  <span class="cat-empty__icon" aria-hidden="true">
+    <CategoryIcon name={def.icon} size={28} />
+  </span>
+
+  <p class="cat-empty__title">「{def.name}」还空着</p>
+  <p class="cat-empty__text">{def.emptyNote}</p>
+
+  <p class="cat-empty__kinds">
+    {def.kinds.map((kind) => <span class="cat-empty__kind">{MEDIA_LABEL[kind]}</span>)}
+  </p>
+
+  <a class="btn btn--ghost" href={url('')}>回首页看看</a>
+</div>

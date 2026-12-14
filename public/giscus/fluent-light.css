@@ -1,0 +1,463 @@
+/*
+ * Giscus 浅色主题 —— Fluent 2 Design System 版本
+ * ---------------------------------------------------------------------------
+ * giscus 支持把 `theme` 指到一个自定义 CSS 地址，这份文件就是这样被 iframe 加载的。
+ * 分两段写：
+ *   1. 先把 giscus 官方 Primer 主题 import 进来（保证它依赖的每个 --color-* 都有值，
+ *      万一我们漏了某个变量也不会出现透明块）；
+ *   2. 再把这套变量整体改成 Fluent 2 的中性色阶 + 品牌蓝，并把组件的圆角、字体、
+ *      描边、阴影重画一遍。
+ *
+ * 刻意做到「透明底」：iframe 背景透明，评论条目做成一枚白卡，外层卡片是页面的
+ * neutralBackground2 —— 这样评论区与文章之间才有清楚的层级（Layer 套 Layer）。
+ *
+ * 改配色时同步改 fluent-dark.css，两份文件结构必须保持一致。
+ *
+ * 选择器末尾统一带 :not(#gsc)：giscus 自带的 Next 样式表在文档顺序上晚于 theme
+ * 加载，同权重会被它压掉，所以用一个不会匹配任何元素的 ID 级 :not() 把权重抬上去。
+ * 新增规则记得同样带上。
+ */
+
+@import url('https://giscus.app/themes/light.css');
+
+/* ── 1. Fluent 2 色板（浅色） ──────────────────────────────────────────── */
+main:not(#gsc) {
+  /* 文字 */
+  --color-fg-default: #242424; /* neutralForeground1 */
+  --color-fg-muted: #616161; /* neutralForeground3 */
+  --color-fg-subtle: #707070; /* neutralForeground4 */
+
+  /* 画布 */
+  --color-canvas-default: #ffffff; /* neutralBackground1 */
+  --color-canvas-overlay: #ffffff;
+  --color-canvas-inset: #fafafa; /* neutralBackground2 */
+  --color-canvas-subtle: #f5f5f5; /* neutralBackground3 */
+
+  /* 描边 */
+  --color-border-default: #e0e0e0; /* neutralStroke2 */
+  --color-border-muted: #ebebeb; /* neutralStroke3 */
+  --color-neutral-muted: rgb(0 0 0 / 4%);
+
+  /* 品牌 */
+  --color-accent-fg: #0f6cbd; /* brandForeground1 */
+  --color-accent-emphasis: #0f6cbd;
+  --color-accent-subtle: #ebf3fc; /* brandBackground2 */
+  --color-accent-muted: rgb(15 108 189 / 40%);
+
+  /* 按钮 */
+  --color-btn-text: #242424;
+  --color-btn-bg: #ffffff;
+  --color-btn-border: #d1d1d1; /* neutralStroke1 */
+  --color-btn-shadow: none;
+  --color-btn-inset-shadow: none;
+  --color-btn-hover-bg: #f5f5f5;
+  --color-btn-hover-border: #c7c7c7;
+  --color-btn-active-bg: #ebebeb;
+  --color-btn-active-border: #c7c7c7;
+  --color-btn-selected-bg: #f0f0f0;
+  --color-btn-primary-text: #ffffff;
+  --color-btn-primary-bg: #0f6cbd;
+  --color-btn-primary-border: transparent;
+  --color-btn-primary-shadow: none;
+  --color-btn-primary-inset-shadow: none;
+  --color-btn-primary-hover-bg: #115ea3;
+  --color-btn-primary-hover-border: transparent;
+  --color-btn-primary-selected-bg: #0f548c;
+  --color-btn-primary-selected-shadow: none;
+  --color-btn-primary-disabled-text: rgb(255 255 255 / 80%);
+  --color-btn-primary-disabled-bg: #b4d6fa;
+
+  /* 表情反应气泡 */
+  --color-social-reaction-bg-hover: #f5f5f5;
+  --color-social-reaction-bg-reacted-hover: #dcebfa;
+
+  /* 分段控件（评论框的 输入 / 预览 切换） */
+  --color-segmented-control-bg: #f5f5f5;
+  --color-segmented-control-button-bg: #ffffff;
+  --color-segmented-control-button-selected-border: #d1d1d1;
+
+  /* 状态色 */
+  --color-success-fg: #0e700e;
+  --color-danger-fg: #d13438; /* dangerForeground1 */
+  --color-danger-subtle: #fdf3f4;
+  --color-attention-fg: #9d5d00;
+}
+
+/* ── 2. 基础排版 ──────────────────────────────────────────────────────── */
+html:not(#gsc),
+body:not(#gsc) {
+  /* 透明底：让外层卡片的底色透出来，形成层级 */
+  background: transparent;
+  margin: 0;
+}
+
+body:not(#gsc) {
+  font-family:
+    'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-fg-default);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a:not(#gsc) {
+  color: var(--color-accent-fg);
+  text-decoration: none;
+}
+
+a:hover:not(#gsc) {
+  text-decoration: underline;
+}
+
+/* 细滚动条，和站点其它滚动区一致 */
+*:not(#gsc) {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d1d1 transparent;
+}
+
+/* ── 3. 结构：评论区整体 ──────────────────────────────────────────────── */
+.gsc-main:not(#gsc) {
+  gap: 1.5rem;
+}
+
+.gsc-comments:not(#gsc) {
+  gap: 1rem;
+}
+
+.gsc-header:not(#gsc),
+.gsc-left-header:not(#gsc) {
+  gap: 0.5rem;
+}
+
+.gsc-comments-count:not(#gsc),
+.gsc-comments-count-separator:not(#gsc) {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+  letter-spacing: 0.01em;
+}
+
+.gsc-timeline:not(#gsc) {
+  gap: 0.75rem;
+}
+
+/* ── 4. 写评论框 ──────────────────────────────────────────────────────── */
+.gsc-comment-box:not(.gsc-comment-box-is-reply):not(#gsc) {
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-canvas-default);
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* Fluent 的聚焦环：内侧一圈白 + 外侧一圈品牌蓝，靠两层 box-shadow 叠出来 */
+.gsc-comment-box:not(.gsc-comment-box-is-reply):focus-within:not(#gsc) {
+  border-color: var(--color-accent-fg);
+  box-shadow:
+    0 0 0 2px var(--color-canvas-default),
+    0 0 0 3.5px var(--color-accent-fg);
+}
+
+.gsc-comment-box-tabs:not(#gsc) {
+  background: var(--color-canvas-inset);
+  border-bottom: 1px solid var(--color-border-muted);
+  padding-inline: 0.5rem;
+}
+
+.gsc-comment-box-tabs button:not(#gsc) {
+  border-radius: 4px 4px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.gsc-comment-box-tabs button:hover:not(#gsc) {
+  color: var(--color-fg-default);
+}
+
+.gsc-comment-box-tabs button[aria-selected='true']:not(#gsc) {
+  color: var(--color-accent-fg);
+  background: var(--color-canvas-default);
+}
+
+.gsc-comment-box-main:not(#gsc) {
+  margin: 0.75rem;
+}
+
+.gsc-comment-box-textarea:not(#gsc) {
+  border: 1px solid var(--color-border-default);
+  border-bottom-style: solid;
+  border-radius: 4px;
+  min-height: 104px;
+  padding: 0.5rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-fg-default);
+  background: var(--color-canvas-default);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gsc-comment-box-textarea::placeholder:not(#gsc) {
+  color: var(--color-fg-subtle);
+}
+
+.gsc-comment-box-textarea:focus:not(#gsc) {
+  border-color: var(--color-accent-fg);
+  box-shadow: 0 0 0 2px rgb(15 108 189 / 18%);
+  outline: none;
+}
+
+.gsc-comment-box-textarea-extras:not(#gsc) {
+  border: 1px solid var(--color-border-default);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  background: var(--color-canvas-inset);
+}
+
+.gsc-comment-box-write:not(#gsc) {
+  border-radius: 4px;
+}
+
+.gsc-comment-box-write:focus-within:not(#gsc) {
+  box-shadow: none;
+}
+
+.gsc-comment-box-bottom:not(#gsc) {
+  margin: 0.75rem;
+}
+
+.gsc-comment-box-markdown-hint:not(#gsc) {
+  font-size: 0.75rem;
+  color: var(--color-fg-subtle);
+}
+
+/* ── 5. 按钮：Fluent 的 subtle / standard / primary 三档 ───────────────── */
+.btn:not(#gsc) {
+  border: 1px solid var(--color-btn-border);
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.25rem 0.75rem;
+  color: var(--color-fg-default);
+  background-color: var(--color-btn-bg);
+  box-shadow: none;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.btn:hover:not(#gsc) {
+  background-color: var(--color-btn-hover-bg);
+  border-color: var(--color-btn-hover-border);
+}
+
+.btn:active:not(#gsc) {
+  background-color: var(--color-btn-active-bg);
+}
+
+.btn:focus-visible:not(#gsc) {
+  outline: 2px solid var(--color-accent-fg);
+  outline-offset: 2px;
+}
+
+.btn-primary:not(#gsc) {
+  color: var(--color-btn-primary-text);
+  background-color: var(--color-btn-primary-bg);
+  border-color: var(--color-btn-primary-border);
+}
+
+.btn-primary:hover:not(:disabled):not(#gsc) {
+  background-color: var(--color-btn-primary-hover-bg);
+  border-color: transparent;
+}
+
+.btn-invisible:not(#gsc),
+.btn:where([data-gsc-invisible]):not(#gsc) {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-fg-muted);
+}
+
+.btn-invisible:hover:not(#gsc) {
+  background-color: var(--color-btn-hover-bg);
+  color: var(--color-fg-default);
+}
+
+/* ── 6. 单条评论：一枚白卡 ────────────────────────────────────────────── */
+.gsc-comment:not(#gsc) {
+  background: var(--color-canvas-default);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.gsc-comment:hover:not(#gsc) {
+  border-color: #d1d1d1;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 8%),
+    0 0 2px rgb(0 0 0 / 6%);
+}
+
+.gsc-comment-header:not(#gsc) {
+  padding: 0.875rem 1rem 0.25rem;
+}
+
+.gsc-comment-author:not(#gsc) {
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.5rem;
+}
+
+.gsc-comment-author-avatar img:not(#gsc),
+.gsc-reply-author-avatar img:not(#gsc) {
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 6%);
+}
+
+.gsc-comment-content:not(#gsc) {
+  padding: 0.5rem 1rem 0.875rem;
+  border-radius: 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.gsc-comment-content > :first-child:not(#gsc) {
+  margin-top: 0;
+}
+
+.gsc-comment-content > :last-child:not(#gsc) {
+  margin-bottom: 0;
+}
+
+.gsc-comment-footer:not(#gsc) {
+  margin: 0 1rem 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border-muted);
+}
+
+.gsc-comment-replies-count:not(#gsc) {
+  font-size: 0.75rem;
+  color: var(--color-fg-muted);
+}
+
+/* ── 7. 楼中楼回复 ────────────────────────────────────────────────────── */
+.gsc-replies:not(#gsc) {
+  background: var(--color-canvas-inset);
+  border-top: 1px solid var(--color-border-muted);
+  border-radius: 0 0 7px 7px;
+  padding: 0.5rem 1rem 0.25rem;
+}
+
+.gsc-reply:not(#gsc) {
+  padding: 0.75rem 0 0.5rem;
+}
+
+.gsc-reply-header:not(#gsc) {
+  font-size: 0.8125rem;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+
+.gsc-reply-author:not(#gsc) {
+  font-weight: 600;
+}
+
+.gsc-reply-content:not(#gsc) {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.gsc-tl-line:not(#gsc) {
+  background: var(--color-border-default);
+  width: 2px;
+  inset-inline-start: 28px;
+}
+
+.gsc-reply-box:not(#gsc) {
+  background: var(--color-canvas-default);
+  border-top: 1px solid var(--color-border-muted);
+  border-radius: 0 0 7px 7px;
+}
+
+/* ── 8. 表情反应 ──────────────────────────────────────────────────────── */
+.gsc-reactions-count:not(#gsc) {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+
+.gsc-social-reaction-summary-item:not(#gsc) {
+  height: 28px;
+  font-size: 0.75rem;
+  border-radius: 999px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.gsc-reactions-button:not(#gsc) {
+  border-radius: 999px;
+  background: var(--color-canvas-subtle);
+  border: 1px solid var(--color-border-default);
+  width: 28px;
+  height: 28px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.gsc-reactions-button:hover:not(#gsc) {
+  background: var(--color-btn-hover-bg);
+  color: var(--color-accent-fg);
+}
+
+.gsc-reactions-button.popover-only:not(#gsc) {
+  border-style: solid;
+}
+
+.gsc-reactions-popover:not(#gsc) {
+  border-radius: 8px;
+  border-color: var(--color-border-default);
+  background: var(--color-canvas-overlay);
+  box-shadow:
+    0 8px 16px rgb(0 0 0 / 14%),
+    0 0 2px rgb(0 0 0 / 12%);
+}
+
+.gsc-emoji-button:not(#gsc) {
+  border-radius: 4px;
+}
+
+.gsc-emoji-button:hover:not(#gsc) {
+  background: var(--color-canvas-subtle);
+}
+
+/* ── 9. 加载态 / 空态 ─────────────────────────────────────────────────── */
+.gsc-loading-text:not(#gsc) {
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted);
+  white-space: normal;
+}
+
+.gsc-loading-image:not(#gsc) {
+  opacity: 0.7;
+}
+
+/* 分页按钮 */
+.gsc-pagination-button:not(#gsc) {
+  border-radius: 4px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-canvas-default);
+  font-size: 0.8125rem;
+  padding: 0.375rem 1.25rem;
+  transition: background-color 0.12s ease;
+}
+
+.gsc-pagination-button:hover:not(#gsc) {
+  background: var(--color-btn-hover-bg);
+}

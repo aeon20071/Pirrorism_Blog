@@ -139,17 +139,25 @@
 
 /* ───────────── 通用小工具 ───────────── */
 
-/* 限制正文阅读宽度 */
+/* 全站内容容器：列表页、导航、页脚共用。
+ * 80rem = 1280px，1440 屏留 80px 边、1920 屏留 320px 边，
+ * 比原来的 60rem 更贴合现代屏幕，又不会把长文拉成一行 80 字。 */
 .content-width {
   width: 100%;
-  max-width: 60rem;
+  max-width: 80rem;
   margin-inline: auto;
-  padding-inline: var(--spacing-l);
+  padding-inline: 1.25rem;
 }
 
 @media (min-width: 768px) {
   .content-width {
-    padding-inline: var(--spacing-xxl);
+    padding-inline: 2rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .content-width {
+    padding-inline: 2.5rem;
   }
 }
 

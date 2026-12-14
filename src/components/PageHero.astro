@@ -1,0 +1,55 @@
+---
+/**
+ * 列表型页面的页头（首页 / 分类 / 标签 / 分类详情 / 标签详情 / 分页）。
+ *
+ * 结构对齐 fluent2.microsoft.design 首页：
+ *   eyebrow（12px、字距 0.14em、大写）→ 大标题 → 一句副标题。
+ * 装饰件（亚克力色板）只在首页出现；分类页传 icon，标题前挂一个强调色图标砖。
+ */
+import CategoryIcon from './CategoryIcon.astro';
+
+interface Props {
+  /** 标题上方的小字，如 WELCOME TO */
+  eyebrow?: string;
+  title: string;
+  lead?: string;
+  /** 详情页用更小的标题 */
+  compact?: boolean;
+  /** 首页的彩色装饰板 */
+  plates?: boolean;
+  /** 分类页的图标，颜色取父级 data-accent 上的 --cat-ink / --cat-tint */
+  icon?: 'pen' | 'terminal' | 'mic' | 'palette' | 'play';
+}
+
+const { eyebrow, title, lead, compact = false, plates = false, icon } = Astro.props;
+---
+
+<section class:list={['hero', compact && 'hero--compact']}>
+  <div class="hero__inner">
+    {eyebrow && <p class="hero__eyebrow" data-reveal>{eyebrow}</p>}
+
+    <div class="hero__title-row">
+      {
+        icon && (
+          <span class="hero__icon" aria-hidden="true">
+            <CategoryIcon name={icon} size={26} />
+          </span>
+        )
+      }
+      <h1 class="hero__title" data-reveal>{title}</h1>
+    </div>
+
+    {lead && <p class="hero__lead" data-reveal>{lead}</p>}
+    <slot />
+  </div>
+
+  {
+    plates && (
+      <div class="hero__plates" aria-hidden="true">
+        <div class="hero__plate" />
+        <div class="hero__plate" />
+        <div class="hero__plate" />
+      </div>
+    )
+  }
+</section>

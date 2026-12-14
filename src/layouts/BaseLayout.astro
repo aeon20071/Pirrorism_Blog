@@ -9,6 +9,8 @@ import { asset } from '@/lib/url';
 import Header from '@/components/Header.astro';
 import Footer from '@/components/Footer.astro';
 import SearchDialog from '@/components/SearchDialog.astro';
+import BackToTop from '@/components/BackToTop.astro';
+import Reveal from '@/components/Reveal.astro';
 
 interface Props {
   /** 页面标题；不传则用站点名 */
@@ -71,9 +73,13 @@ const ogImage = image ? new URL(asset(image), origin).href : undefined;
     {/*
       主题初始化必须在首屏绘制前同步执行，否则深色模式下会闪一下白屏。
       放在 <head> 里、用 is:inline 阻止打包（打包会变成 module 自动 defer）。
+      同时给 <html> 打上 js 标记：文章页的滚动入场只在有 JS 时才隐藏内容，
+      JS 不可用时正文保持可见。
     */}
     <script is:inline>
       (function () {
+        var root = document.documentElement;
+        root.classList.add('js');
         try {
           var stored = localStorage.getItem('theme');
           var theme =
@@ -82,7 +88,6 @@ const ogImage = image ? new URL(asset(image), origin).href : undefined;
               : window.matchMedia('(prefers-color-scheme: dark)').matches
                 ? 'dark'
                 : 'light';
-          var root = document.documentElement;
           root.classList.toggle('dark', theme === 'dark');
           root.dataset.theme = theme;
         } catch (e) {
@@ -110,6 +115,8 @@ const ogImage = image ? new URL(asset(image), origin).href : undefined;
     </main>
 
     <Footer />
+    <BackToTop />
     <SearchDialog />
+    <Reveal />
   </body>
 </html>

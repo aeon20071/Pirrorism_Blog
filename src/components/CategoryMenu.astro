@@ -1,0 +1,217 @@
+---
+/**
+ * 分类下拉窗。桌面在导航行里，移动端在第二行导航里，共用同一套结构与脚本。
+ *
+ * 交互：点击开合；鼠标设备上 hover 也会展开，移出后延迟 160ms 收起（防止斜穿时闪断）。
+ * 键盘：Tab 进入触发器，Enter/Space 开合，↓ 展开并聚焦第一项，↑↓ 循环，Esc 关闭并回焦。
+ * 面板用 visibility + opacity 过渡，关闭时加 inert，避免键盘 Tab 到不可见项。
+ *
+ * 配色按 Fluent 2 的 Menu 规范：中性面板 + 中性图标与计数，只有「当前所在分类」和
+ * 底部「全部分类」用品牌色。五个分类的强调色留给分类页本身，不在导航里重复上色。
+ */
+import { CATEGORIES } from '@/config';
+import { categoryUrl, url } from '@/lib/url';
+import { getPosts } from '@/lib/posts';
+import CategoryIcon from './CategoryIcon.astro';
+
+interface Props {
+  /** desktop：导航行内的下拉；mobile：移动端第二行导航里的全宽下拉 */
+  variant?: 'desktop' | 'mobile';
+}
+
+const { variant = 'desktop' } = Astro.props;
+
+const posts = await getPosts();
+const counts = new Map<string, number>();
+for (const post of posts) {
+  counts.set(post.data.category, (counts.get(post.data.category) ?? 0) + 1);
+}
+
+const pathname = Astro.url.pathname;
+const isActive = pathname.startsWith(url('categories/'));
+const panelId = `catmenu-${variant}`;
+---
+
+<div class:list={['catmenu', `catmenu--${variant}`]} data-catmenu data-catmenu-hover={variant === 'desktop' ? 'true' : 'false'}>
+  <button
+    type="button"
+    class:list={['catmenu__trigger', isActive && 'is-active']}
+    aria-expanded="false"
+    aria-controls={panelId}
+    aria-haspopup="true"
+    data-catmenu-trigger
+  >
+    分类
+    <svg
+      class="catmenu__caret"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m2.8 4.6 3.2 3.2 3.2-3.2"></path>
+    </svg>
+  </button>
+
+  <div class:list={['catmenu__panel', `catmenu__panel--${variant}`]} id={panelId} data-catmenu-panel inert>
+    <ul class="catmenu__list">
+      {
+        CATEGORIES.map((item) => (
+          <li>
+            <a
+              class="catmenu__item"
+              href={categoryUrl(item.slug)}
+              aria-current={pathname === categoryUrl(item.slug) ? 'page' : undefined}
+            >
+              <span class="catmenu__icon">
+                <CategoryIcon name={item.icon} size={18} />
+              </span>
+              <span class="catmenu__text">
+                <span class="catmenu__name">
+                  {item.name}
+                  <span class="catmenu__count">{counts.get(item.name) ?? 0}</span>
+                </span>
+                <span class="catmenu__lead">{item.lead}</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <a class="catmenu__all" href={url('categories/')}>全部分类<span aria-hidden="true"> →</span></a>
+  </div>
+</div>
+
+<script>
+  const roots = [...document.querySelectorAll<HTMLElement>('[data-catmenu]')];
+
+  /** 同一时刻只允许一个下拉展开（桌面和移动端各有一个触发器） */
+  const closeOthers = (current: HTMLElement) => {
+    for (const other of roots) {
+      if (other !== current) other.dispatchEvent(new CustomEvent('catmenu:close'));
+    }
+  };
+
+  for (const root of roots) {
+    const trigger = root.querySelector<HTMLButtonElement>('[data-catmenu-trigger]');
+    const panel = root.querySelector<HTMLElement>('[data-catmenu-panel]');
+    if (!trigger || !panel) continue;
+
+    const isMobile = root.classList.contains('catmenu--mobile');
+    const hoverable = root.dataset.catmenuHover === 'true' && window.matchMedia('(hover: hover)').matches;
+    let closeTimer = 0;
+
+    // 面板挂到 body 下：留在 header（本身有 backdrop-filter）里，模糊采样不到页面内容。
+    document.body.appendChild(panel);
+
+    const place = () => {
+      if (isMobile) {
+        const row = trigger.closest('nav') ?? trigger;
+        const box = row.getBoundingClientRect();
+        // 贴整条导航行，但左右各留 12px，别让圆角压在屏幕边上
+        panel.style.top = `${Math.round(box.bottom + 4)}px`;
+        panel.style.left = `${Math.round(box.left + 12)}px`;
+        panel.style.width = `${Math.round(box.width - 24)}px`;
+      } else {
+        const box = trigger.getBoundingClientRect();
+        panel.style.top = `${Math.round(box.bottom + 8)}px`;
+        panel.style.left = `${Math.round(box.left)}px`;
+        panel.style.width = '';
+      }
+    };
+
+    const setOpen = (open: boolean) => {
+      if (open) place();
+      root.classList.toggle('is-open', open);
+      panel.classList.toggle('is-open', open);
+      trigger.setAttribute('aria-expanded', String(open));
+      // inert 让关闭状态的面板彻底退出键盘与读屏顺序
+      if (open) panel.removeAttribute('inert');
+      else panel.setAttribute('inert', '');
+    };
+
+    const focusFirst = () => {
+      panel.querySelector<HTMLAnchorElement>('a')?.focus();
+    };
+
+    root.addEventListener('catmenu:close', () => setOpen(false));
+
+    trigger.addEventListener('click', () => {
+      const open = !root.classList.contains('is-open');
+      setOpen(open);
+      if (open) {
+        closeOthers(root);
+        focusFirst();
+      }
+    });
+
+    // 鼠标设备上 hover 展开
+    if (hoverable) {
+      root.addEventListener('pointerenter', () => {
+        window.clearTimeout(closeTimer);
+        if (!root.classList.contains('is-open')) {
+          closeOthers(root);
+          setOpen(true);
+        }
+      });
+      root.addEventListener('pointerleave', () => {
+        closeTimer = window.setTimeout(() => setOpen(false), 160);
+      });
+
+      // 面板已挂到 body 上，指针从触发器挪进面板会先触发 root 的 pointerleave，
+      // 所以面板自己也要接管这两件事，否则鼠标刚移进面板就被收起
+      panel.addEventListener('pointerenter', () => {
+        window.clearTimeout(closeTimer);
+      });
+      panel.addEventListener('pointerleave', () => {
+        closeTimer = window.setTimeout(() => setOpen(false), 160);
+      });
+    }
+
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && root.classList.contains('is-open')) {
+        event.stopPropagation();
+        setOpen(false);
+        trigger.focus();
+        return;
+      }
+
+      if (event.key === 'ArrowDown' && event.target === trigger) {
+        event.preventDefault();
+        closeOthers(root);
+        setOpen(true);
+        focusFirst();
+        return;
+      }
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const links = [...panel.querySelectorAll<HTMLAnchorElement>('a')];
+        const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+        if (index === -1) return;
+        event.preventDefault();
+        const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
+        const target = links[(next + links.length) % links.length];
+        target?.focus();
+      }
+    });
+
+    document.addEventListener('click', (event) => {
+      const target = event.target as Node;
+      if (!root.contains(target) && !panel.contains(target)) setOpen(false);
+    });
+
+    document.addEventListener('focusin', (event) => {
+      const target = event.target as Node;
+      if (!root.contains(target) && !panel.contains(target)) setOpen(false);
+    });
+
+    // 触发器和面板都脱离文档流了，视口一变坐标就不对，直接收起
+    window.addEventListener('resize', () => setOpen(false));
+  }
+</script>

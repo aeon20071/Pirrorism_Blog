@@ -1,0 +1,418 @@
+/*
+ * post.css — 文章详情页外壳
+ *
+ * 只负责「页面结构」：页头、封面、双栏栅格、目录、阅读进度条、滚动入场。
+ * Markdown 正文的排版在 prose.css，两层不要互相越界。
+ *
+ * 尺度基准：https://fluent2.microsoft.design/（1440px 实测）
+ *   - 正文列宽 768px（本站取 48rem，17px 下约 45 字/行，中文仍落在舒适区）
+ *   - h1 68/92、字距 -0.04em（中文标题收敛到 56px / -0.02em，见 prose 注释）
+ *   - 导语 20/28~32，正文与章节标题的层级差靠字号拉开，不靠颜色
+ */
+
+/* ───────────── 页面容器 ───────────── */
+.post-shell {
+  --post-measure: 48rem; /* 正文列：768px，与 Fluent 文档站正文列同宽 */
+  --post-aside: 12rem; /* 右侧目录：192px */
+  --post-gap: 3rem;
+  width: 100%;
+  max-width: 67rem;
+  margin-inline: auto;
+  padding: 2.5rem 1rem 3rem;
+}
+
+@media (min-width: 768px) {
+  .post-shell {
+    padding: 3.5rem 1.5rem 4rem;
+  }
+}
+
+/*
+ * 文章主体流：宽屏下把「正文列 + 间距 + 目录列」包成一条居中流，
+ * 页头、封面、正文、附件共用同一条左基准线，不会出现标题比正文偏左的问题。
+ */
+.post-flow {
+  max-width: var(--post-measure);
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .post-flow {
+    max-width: calc(var(--post-measure) + var(--post-gap) + var(--post-aside));
+  }
+}
+
+/* ───────────── 页头 ───────────── */
+.post-hero {
+  max-width: var(--post-measure);
+}
+
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.post-meta__sep {
+  color: var(--colorNeutralStroke2);
+  user-select: none;
+}
+
+.post-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.post-category:hover {
+  background-color: var(--colorBrandBackground2Hover);
+  color: var(--colorBrandForeground2Hover);
+}
+
+.post-draft {
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorStatusWarningBackground1);
+  color: var(--colorStatusWarningForeground1);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+}
+
+/*
+ * 标题：官网 68/92 / -0.04em 是西文尺度。中文方块字在 -0.04em 下几乎粘连，
+ * 且 68px 一列只放得下 9 个字，故取 56px 上限、字距 -0.02em。
+ */
+.post-title {
+  margin: 1.25rem 0 0;
+  font-size: clamp(2rem, 1.25rem + 3vw, 3.5rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: var(--fontWeightSemibold);
+  color: var(--colorNeutralForeground1);
+  text-wrap: balance;
+}
+
+.post-lead {
+  margin: 1.25rem 0 0;
+  font-size: 1.25rem;
+  line-height: 2rem;
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+/* 窄屏标题只有 32px，导语再保持 20px 就和正文拉不开层次，降一档 */
+@media (max-width: 767px) {
+  .post-lead {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+}
+
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-tag {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--colorNeutralStrokeSubtle);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground3);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  text-decoration: none;
+  transition:
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    background-color var(--durationFast) var(--curveEasyEase);
+}
+
+.post-tag:hover {
+  border-color: var(--colorBrandStroke1);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+/* ───────────── 封面（视差容器） ─────────────
+ * 封面多是带文字排版的插图，不固定高度、不 object-fit: cover，
+ * 否则 16:9 的容器会把 2:1 的图裁掉上下两截。视差靠 1.02 倍内缩出血实现。
+ */
+.post-cover {
+  position: relative;
+  overflow: hidden;
+  margin: 2.5rem 0 0;
+  border: 1px solid var(--colorNeutralStrokeSubtle);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorNeutralBackground3);
+  box-shadow: var(--shadow2);
+}
+
+.post-cover__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: translate3d(0, 0, 0) scale(1.02);
+  will-change: transform;
+}
+
+/* ───────────── 正文栅格 ───────────── */
+.post-body {
+  display: grid;
+  gap: 2.5rem;
+  margin-top: 2.5rem;
+}
+
+.post-main {
+  min-width: 0;
+  max-width: var(--post-measure);
+}
+
+.post-aside {
+  display: none;
+}
+
+/* 页尾（前后篇 + 评论）跟着正文列走：giscus 的 iframe 默认 100% 宽，
+   不夹住就会铺到 1008px，比正文还宽出一截 */
+.post-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  max-width: var(--post-measure);
+}
+
+@media (min-width: 1024px) {
+  .post-body--with-toc {
+    grid-template-columns: minmax(0, var(--post-measure)) var(--post-aside);
+    gap: var(--post-gap);
+  }
+
+  .post-aside {
+    display: block;
+  }
+
+  .post-aside__inner {
+    position: sticky;
+    top: 6rem;
+    max-height: calc(100dvh - 7.5rem);
+    overflow: hidden auto;
+    padding-block: 0.25rem;
+    scrollbar-width: thin;
+  }
+}
+
+/* 与正文 h2 同规格的页面级标题（资源附件区块） */
+.post-section-title {
+  margin: 2.5rem 0 1rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--colorNeutralStroke3);
+  font-size: 2rem;
+  line-height: 1.3;
+  font-weight: var(--fontWeightSemibold);
+  color: var(--colorNeutralForeground1);
+  text-wrap: balance;
+}
+
+/* ───────────── 移动端目录折叠面板 ───────────── */
+.post-toc-mobile {
+  margin-top: 2.5rem;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
+}
+
+.post-toc-mobile > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: var(--fontWeightSemibold);
+  color: var(--colorNeutralForeground1);
+  list-style: none;
+}
+
+.post-toc-mobile > summary::-webkit-details-marker {
+  display: none;
+}
+
+.post-toc-mobile > summary::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 1.5px solid var(--colorNeutralForeground3);
+  border-bottom: 1.5px solid var(--colorNeutralForeground3);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.post-toc-mobile[open] > summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+
+.post-toc-mobile__body {
+  padding: 0 1rem 1rem;
+  border-top: 1px solid var(--colorNeutralStrokeSubtle);
+  padding-top: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+  .post-toc-mobile {
+    display: none;
+  }
+}
+
+/* ───────────── 目录 ───────────── */
+.toc {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.toc__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--colorNeutralForeground3);
+}
+
+.toc__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--colorNeutralStrokeSubtle);
+}
+
+.toc__item {
+  margin: 0;
+}
+
+.toc__link {
+  position: relative;
+  display: block;
+  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+  border-radius: 0 var(--borderRadiusMedium) var(--borderRadiusMedium) 0;
+  color: var(--colorNeutralForeground3);
+  text-decoration: none;
+  transition:
+    color var(--durationFast) var(--curveEasyEase),
+    background-color var(--durationFast) var(--curveEasyEase);
+}
+
+.toc__link:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+.toc__link:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+
+.toc__item--h3 .toc__link {
+  padding-left: 1.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+/* 当前章节：品牌色 + 左侧指示条。指示条用伪元素，避免占位跳动 */
+.toc__link.is-active {
+  color: var(--colorBrandForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.toc__link.is-active::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  width: 2px;
+  border-radius: 2px;
+  background-color: var(--colorBrandBackground);
+}
+
+/* ───────────── 阅读进度条 ───────────── */
+.reading-progress {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 50;
+  height: 2px;
+  pointer-events: none;
+}
+
+.reading-progress__bar {
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background-image: linear-gradient(
+    90deg,
+    var(--colorCompoundBrandBackground),
+    var(--colorBrandBackground)
+  );
+  transition: transform 80ms linear;
+}
+
+/* ───────────── 滚动入场 ─────────────
+ * html.js 由 BaseLayout 在 <head> 里同步加上：JS 不可用时不会隐藏任何内容。
+ * 位移只在允许动效时启用，减少动态效果的用户直接显示。
+ *
+ * 只作用于文章正文（.post-main 的直接子元素）——关于页也用 .prose，但那里没有
+ * PostLayout 的观察器，全局选中 .prose 会让正文永远停在 opacity: 0。
+ */
+.js [data-reveal],
+.js .post-main > * {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal],
+  .js .post-main > * {
+    transform: translate3d(0, 14px, 0);
+    transition:
+      opacity 0.45s var(--curveDecelerateMid),
+      transform 0.45s var(--curveDecelerateMid);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+}
+
+.js [data-reveal].is-in,
+.js .post-main > *.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-progress__bar {
+    transition: none;
+  }
+}

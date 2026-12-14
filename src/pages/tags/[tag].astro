@@ -5,6 +5,7 @@ import type { Post } from '@/lib/posts';
 import { getTags } from '@/lib/posts';
 import { url } from '@/lib/url';
 import PostList from '@/components/PostList.astro';
+import PageHero from '@/components/PageHero.astro';
 
 export async function getStaticPaths() {
   const tags = await getTags();
@@ -23,18 +24,19 @@ const { name, posts } = Astro.props;
 ---
 
 <BaseLayout title={`标签：${name}`} description={`「${name}」标签下的文章`}>
-  <div class="content-width py-xl">
-    <nav aria-label="面包屑" class="mb-s text-caption1 text-fg3">
+  <div class="content-width page">
+    <nav aria-label="面包屑" class="crumb">
       <a href={url('tags/')}>标签</a>
-      <span aria-hidden="true"> / </span>
-      <span class="text-fg2">#{name}</span>
+      <span class="crumb__sep" aria-hidden="true">/</span>
+      <span class="crumb__current">#{name}</span>
     </nav>
 
-    <h1 class="text-title2 font-semibold text-fg1">#{name}</h1>
-    <p class="mt-s text-body1 text-fg2">共 {posts.length} 篇</p>
+    <PageHero
+      compact
+      title={`#${name}`}
+      lead={`这个标签下有 ${posts.length} 篇文章，按发布时间从新到旧排列。`}
+    />
 
-    <div class="mt-xl">
-      <PostList posts={posts} emptyText="这个标签下还没有文章。" />
-    </div>
+    <PostList posts={posts} emptyText="这个标签下还没有文章。" />
   </div>
 </BaseLayout>

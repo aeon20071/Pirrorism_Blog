@@ -1,0 +1,34 @@
+---
+/**
+ * 通用滚动入场：把 [data-reveal] 元素在进入视口时加 .is-in。
+ *
+ * 样式在 post.css（post.css 里那套 .js [data-reveal] 规则是全站复用的），
+ * 文章页的正文块由 PostLayout 自己的观察器负责——它必须等代码块包好再收集目标。
+ * 这里只管页头、卡片这类结构性元素，两边目标不重叠。
+ */
+---
+
+<script>
+  const targets = [...document.querySelectorAll<HTMLElement>('[data-reveal]')];
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (targets.length > 0) {
+    if (reduce || !('IntersectionObserver' in window)) {
+      targets.forEach((el) => el.classList.add('is-in'));
+    } else {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((entry) => entry.isIntersecting);
+          visible.forEach((entry, index) => {
+            const el = entry.target as HTMLElement;
+            el.style.setProperty('--reveal-delay', `${Math.min(index * 45, 270)}ms`);
+            el.classList.add('is-in');
+            observer.unobserve(el);
+          });
+        },
+        { rootMargin: '0px 0px -6% 0px', threshold: 0.01 },
+      );
+      targets.forEach((el) => observer.observe(el));
+    }
+  }
+</script>

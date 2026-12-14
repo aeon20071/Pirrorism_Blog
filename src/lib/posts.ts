@@ -6,6 +6,7 @@
  */
 import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
+import { CATEGORIES, type CategoryDef, type MediaKind } from '@/config';
 
 export type Post = CollectionEntry<'blog'>;
 
@@ -23,16 +24,42 @@ export async function getPosts(): Promise<Post[]> {
   return posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 }
 
-/** 按分类聚合，返回按文章数倒序的 [分类名, 文章[]] */
-export async function getCategories(): Promise<[string, Post[]][]> {
-  const posts = await getPosts();
-  const map = new Map<string, Post[]>();
-  for (const post of posts) {
-    const list = map.get(post.data.category) ?? [];
-    list.push(post);
-    map.set(post.data.category, list);
+/**
+ * 一篇文章实际包含的媒体形态。文章本身算 article，
+ * 附件里出现的音频 / 视频 / 图片再往上加，卡片角标和分类导航都读这个。
+ */
+export function postKinds(post: Post): MediaKind[] {
+  const kinds = new Set<MediaKind>(['article']);
+  for (const item of post.data.attachments) {
+    if (item.type === 'audio' || item.type === 'video' || item.type === 'image') {
+      kinds.add(item.type);
+    }
   }
-  return [...map.entries()].sort((a, b) => b[1].length - a[1].length);
+  return [...kinds];
+}
+
+/** 第一条音频附件的时长 / 体积文案，播客列表用 */
+export function audioLength(post: Post): string {
+  const audio = post.data.attachments.find((item) => item.type === 'audio');
+  return audio?.note ?? audio?.size ?? '';
+}
+
+/** 第一篇视频附件的封面（没有就用文章封面），视频墙用 */
+export function videoPoster(post: Post): string | undefined {
+  const video = post.data.attachments.find((item) => item.type === 'video');
+  return video?.poster ?? post.data.cover;
+}
+
+/**
+ * 固定分类法 + 各自的文章，顺序按 config.ts 里 CATEGORIES 的定义。
+ * 空分类也会返回（posts 为空数组），页面需要渲染空状态。
+ */
+export async function getCategoryFeed(): Promise<{ def: CategoryDef; posts: Post[] }[]> {
+  const posts = await getPosts();
+  return CATEGORIES.map((def) => ({
+    def,
+    posts: posts.filter((post) => post.data.category === def.name),
+  }));
 }
 
 /** 按标签聚合，返回按文章数倒序的 [标签名, 文章[]] */

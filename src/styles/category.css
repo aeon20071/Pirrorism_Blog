@@ -1,0 +1,1058 @@
+/*
+ * category.css — 分类体系（第 8 层）
+ *
+ * 内容：
+ *   1. 五个分类的强调色（palette 组，浅/深主题由 token 自己翻转）
+ *   2. 导航下拉窗
+ *   3. 分类总览卡
+ *   4. 五个分类页各自的列表布局：随笔 / 技术 / 播客 / 设计 / 视频
+ *   5. 空分类状态
+ *
+ * 所有卡片沿用统一的一套材质：1px stroke + shadow2 静止、shadow8 + 上移 2~3px 悬浮、
+ * 圆角 12（borderRadius2XLarge）。区别只体现在「内容怎么排」和「强调色用哪一组」，
+ * 这样五个页面各有性格，但一眼看还是同一个站。
+ */
+
+/* ───────────── 强调色 ───────────── */
+.cat-page,
+.cat-card {
+  --cat-tint: var(--colorBrandBackground2);
+  --cat-ink: var(--colorBrandForeground1);
+  --cat-solid: var(--colorBrandStroke1);
+}
+
+[data-accent='blue'] {
+  --cat-tint: var(--colorPaletteBlueBackground2);
+  --cat-ink: var(--colorPaletteBlueForeground2);
+  --cat-solid: var(--colorPaletteBlueBorderActive);
+}
+
+[data-accent='lavender'] {
+  --cat-tint: var(--colorPaletteLavenderBackground2);
+  --cat-ink: var(--colorPaletteLavenderForeground2);
+  --cat-solid: var(--colorPaletteLavenderBorderActive);
+}
+
+[data-accent='pink'] {
+  --cat-tint: var(--colorPalettePinkBackground2);
+  --cat-ink: var(--colorPalettePinkForeground2);
+  --cat-solid: var(--colorPalettePinkBorderActive);
+}
+
+[data-accent='marigold'] {
+  --cat-tint: var(--colorPaletteMarigoldBackground2);
+  --cat-ink: var(--colorPaletteMarigoldForeground2);
+  --cat-solid: var(--colorPaletteMarigoldBorderActive);
+}
+
+[data-accent='teal'] {
+  --cat-tint: var(--colorPaletteTealBackground2);
+  --cat-ink: var(--colorPaletteTealForeground2);
+  --cat-solid: var(--colorPaletteTealBorderActive);
+}
+
+/* ───────────── 导航下拉窗 ───────────── */
+.catmenu {
+  position: relative;
+}
+
+.catmenu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: var(--borderRadiusMedium);
+  background-color: transparent;
+  color: var(--colorNeutralForeground2);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.catmenu__trigger:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+.catmenu__trigger.is-active {
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.catmenu__trigger.is-active::after {
+  position: absolute;
+  right: 1rem;
+  bottom: 0;
+  left: 1rem;
+  height: 3px;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+  content: '';
+}
+
+.catmenu__caret {
+  transition: transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.catmenu.is-open .catmenu__caret {
+  transform: rotate(180deg);
+}
+
+/* 面板由脚本挂到 body 上、用 fixed + 计算坐标定位：
+   页面头部自己是 backdrop-filter 元素，Chromium 里嵌套的 backdrop-filter 采样不到页面内容，
+   面板留在 header 里就永远糊不起来。挪到 body 下才有真正的 Acrylic。 */
+.catmenu__panel {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  width: 21rem;
+  padding: 0.5rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusXLarge);
+  /* Acrylic：80% 中性底 + 72px 模糊 + 提饱和，背后内容透成一片色雾 */
+  background-color: color-mix(in oklab, var(--colorNeutralBackground1) 80%, transparent);
+  box-shadow: var(--shadow16);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: top left;
+  -webkit-backdrop-filter: blur(72px) saturate(1.8);
+  backdrop-filter: blur(72px) saturate(1.8);
+  transition:
+    opacity var(--durationFast) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveDecelerateMid),
+    visibility 0s linear var(--durationNormal);
+}
+
+/* 深色下白色标题透出来的残影更扎眼，底子再压重一点 */
+.dark .catmenu__panel {
+  background-color: color-mix(in oklab, var(--colorNeutralBackground1) 88%, transparent);
+}
+
+.catmenu__panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .catmenu__panel {
+    background-color: var(--colorNeutralBackground1);
+  }
+}
+
+.catmenu__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catmenu__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5625rem 0.75rem;
+  border-radius: var(--borderRadiusMedium);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--durationFast) var(--curveEasyEase);
+}
+
+.catmenu__item:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.catmenu__item[aria-current='page'] {
+  background-color: var(--colorSubtleBackgroundPressed);
+}
+
+.catmenu__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--borderRadiusMedium);
+  /* 中性砖：导航里不重复用五个分类色，颜色只在分类页出现 */
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.catmenu__item:hover .catmenu__icon {
+  color: var(--colorNeutralForeground1);
+}
+
+.catmenu__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.catmenu__name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--colorNeutralForeground1);
+  font-size: 0.9375rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.375rem;
+}
+
+.catmenu__count {
+  padding: 0 0.4375rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground3);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+}
+
+/* 当前所在分类：只在这一处用品牌色，其余保持中性 */
+.catmenu__item[aria-current='page'] .catmenu__name {
+  color: var(--colorBrandForeground1);
+}
+
+.catmenu__item[aria-current='page'] .catmenu__icon {
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.catmenu__lead {
+  color: var(--colorNeutralForeground3);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.catmenu__all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  padding: 0.625rem 0.75rem 0.375rem;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  color: var(--colorBrandForegroundLink);
+  font-size: 0.8125rem;
+  font-weight: var(--fontWeightSemibold);
+  text-decoration: none;
+}
+
+.catmenu__all:hover {
+  color: var(--colorBrandForegroundLinkHover);
+}
+
+/* ───────────── 移动端：第二行导航下的全宽下拉 ───────────── */
+.catmenu--mobile .catmenu__trigger {
+  padding: 0.375rem 1rem;
+}
+
+.catmenu--mobile .catmenu__trigger.is-active {
+  background-color: var(--colorSubtleBackground);
+}
+
+.catmenu--mobile .catmenu__trigger.is-active::after {
+  display: none;
+}
+
+.catmenu__panel--mobile {
+  width: auto;
+  max-height: calc(100dvh - 10rem);
+  overflow-y: auto;
+  transform-origin: top center;
+}
+
+.catmenu__panel--mobile .catmenu__item {
+  padding: 0.75rem;
+}
+
+/* ───────────── 分类页外壳 ───────────── */
+.cat-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.cat-kind {
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--cat-tint);
+  color: var(--cat-ink);
+  font-size: 0.75rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.125rem;
+}
+
+.cat-kinds__count {
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.cat-footnote {
+  margin: 3rem 0 0;
+  padding-top: 1.25rem;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.cat-footnote a {
+  color: var(--colorBrandForegroundLink);
+  text-decoration: none;
+}
+
+/* 随笔列表的最后一条自带下边框，脚注不要再画一条 */
+.essay-list + .cat-footnote {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.cat-footnote a:hover {
+  text-decoration: underline;
+}
+
+/* ───────────── 分类总览卡 ───────────── */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1100px) {
+  .cat-grid {
+    gap: 1.25rem;
+  }
+}
+
+.cat-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1.5rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationNormal) var(--curveEasyEase),
+    border-color var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.cat-card:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background-color: var(--colorNeutralCardBackgroundHover);
+  box-shadow: var(--shadow8);
+  transform: translateY(-3px);
+}
+
+.cat-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cat-card__icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--cat-tint);
+  color: var(--cat-ink);
+}
+
+.cat-card__count {
+  flex: none;
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--cat-tint);
+  color: var(--cat-ink);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+}
+
+.cat-card__name {
+  margin-top: 0.25rem;
+  color: var(--colorNeutralForeground1);
+  font-size: 1.5rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: -0.01em;
+  line-height: 2rem;
+}
+
+.cat-card__lead {
+  color: var(--colorNeutralForeground2);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.cat-card__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+}
+
+.cat-card__list {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  list-style: none;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1.625rem;
+}
+
+.cat-card__list li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-card__list--empty {
+  color: var(--colorNeutralForeground4);
+}
+
+.cat-card__more {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  color: var(--colorBrandForegroundLink);
+  font-size: 0.8125rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.25rem;
+}
+
+/* ───────────── 文章卡片的媒体角标 ─────────────
+ * 技术分类里文章可能夹带视频 / 音频 / 图片，角标贴在封面右上角。
+ */
+.card-badges {
+  position: absolute;
+  z-index: 2;
+  top: 0.625rem;
+  right: 0.625rem;
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.4375rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* ───────────── 随笔：杂志式阅读列表 ───────────── */
+.essay-list {
+  margin: 0;
+  padding: 0;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  list-style: none;
+}
+
+.essay-item {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem 2.5rem;
+  padding: 1.75rem 0;
+  border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}
+
+@media (min-width: 900px) {
+  .essay-item {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    padding: 2.25rem 0;
+  }
+}
+
+.essay-item__aside {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .essay-item__aside {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-top: 0.375rem;
+  }
+}
+
+.essay-item__no {
+  color: var(--cat-ink);
+  font-family: var(--fontFamilyMonospace);
+  font-size: 0.75rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: 0.12em;
+}
+
+.essay-item__title {
+  margin: 0;
+  font-size: clamp(1.25rem, 1rem + 0.9vw, 1.75rem);
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.essay-item__title a {
+  color: var(--colorNeutralForeground1);
+  text-decoration: none;
+  transition: color var(--durationFast) var(--curveEasyEase);
+}
+
+.essay-item__title a:hover {
+  color: var(--cat-ink);
+}
+
+.essay-item__desc {
+  margin: 0.5rem 0 0;
+  max-width: 46rem;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+.essay-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.essay-item__tags a {
+  color: var(--colorNeutralForeground3);
+  text-decoration: none;
+}
+
+.essay-item__tags a:hover {
+  color: var(--cat-ink);
+}
+
+/* ───────────── 技术：蒙字体小标题 + 卡片网格 ───────────── */
+.tech-feed__label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  color: var(--colorNeutralForeground4);
+  font-family: var(--fontFamilyMonospace);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+.tech-feed__rule {
+  height: 1px;
+  flex: 1;
+  background-color: currentColor;
+  opacity: 0.4;
+}
+
+/* ───────────── 播客：单集行 ───────────── */
+.podcast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.podcast-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1.125rem 1.25rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    border-color var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+@media (min-width: 900px) {
+  .podcast-row {
+    grid-template-columns: auto minmax(0, 1fr) 13rem;
+    padding: 1.25rem 1.5rem;
+  }
+}
+
+.podcast-row:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background-color: var(--colorNeutralCardBackgroundHover);
+  box-shadow: var(--shadow8);
+  transform: translateY(-2px);
+}
+
+.podcast-row__play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--cat-tint);
+  color: var(--cat-ink);
+  transition: transform var(--durationNormal) var(--curveDecelerateMid);
+}
+
+.podcast-row:hover .podcast-row__play {
+  transform: scale(1.06);
+}
+
+.podcast-row__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.podcast-row__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+.podcast-row__dot {
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: currentColor;
+  opacity: 0.6;
+}
+
+.podcast-row__title {
+  overflow: hidden;
+  color: var(--colorNeutralForeground1);
+  font-size: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podcast-row__desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.podcast-row__side {
+  display: none;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+@media (min-width: 900px) {
+  .podcast-row__side {
+    display: flex;
+  }
+}
+
+.podcast-row__wave {
+  display: flex;
+  height: 1.375rem;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+}
+
+.podcast-row__wave span {
+  height: calc(var(--h) * 0.6);
+  flex: 1;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralForeground4);
+  opacity: 0.55;
+  transition:
+    height var(--durationSlow) var(--curveDecelerateMid),
+    opacity var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationNormal) var(--curveEasyEase);
+  transition-delay: calc(var(--i) * 10ms);
+}
+
+.podcast-row:hover .podcast-row__wave span {
+  height: var(--h);
+  background-color: var(--cat-solid);
+  opacity: 0.9;
+}
+
+.podcast-row__len {
+  flex: none;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+}
+
+/* ───────────── 设计：图片画廊 ───────────── */
+.design-grid {
+  display: grid;
+  /* 手机上也是两列：4:5 的图铺满整行会太高，画廊感也消失 */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .design-grid {
+    gap: 1rem;
+  }
+}
+
+/* 宽屏下三列等宽；不做跨列（跨列会让同一行的图高不一致，网格出现豁口） */
+@media (min-width: 1100px) {
+  .design-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.design-tile__link {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralBackground3);
+  box-shadow: var(--shadow2);
+  text-decoration: none;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.design-tile__link:hover {
+  box-shadow: var(--shadow8);
+  transform: translateY(-3px);
+}
+
+.design-tile__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--durationSlow) var(--curveDecelerateMid);
+}
+
+.design-tile__link:hover .design-tile__img {
+  transform: scale(1.04);
+}
+
+.design-tile__blank {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(150deg, var(--cat-tint), var(--colorNeutralBackground3));
+}
+
+.design-tile__scrim {
+  position: absolute;
+  inset: auto 0 0;
+  height: 62%;
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
+}
+
+.design-tile__caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 1rem 1.125rem;
+  color: #fff;
+}
+
+.design-tile__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+  opacity: 0.86;
+}
+
+.design-tile__badge {
+  padding: 0.0625rem 0.4375rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: rgb(255 255 255 / 0.18);
+  font-weight: var(--fontWeightSemibold);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.design-tile__badge.is-video {
+  background-color: color-mix(in oklab, var(--cat-solid) 72%, transparent);
+}
+
+.design-tile__title {
+  font-size: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.5rem;
+}
+
+/* 手机两列时图只有 ~165px 宽，说明文字要相应收小、允许换行 */
+@media (max-width: 639px) {
+  .design-tile__caption {
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+  }
+
+  .design-tile__meta {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.375rem;
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+  }
+
+  .design-tile__title {
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+  }
+}
+
+/* ───────────── 视频：16:9 视频墙 ───────────── */
+.video-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .video-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.video-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.video-tile__media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralBackground3);
+  box-shadow: var(--shadow2);
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.video-tile:hover .video-tile__media {
+  box-shadow: var(--shadow8);
+  transform: translateY(-2px);
+}
+
+.video-tile__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--durationSlow) var(--curveDecelerateMid);
+}
+
+.video-tile:hover .video-tile__img {
+  transform: scale(1.03);
+}
+
+.video-tile__blank {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(150deg, var(--cat-tint), var(--colorNeutralBackground3));
+}
+
+.video-tile__scrim {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0) 58%);
+}
+
+.video-tile__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: auto;
+  border-radius: var(--borderRadiusCircular);
+  background-color: rgb(255 255 255 / 0.9);
+  color: #1a1a1a;
+  box-shadow: 0 12px 32px -14px rgb(0 0 0 / 0.65);
+  transition:
+    transform var(--durationNormal) var(--curveDecelerateMid),
+    background-color var(--durationFast) var(--curveEasyEase);
+}
+
+.video-tile:hover .video-tile__play {
+  background-color: #fff;
+  transform: scale(1.08);
+}
+
+.video-tile__len {
+  position: absolute;
+  right: 0.625rem;
+  bottom: 0.625rem;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: var(--borderRadiusMedium);
+  background-color: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+}
+
+.video-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.video-tile__title {
+  color: var(--colorNeutralForeground1);
+  font-size: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.5rem;
+  transition: color var(--durationFast) var(--curveEasyEase);
+}
+
+.video-tile:hover .video-tile__title {
+  color: var(--cat-ink);
+}
+
+.video-tile__meta {
+  display: flex;
+  gap: 0.375rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+/* ───────────── 空分类 ───────────── */
+.cat-empty {
+  display: flex;
+  max-width: 42rem;
+  flex-direction: column;
+  /* 空状态独立成块、水平居中，比贴在左边更像一个「待填充」的说明 */
+  align-items: center;
+  margin-inline: auto;
+  gap: 0.75rem;
+  padding: 3rem 1.75rem;
+  text-align: center;
+  border: 1px dashed var(--colorNeutralStroke2);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorSubtleBackground);
+}
+
+.cat-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--cat-tint);
+  color: var(--cat-ink);
+}
+
+.cat-empty__title {
+  margin: 0.25rem 0 0;
+  color: var(--colorNeutralForeground1);
+  font-size: 1.375rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.75rem;
+}
+
+.cat-empty__text {
+  margin: 0;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+.cat-empty__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.cat-empty__kind {
+  padding: 0.0625rem 0.5rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusCircular);
+  color: var(--colorNeutralForeground3);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}

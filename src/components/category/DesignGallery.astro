@@ -1,0 +1,55 @@
+---
+/**
+ * 设计画廊：以图为主，竖幅 4:5 铺满格子，标题压在底部渐变上。
+ * 没有封面图的文章退化成强调色渐变砖，不让网格出现空洞。
+ * 宽屏下第一张跨两列，做出杂志跨页的节奏。
+ */
+import type { Post } from '@/lib/posts';
+import { postKinds } from '@/lib/posts';
+import { asset, postUrl } from '@/lib/url';
+import { formatDate } from '@/lib/format';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+---
+
+<ul class="design-grid">
+  {
+    posts.map((post) => {
+      const kinds = postKinds(post);
+      const hasVideo = kinds.includes('video');
+      return (
+        <li class="design-tile" data-reveal>
+          <a href={postUrl(post.id)} class="design-tile__link">
+            {post.data.cover ? (
+              <img
+                class="design-tile__img"
+                src={asset(post.data.cover)}
+                alt={post.data.coverAlt ?? post.data.title}
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <span class="design-tile__blank" aria-hidden="true" />
+            )}
+
+            <span class="design-tile__scrim" aria-hidden="true" />
+
+            <span class="design-tile__caption">
+              <span class="design-tile__meta">
+                <span class:list={['design-tile__badge', hasVideo && 'is-video']}>
+                  {hasVideo ? '视频' : '图片'}
+                </span>
+                <time>{formatDate(post.data.pubDate)}</time>
+              </span>
+              <span class="design-tile__title">{post.data.title}</span>
+            </span>
+          </a>
+        </li>
+      );
+    })
+  }
+</ul>

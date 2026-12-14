@@ -1,0 +1,24 @@
+---
+/**
+ * 技术列表：沿用全站的卡片网格，但顶上多一条蒙字体的小标注，
+ * 卡片右上角会显示附件类型角标（视频 / 音频 / 图片），一眼看出这篇带了什么。
+ */
+import type { Post } from '@/lib/posts';
+import PostList from '@/components/PostList.astro';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+---
+
+<div class="tech-feed">
+  <p class="tech-feed__label" aria-hidden="true">
+    <span>notes / code</span>
+    <span class="tech-feed__rule"></span>
+    <span>{String(posts.length).padStart(2, '0')} 篇</span>
+  </p>
+
+  <PostList posts={posts} emptyText="这个分类下还没有技术笔记。" />
+</div>

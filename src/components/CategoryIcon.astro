@@ -1,0 +1,70 @@
+---
+/**
+ * 分类图标（5 个），20×20 描边风格，颜色跟随 currentColor。
+ * 分类定义在 config.ts 的 CATEGORIES 里，icon 字段就是这里的 key。
+ */
+interface Props {
+  name: 'pen' | 'terminal' | 'mic' | 'palette' | 'play';
+  size?: number;
+}
+
+const { name, size = 20 } = Astro.props;
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 20 20"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {
+    name === 'pen' && (
+      <>
+        <path d="M12.9 3.4a1.6 1.6 0 0 1 2.3 0l1.4 1.4a1.6 1.6 0 0 1 0 2.3l-8.1 8.1-3.9 1.1 1.1-3.9 8.1-8.1Z" />
+        <path d="m11.8 4.6 3.6 3.6" />
+      </>
+    )
+  }
+  {
+    name === 'terminal' && (
+      <>
+        <rect x="2.4" y="3.6" width="15.2" height="12.8" rx="2.2" />
+        <path d="m6.4 8 2.2 2.2-2.2 2.2" />
+        <path d="M10.9 12.6h3" />
+      </>
+    )
+  }
+  {
+    name === 'mic' && (
+      <>
+        <rect x="7.6" y="2.4" width="4.8" height="9" rx="2.4" />
+        <path d="M4.8 9.4a5.2 5.2 0 0 0 10.4 0" />
+        <path d="M10 14.6v3" />
+        <path d="M7.6 17.4h4.8" />
+      </>
+    )
+  }
+  {
+    name === 'palette' && (
+      <>
+        <path d="M10 2.6a7.4 7.4 0 0 0 0 14.8c1 0 1.6-.7 1.6-1.5 0-.5-.2-.8-.5-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4h1.3a3.9 3.9 0 0 0 3.9-3.9c0-3.2-3.3-5.9-7.4-5.9Z" />
+        <circle cx="6.9" cy="8.1" r="1" fill="currentColor" stroke="none" />
+        <circle cx="9.6" cy="5.7" r="1" fill="currentColor" stroke="none" />
+        <circle cx="13" cy="6.6" r="1" fill="currentColor" stroke="none" />
+      </>
+    )
+  }
+  {
+    name === 'play' && (
+      <>
+        <rect x="2.4" y="4.2" width="15.2" height="11.6" rx="2.4" />
+        <path d="M8.5 7.9v4.2l3.6-2.1-3.6-2.1Z" fill="currentColor" stroke="none" />
+      </>
+    )
+  }
+</svg>

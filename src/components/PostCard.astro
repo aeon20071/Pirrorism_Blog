@@ -8,6 +8,8 @@
  *   这样分类/标签等次级链接叠在它上面仍然可以单独点。
  */
 import type { Post } from '@/lib/posts';
+import { postKinds } from '@/lib/posts';
+import { categorySlug, MEDIA_LABEL } from '@/config';
 import { asset, categoryUrl, postUrl, tagUrl } from '@/lib/url';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 
@@ -18,14 +20,17 @@ interface Props {
 const { post } = Astro.props;
 const { title, description, cover, coverAlt, category, tags, pubDate } = post.data;
 const href = postUrl(post.id);
+/** 文章里夹带的音频 / 视频 / 图片，卡片右上角挂角标 */
+const mediaKinds = postKinds(post).filter((kind) => kind !== 'article');
 ---
 
 <article
-  class="group relative flex flex-col overflow-hidden rounded-xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,transform,background-color] duration-200 ease-fluent hover:-translate-y-0.5 hover:bg-card-hover hover:shadow-8"
+  data-reveal
+  class="group relative flex flex-col overflow-hidden rounded-2xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,transform,background-color] duration-200 ease-fluent hover:-translate-y-[3px] hover:bg-card-hover hover:shadow-8"
 >
   {
     cover && (
-      <div class="aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
+      <div class="relative aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
         <img
           src={asset(cover)}
           alt={coverAlt ?? ''}
@@ -33,6 +38,14 @@ const href = postUrl(post.id);
           decoding="async"
           class="size-full object-cover transition-transform duration-300 ease-fluent group-hover:scale-[1.03]"
         />
+
+        {mediaKinds.length > 0 && (
+          <ul class="card-badges">
+            {mediaKinds.map((kind) => (
+              <li class="card-badge">{MEDIA_LABEL[kind]}</li>
+            ))}
+          </ul>
+        )}
       </div>
     )
   }
@@ -41,7 +54,7 @@ const href = postUrl(post.id);
     <!-- 分类 + 日期 -->
     <div class="flex flex-wrap items-center gap-s text-caption1 text-fg3">
       <a
-        href={categoryUrl(category)}
+        href={categoryUrl(categorySlug(category))}
         class="relative z-10 rounded-md bg-brand-tint px-s py-xxs font-medium text-fg-brand no-underline transition-colors hover:bg-brand-tint-hover"
       >
         {category}
@@ -52,7 +65,7 @@ const href = postUrl(post.id);
     </div>
 
     <!-- 标题：拉伸链接 -->
-    <h3 class="text-subtitle1 font-semibold leading-snug text-fg1">
+    <h3 class="text-title3 font-semibold text-fg1">
       <a
         href={href}
         class="text-fg1 no-underline transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-fg-brand"
@@ -61,7 +74,7 @@ const href = postUrl(post.id);
       </a>
     </h3>
 
-    <p class="line-clamp-2 text-body1 leading-relaxed text-fg2">{description}</p>
+    <p class="line-clamp-2 text-body2 leading-relaxed text-fg2">{description}</p>
 
     {
       tags.length > 0 && (

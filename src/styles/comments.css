@@ -1,0 +1,336 @@
+/*
+ * comments.css — 文章页评论区（外壳 + 交互）
+ *
+ * 分三层，层级靠「底色差 + 描边 + 阴影」而不是靠分割线堆叠：
+ *   1. 页面正文（无底色）
+ *   2. .comments__panel  外层卡片：neutralBackground2 + 1px 描边 + 12px 圆角
+ *   3. giscus iframe 里的每条评论（白卡，样式在 public/giscus/fluent-*.css）
+ *
+ * 另外两处交互元素：
+ *   - .post-jump   标题区的「评论」药丸按钮，跳到评论区
+ *   - .post-fabs   右下角浮动按钮（跳到评论 / 回到阅读位置），与返回顶部错开
+ */
+
+/* ───────────── 分区容器 ───────────── */
+.comments {
+  margin-top: 4rem;
+  padding-top: 3rem;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  scroll-margin-top: 5.5rem; /* 顶栏 3.5rem + 呼吸位，锚点不会贴到导航底下 */
+}
+
+@media (min-width: 768px) {
+  .comments {
+    margin-top: 5rem;
+    padding-top: 3.5rem;
+  }
+}
+
+.comments__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.comments__titles {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+/* 章节标记：Fluent 的 section header 用一条品牌色短竖线做锚 */
+.comments__title {
+  position: relative;
+  margin: 0;
+  padding-left: 0.875rem;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: -0.01em;
+  color: var(--colorNeutralForeground1);
+}
+
+.comments__title::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.2em;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+}
+
+.comments__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.comments__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+/* Fluent 的 subtle button：默认无边框，hover 才有底色 */
+.comments__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.625rem;
+  border: var(--strokeWidthThin) solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  background-color: transparent;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: var(--fontWeightMedium);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.comments__action:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+  text-decoration: none;
+}
+
+.comments__action:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+}
+
+.comments__action svg {
+  flex-shrink: 0;
+}
+
+/* 手机宽度下标题行的两个入口只留图标，避免和计数徽章挤在一起 */
+@media (max-width: 479px) {
+  .comments__action span {
+    display: none;
+  }
+
+  .comments__action {
+    padding-inline: 0.5rem;
+  }
+}
+
+.comments__note {
+  margin: 0 0 1.25rem;
+  padding-left: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--colorNeutralForeground3);
+}
+
+.comments__note a {
+  color: var(--colorBrandForeground1);
+  text-decoration: none;
+}
+
+.comments__note a:hover {
+  text-decoration: underline;
+}
+
+/* ───────────── 评论区卡片 ───────────── */
+.comments__panel {
+  position: relative;
+  padding: 1.25rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralBackground2);
+  box-shadow: var(--shadow2);
+  /* iframe 里的评论白卡靠这个底色读出来，别改成 Background1 */
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .comments__panel {
+    padding: 1.5rem;
+  }
+}
+
+/* 评论区未接入时的提示卡不要套两层 */
+.comments__panel .giscus:empty {
+  min-height: 8rem;
+}
+
+/* 评论数加载中的占位，避免标题行抖动 */
+.comments__badge[hidden] {
+  display: none;
+}
+
+/* ───────────── 标题区「评论」药丸 ───────────── */
+.post-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+  padding: 0.1875rem 0.625rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusCircular);
+  background-color: transparent;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: var(--fontWeightMedium);
+  text-decoration: none;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.post-jump:hover {
+  background-color: var(--colorNeutralBackground3);
+  border-color: var(--colorNeutralStroke1);
+  color: var(--colorNeutralForeground1);
+  text-decoration: none;
+}
+
+.post-jump:active {
+  transform: scale(0.98);
+}
+
+.post-jump:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.post-jump__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--colorBrandForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.post-jump__count[hidden] {
+  display: none;
+}
+
+/* ───────────── 右下角浮动按钮 ───────────── */
+.post-fab {
+  position: fixed;
+  /* 让开 .to-top（2.75rem 高、right/bottom 1.25rem），两者叠在右下角一列里 */
+  right: 1.25rem;
+  bottom: 4.75rem;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  box-shadow: var(--shadow8);
+  color: var(--colorNeutralForeground2);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.5rem) scale(0.94);
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+  transition:
+    opacity var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.post-fab.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* 大屏把两个按钮都往里挪一点，和容器对齐 */
+@media (min-width: 768px) {
+  .post-fab {
+    right: 2rem;
+    bottom: 5.5rem;
+  }
+}
+
+.post-fab:hover {
+  background-color: var(--colorNeutralBackgroundAlpha);
+  color: var(--colorBrandForeground1);
+}
+
+.post-fab:active {
+  transform: scale(0.96);
+}
+
+.post-fab:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.post-fab__badge {
+  position: absolute;
+  transform: translate(0.85rem, -0.85rem);
+  min-width: 1.125rem;
+  padding-inline: 0.25rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+  color: #fff;
+  font-size: 0.625rem;
+  line-height: 1.125rem;
+  font-weight: var(--fontWeightSemibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.post-fab__badge[hidden] {
+  display: none;
+}
+
+/* 分享成功的轻提示：贴在评论区标题行下方，不用全局 toast */
+.comments__toast {
+  position: absolute;
+  inset-inline-start: 1.25rem;
+  top: 1rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralForeground1);
+  color: var(--colorNeutralBackground1);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  box-shadow: var(--shadow8);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-0.25rem);
+  transition:
+    opacity var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.comments__toast.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* 尊重系统「减少动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  .post-fab,
+  .post-jump,
+  .comments__toast {
+    transition-duration: 1ms;
+  }
+}

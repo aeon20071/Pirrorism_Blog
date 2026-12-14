@@ -1,0 +1,617 @@
+/*
+ * pages.css — 列表型页面的外壳（首页 / 分类 / 标签 / 分页 / 关于）
+ *
+ * 参考 fluent2.microsoft.design 首页的构成：
+ *   1. hero：eyebrow（小字大间距）→ 超大标题 → 一句副标题 → 统计/操作
+ *   2. 两张大入口卡（对应官网的 Design / Develop 卡）
+ *   3. 内容分区：40/52 的 h2 + 卡片网格
+ * 官网内容列 1105（两侧 320 侧栏），卡片 496×2、gap 32、圆角 22。
+ * 本站在 1280 容器里用 3 列卡片，卡片尺度按比例收小。
+ *
+ * 动画：只做三件事——hero 元素依次浮现、卡片进视口上浮、悬浮微抬升。
+ * 全部走 CSS 过渡 + IntersectionObserver，不引入动画库。
+ */
+
+/* ───────────── 页面外壳 ───────────── */
+.page {
+  padding-block: 2.5rem 4rem;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-block: 3.5rem 5rem;
+  }
+}
+
+/* ───────────── Hero ─────────────
+ * 高度不写死：标题换行、副标题变长都不该撑破。
+ */
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding-block: 1rem 3rem;
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    padding-block: 2rem 4rem;
+  }
+}
+
+.hero__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 46rem;
+}
+
+.hero__eyebrow {
+  margin: 0;
+  color: var(--colorBrandForeground1);
+  font-size: 0.75rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: 0.14em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+.hero__title {
+  margin: 1rem 0 0;
+  color: var(--colorNeutralForeground1);
+  font-size: clamp(2.5rem, 1.25rem + 4.4vw, 4.25rem);
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+/* 详情页的标题不需要首页那么大 */
+.hero--compact .hero__title {
+  font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem);
+  letter-spacing: -0.02em;
+}
+
+.hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.hero__title-row > .hero__title {
+  margin-top: 0;
+}
+
+/* 分类页的图标砖：颜色由父级 data-accent 派生 */
+.hero__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--cat-tint, var(--colorBrandBackground2));
+  color: var(--cat-ink, var(--colorBrandForeground1));
+  box-shadow: var(--shadow2);
+}
+
+/* 分类页的 eyebrow 跟着分类强调色走 */
+.cat-page .hero__eyebrow {
+  color: var(--cat-ink);
+}
+
+.hero__lead {
+  margin: 1.25rem 0 0;
+  max-width: 40rem;
+  color: var(--colorNeutralForeground2);
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.hero__meta li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+
+.hero__meta strong {
+  color: var(--colorNeutralForeground1);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.hero__meta li + li::before {
+  content: '·';
+  margin-right: 0.875rem;
+  color: var(--colorNeutralForeground4);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+/* ───────────── 按钮 ───────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5625rem 1.125rem;
+  border: var(--strokeWidthThin) solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  font-size: 0.9375rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.375rem;
+  text-decoration: none;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    box-shadow var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn--primary {
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  box-shadow: var(--shadow2);
+}
+
+.btn--primary:hover {
+  background-color: var(--colorBrandBackgroundHover);
+  color: var(--colorNeutralForegroundOnBrand);
+  box-shadow: var(--shadow4);
+}
+
+.btn--ghost {
+  border-color: var(--colorNeutralStroke1);
+  background-color: var(--colorNeutralCardBackground);
+  color: var(--colorNeutralForeground1);
+}
+
+.btn--ghost:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background-color: var(--colorNeutralCardBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+.btn svg {
+  flex: none;
+}
+
+/* ───────────── Hero 装饰：三片亚克力板 ─────────────
+ * 对应官网友虹色方块，用 CSS 渐变 + 模糊做，不需要图片资源。
+ */
+.hero__plates {
+  position: absolute;
+  z-index: 0;
+  top: -1rem;
+  right: -2rem;
+  display: none;
+  width: 26rem;
+  height: 26rem;
+  pointer-events: none;
+}
+
+@media (min-width: 1180px) {
+  .hero__plates {
+    display: block;
+  }
+}
+
+.hero__plate {
+  position: absolute;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 1.75rem;
+  border: 1px solid color-mix(in oklab, white 55%, transparent);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--colorPaletteBlueBackground2) 78%, transparent),
+    color-mix(in oklab, var(--colorPaletteLavenderBackground2) 72%, transparent)
+  );
+  box-shadow: 0 24px 60px -28px color-mix(in oklab, var(--colorBrandBackground) 55%, transparent);
+  opacity: 0.72;
+}
+
+.hero__plate:nth-child(1) {
+  top: 1.5rem;
+  right: 7rem;
+  transform: rotate(-8deg);
+}
+
+.hero__plate:nth-child(2) {
+  top: 6rem;
+  right: 1.5rem;
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--colorPalettePinkBackground2) 70%, transparent),
+    color-mix(in oklab, var(--colorPaletteMarigoldBackground2) 66%, transparent)
+  );
+  transform: rotate(7deg);
+}
+
+.hero__plate:nth-child(3) {
+  top: 10.5rem;
+  right: 8.5rem;
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--colorPaletteTealBackground2) 74%, transparent),
+    color-mix(in oklab, var(--colorPaletteGreenBackground2) 62%, transparent)
+  );
+  transform: rotate(-3deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero__plate {
+    animation: plate-drift 14s var(--curveEasyEase) infinite alternate;
+  }
+  .hero__plate:nth-child(2) {
+    animation-duration: 18s;
+    animation-delay: -4s;
+  }
+  .hero__plate:nth-child(3) {
+    animation-duration: 22s;
+    animation-delay: -8s;
+  }
+}
+
+/* 深色主题下同样的色板会显得发闷，压低不透明度、换更深的投影 */
+.dark .hero__plate,
+[data-theme='dark'] .hero__plate {
+  opacity: 0.85;
+  border-color: color-mix(in oklab, white 22%, transparent);
+  box-shadow: 0 26px 64px -32px rgb(0 0 0 / 0.7);
+}
+
+/* 深色下不要用深色底 token（会变成墨绿 / 土黄），直接给低透明度的亮色渐变 */
+.dark .hero__plate:nth-child(1),
+[data-theme='dark'] .hero__plate:nth-child(1) {
+  background-image: linear-gradient(145deg, rgb(59 130 246 / 0.3), rgb(150 120 255 / 0.26));
+}
+
+.dark .hero__plate:nth-child(2),
+[data-theme='dark'] .hero__plate:nth-child(2) {
+  background-image: linear-gradient(145deg, rgb(236 120 180 / 0.26), rgb(240 180 90 / 0.24));
+}
+
+.dark .hero__plate:nth-child(3),
+[data-theme='dark'] .hero__plate:nth-child(3) {
+  background-image: linear-gradient(145deg, rgb(45 190 180 / 0.26), rgb(110 200 120 / 0.22));
+}
+
+@keyframes plate-drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -14px;
+  }
+}
+
+/* ───────────── 入口卡（分类 / 标签）───────────── */
+.entry-grid {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .entry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.entry-card {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
+  text-decoration: none;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationNormal) var(--curveEasyEase),
+    border-color var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.entry-card:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background-color: var(--colorNeutralCardBackgroundHover);
+  box-shadow: var(--shadow8);
+  transform: translateY(-2px);
+}
+
+.entry-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.entry-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.entry-card__title {
+  color: var(--colorNeutralForeground1);
+  font-size: 1.25rem;
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1.5rem;
+}
+
+.entry-card__desc {
+  color: var(--colorNeutralForeground3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.entry-card__arrow {
+  margin-left: auto;
+  color: var(--colorNeutralForeground4);
+  transition:
+    color var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.entry-card:hover .entry-card__arrow {
+  color: var(--colorBrandForeground1);
+  transform: translateX(3px);
+}
+
+/* ───────────── 面包屑 ───────────── */
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.crumb a {
+  color: var(--colorNeutralForeground3);
+  text-decoration: none;
+  transition: color var(--durationFast) var(--curveEasyEase);
+}
+
+.crumb a:hover {
+  color: var(--colorBrandForeground1);
+}
+
+.crumb__sep {
+  color: var(--colorNeutralForeground4);
+}
+
+.crumb__current {
+  color: var(--colorNeutralForeground2);
+}
+
+/* ───────────── 分区标题 ───────────── */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.section-head__title {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.section-head__note {
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1rem;
+}
+
+/* 分类卡、分类页各自的布局都在 category.css（第 8 层），这里不再重复 */
+
+/* ───────────── 标签云 ───────────── */
+.tag-panel {
+  padding: 1.25rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
+}
+
+@media (min-width: 768px) {
+  .tag-panel {
+    padding: 1.75rem;
+  }
+}
+
+.tag-panel__note {
+  margin: 0 0 1.25rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1rem;
+}
+
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.4375rem 0.875rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
+  font-size: 1rem;
+  text-decoration: none;
+  transition:
+    box-shadow var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationNormal) var(--curveEasyEase),
+    border-color var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.tag-pill:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background-color: var(--colorNeutralCardBackgroundHover);
+  box-shadow: var(--shadow8);
+  transform: translateY(-2px);
+}
+
+.tag-pill--lg {
+  padding: 0.5rem 1rem;
+  border-color: transparent;
+  background-color: var(--colorBrandBackground2);
+  font-size: 1.25rem;
+}
+
+.tag-pill--lg:hover {
+  border-color: transparent;
+  background-color: var(--colorBrandBackground2);
+  box-shadow: var(--shadow8);
+}
+
+.tag-pill--sm {
+  font-size: 0.875rem;
+}
+
+.tag-pill__name {
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightMedium);
+}
+
+.tag-pill__count {
+  color: var(--colorNeutralForeground3);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────── 返回顶部 ─────────────
+ * 只在滚动超过一屏后出现；用 opacity + translate 过渡，不占布局。
+ */
+.to-top {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  box-shadow: var(--shadow8);
+  color: var(--colorNeutralForeground2);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.5rem) scale(0.94);
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+  transition:
+    opacity var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase),
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+@media (min-width: 768px) {
+  .to-top {
+    right: 2rem;
+    bottom: 2rem;
+  }
+}
+
+.to-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.to-top:hover {
+  background-color: var(--colorNeutralBackgroundAlpha);
+  color: var(--colorBrandForeground1);
+}
+
+.to-top:active {
+  transform: scale(0.96);
+}
+
+/* ───────────── 文章卡片网格 ─────────────
+ * auto-fit + 20rem 下限：1280 容器里正好 3 列；文章只有 2 篇时卡片自动变宽填满一行，
+ * 不会在右边留一块空轨道。
+ */
+.post-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .post-grid {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  }
+}
+
+/* ───────────── 空状态 ───────────── */
+.empty-state {
+  margin: 0;
+  padding: 3rem 1.5rem;
+  border: 1px dashed var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorSubtleBackground);
+  color: var(--colorNeutralForeground3);
+  font-size: 0.9375rem;
+  text-align: center;
+}

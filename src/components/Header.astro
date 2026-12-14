@@ -6,8 +6,10 @@
 import { NAV, SITE } from '@/config';
 import { url } from '@/lib/url';
 import ThemeToggle from '@/components/ThemeToggle.astro';
+import CategoryMenu from '@/components/CategoryMenu.astro';
 
 const pathname = Astro.url.pathname;
+const categoryHref = url('categories/');
 
 /** 当前页高亮：首页要精确匹配，其它按前缀匹配 */
 const isActive = (href: string) => {
@@ -34,25 +36,29 @@ const isActive = (href: string) => {
     <!-- 桌面端导航 -->
     <nav aria-label="主导航" class="hidden items-center gap-xxs md:flex">
       {
-        NAV.map((item) => (
-          <a
-            href={item.href}
-            aria-current={isActive(item.href) ? 'page' : undefined}
-            class:list={[
-              'relative rounded-md px-m py-s text-body1 no-underline transition-colors',
-              'hover:bg-subtle-hover',
-              isActive(item.href) ? 'font-semibold text-fg1' : 'text-fg2',
-            ]}
-          >
-            {item.label}
-            {isActive(item.href) && (
-              <span
-                class="absolute inset-x-m bottom-0 h-[3px] rounded-full bg-brand"
-                aria-hidden="true"
-              />
-            )}
-          </a>
-        ))
+        NAV.map((item) =>
+          item.href === categoryHref ? (
+            <CategoryMenu />
+          ) : (
+            <a
+              href={item.href}
+              aria-current={isActive(item.href) ? 'page' : undefined}
+              class:list={[
+                'relative rounded-md px-m py-s text-body1 no-underline transition-colors',
+                'hover:bg-subtle-hover',
+                isActive(item.href) ? 'font-semibold text-fg1' : 'text-fg2',
+              ]}
+            >
+              {item.label}
+              {isActive(item.href) && (
+                <span
+                  class="absolute inset-x-m bottom-0 h-[3px] rounded-full bg-brand"
+                  aria-hidden="true"
+                />
+              )}
+            </a>
+          ),
+        )
       }
     </nav>
 
@@ -79,25 +85,29 @@ const isActive = (href: string) => {
     </div>
   </div>
 
-  <!-- 移动端导航：单独一行，可横向滚动 -->
+  <!-- 移动端导航：单独一行，空间不够时换行（不能横向裁剪，否则下拉面板会被切掉） -->
   <nav
     aria-label="主导航（移动端）"
-    class="content-width flex gap-xxs overflow-x-auto border-t border-stroke-subtle py-xs md:hidden"
+    class="content-width relative flex flex-wrap items-center gap-xxs border-t border-stroke-subtle py-xs md:hidden"
   >
     {
-      NAV.map((item) => (
-        <a
-          href={item.href}
-          aria-current={isActive(item.href) ? 'page' : undefined}
-          class:list={[
-            'shrink-0 rounded-md px-m py-xs text-body1 no-underline transition-colors',
-            'hover:bg-subtle-hover',
-            isActive(item.href) ? 'bg-subtle font-semibold text-fg1' : 'text-fg2',
-          ]}
-        >
-          {item.label}
-        </a>
-      ))
+      NAV.map((item) =>
+        item.href === categoryHref ? (
+          <CategoryMenu variant="mobile" />
+        ) : (
+          <a
+            href={item.href}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+            class:list={[
+              'shrink-0 rounded-md px-m py-xs text-body1 no-underline transition-colors',
+              'hover:bg-subtle-hover',
+              isActive(item.href) ? 'bg-subtle font-semibold text-fg1' : 'text-fg2',
+            ]}
+          >
+            {item.label}
+          </a>
+        ),
+      )
     }
   </nav>
 </header>
