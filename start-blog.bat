@@ -21,15 +21,57 @@ echo   Project folder: %CD%
 echo.
 
 rem ---------- environment check ----------
+rem Node can be a normal system install, or bundled inside WorkBuddy.
+rem WorkBuddy only injects its bundled node into its own processes, so a
+rem .bat started by double-click (from explorer.exe) cannot see it via PATH.
+rem Probe the common locations and, if found there, add that folder to PATH
+rem for this process so both node and npm.cmd become available.
+set "NODE_EXE="
 where node >nul 2>nul
-if errorlevel 1 (
-    echo   [ERROR] Node.js was not found on this machine.
-    echo   Install Node 22 or newer from https://nodejs.org/ then run this again.
+if not errorlevel 1 goto :node_on_path
+
+if exist "%ProgramFiles%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles%\nodejs\node.exe"
+if defined NODE_EXE goto :node_dir_ready
+if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles(x86)%\nodejs\node.exe"
+if defined NODE_EXE goto :node_dir_ready
+if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "NODE_EXE=%LOCALAPPDATA%\Programs\nodejs\node.exe"
+if defined NODE_EXE goto :node_dir_ready
+
+rem WorkBuddy bundles node under a version-named folder; newest name first
+for /f "delims=" %%d in ('dir /b /ad /o-n "%USERPROFILE%\.workbuddy\binaries\node\versions" 2^>nul') do (
+    if not defined NODE_EXE if exist "%USERPROFILE%\.workbuddy\binaries\node\versions\%%d\node.exe" set "NODE_EXE=%USERPROFILE%\.workbuddy\binaries\node\versions\%%d\node.exe"
+)
+if defined NODE_EXE goto :node_dir_ready
+
+rem nvm-for-Windows style layout
+for /f "delims=" %%d in ('dir /b /ad /o-n "%APPDATA%\nvm" 2^>nul') do (
+    if not defined NODE_EXE if exist "%APPDATA%\nvm\%%d\node.exe" set "NODE_EXE=%APPDATA%\nvm\%%d\node.exe"
+)
+if defined NODE_EXE goto :node_dir_ready
+
+echo   [ERROR] Node.js was not found on this machine.
+echo   Install Node 22 or newer from https://nodejs.org/ then run this again.
+echo.
+pause
+exit /b 1
+
+:node_on_path
+goto :node_version_check
+
+:node_dir_ready
+for %%p in ("%NODE_EXE%") do set "NODE_DIR=%%~dpp"
+set "PATH=%NODE_DIR%;%PATH%"
+echo   Node found at: %NODE_EXE%
+
+:node_version_check
+for /f "tokens=1 delims=v." %%a in ('node -v') do set "NODE_MAJOR=%%a"
+if not defined NODE_MAJOR set "NODE_MAJOR=0"
+if %NODE_MAJOR% LSS 22 (
+    echo   [ERROR] Node 22 or newer is required, found major version %NODE_MAJOR%.
     echo.
     pause
     exit /b 1
 )
-
 for /f "delims=" %%v in ('node -v') do set NODE_VERSION=%%v
 echo   Node version: %NODE_VERSION%
 echo.
