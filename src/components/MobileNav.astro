@@ -1,0 +1,167 @@
+---
+/**
+ * 移动端导航抽屉。
+ *
+ * 为什么不用原来那条「第二行平铺导航」：六个入口加上分类之后，390px 下必然换行，
+ * 换行后再点开分类面板，面板会顶到屏幕边缘。抽屉把这些都收进一层面板里，
+ * 高度可以滚动，分类还能分层展开。
+ *
+ * 材质沿用全站：遮罩是极淡的中性色 + 轻模糊，面板是 acrylic-strong（和后台侧栏同档）。
+ */
+import { CATEGORIES, NAV, SITE } from '@/config';
+import { categoryUrl, url } from '@/lib/url';
+
+const pathname = Astro.url.pathname;
+const categoryHref = url('categories/');
+
+const isActive = (href: string) => {
+  const home = url('');
+  if (href === home) return pathname === home;
+  return pathname === href || pathname.startsWith(href);
+};
+---
+
+<!-- 触发按钮：只在移动端出现，和搜索 / 主题在同一组里 -->
+<button
+  type="button"
+  class="nav-burger"
+  data-nav-open
+  aria-label="打开导航"
+  aria-expanded="false"
+  aria-controls="mobile-nav"
+>
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+    <path d="M3.4 6h13.2M3.4 10h13.2M3.4 14h13.2" stroke-linecap="round"></path>
+  </svg>
+</button>
+
+<div class="drawer" id="mobile-nav" data-drawer hidden>
+  <div class="drawer__scrim" data-drawer-close aria-hidden="true"></div>
+
+  <nav class="drawer__panel" aria-label="主导航（移动端）">
+    <div class="drawer__head">
+      <span class="drawer__brand">{SITE.title}</span>
+      <button type="button" class="drawer__close" data-drawer-close aria-label="关闭导航">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>
+
+    <ul class="drawer__list">
+      {
+        NAV.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              class:list={['drawer__link', isActive(item.href) && 'is-active']}
+              aria-current={isActive(item.href) ? 'page' : undefined}
+            >
+              <span>{item.label}</span>
+              {isActive(item.href) && (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M4 10.6l4 4L16.4 6" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              )}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <p class="drawer__label">分类</p>
+    <ul class="drawer__cats">
+      {
+        CATEGORIES.map((cat) => (
+          <li>
+            <a
+              href={categoryUrl(cat.slug)}
+              class:list={[
+                'drawer__cat',
+                isActive(categoryUrl(cat.slug)) && 'is-active',
+              ]}
+            >
+              <span class="drawer__dot" data-accent={cat.accent} aria-hidden="true" />
+              <span class="drawer__cat-name">{cat.name}</span>
+              <span class="drawer__cat-lead">{cat.lead}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <a class="drawer__all" href={categoryHref}>全部分类 →</a>
+  </nav>
+</div>
+
+<script>
+  const drawer = document.querySelector<HTMLElement>('[data-drawer]');
+  const openBtn = document.querySelector<HTMLButtonElement>('[data-nav-open]');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (drawer && openBtn) {
+    // 顶栏有 backdrop-filter，会给 position:fixed 的后代造一个包含块，
+    // 抽屉留在 header 里就只会有顶栏那么高。挪到 body 下再定位。
+    document.body.append(drawer);
+
+    const panel = drawer.querySelector<HTMLElement>('.drawer__panel')!;
+    let lastFocus: HTMLElement | null = null;
+
+    const open = () => {
+      lastFocus = document.activeElement as HTMLElement | null;
+      drawer.hidden = false;
+      document.documentElement.classList.add('is-drawer');
+      openBtn.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => drawer.classList.add('is-open'));
+      drawer.querySelector<HTMLAnchorElement>('.drawer__link')?.focus({ preventScroll: true });
+      document.addEventListener('keydown', onKey);
+    };
+
+    const close = () => {
+      if (drawer.hidden) return;
+      drawer.classList.remove('is-open');
+      document.documentElement.classList.remove('is-drawer');
+      openBtn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('keydown', onKey);
+      window.setTimeout(
+        () => {
+          drawer.hidden = true;
+        },
+        reduceMotion ? 0 : 180,
+      );
+      lastFocus?.focus({ preventScroll: true });
+    };
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      // 焦点圈在面板内
+      const focusables = [...panel.querySelectorAll<HTMLElement>('a, button')].filter(
+        (el) => el.offsetParent !== null,
+      );
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    openBtn.addEventListener('click', open);
+    drawer.querySelectorAll('[data-drawer-close]').forEach((el) => el.addEventListener('click', close));
+    drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
+
+    // 拉到桌面宽度时抽屉必须收掉，否则会盖住已经恢复的顶栏导航
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024) close();
+    });
+  }
+</script>

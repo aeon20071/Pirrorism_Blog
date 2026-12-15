@@ -377,6 +377,36 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - 初始主题：`<head>` 里的内联脚本（`BaseLayout.astro`）读 `localStorage` → 兜底 `prefers-color-scheme`，在首屏绘制前执行，不会闪白。
 - 切换逻辑：`src/components/ThemeToggle.astro`，切换后派发 `window` 的 `themechange` 事件。
 
+### 图片灯箱
+
+`src/components/Lightbox.astro` + `src/styles/lightbox.css`，在 `BaseLayout` 里全局挂一次就行。
+
+- 能点开的范围：`.prose` 正文图、`.post-cover__img` 封面，以及任何 `[data-lightbox-group]` 容器内的图。判断只看「渲染宽度 > 120px」，不看 `naturalWidth`——SVG 封面在很多浏览器里 `naturalWidth` 是 0，但它恰恰最需要放大。
+- 同一容器（同一个 `.prose` / 封面区 / `[data-lightbox-group]`）内的图算一组，可以左右翻。
+- 键盘：`Esc` 关、`←/→` 翻、`Tab` 焦点锁在三个按钮里，关掉后焦点还给原图。正文图和封面会被加上 `tabindex="0"` 和 `role="button"`，回车 / 空格也能打开。
+- 手机：左右滑 60px 翻页，轻点关闭。
+- 打开时给 `<html>` 加 `is-lightbox`：锁滚动，并把 `.post-fab` / `.to-top` 这类浮层淡出，免得在遮罩上留一块发亮的东西。
+- 配色固定「深底 + 亮字」，不跟主题走。浅色主题下如果用中性色遮罩，说明文字就成了灰底灰字。
+
+### 收藏与分享
+
+- `src/components/PostTools.astro` 放在文章页 hero 底部（和标签同一行），两个按钮：收藏、分享。
+- 收藏只存在浏览器里：`localStorage` 的 `pir-bookmarks`，每条 `{ id, title, category, date, minutes, savedAt }`，按 `id`（文章路径）去重。不上传、不跨设备，换浏览器就没了——这是刻意为之，本站没有账号体系。
+- 收藏页 `/bookmarks/`（`src/pages/bookmarks/index.astro`）在客户端读同一份数据渲染，支持单条取消和一键清空，空态给了回首页的入口。
+- 分享：触屏设备走 `navigator.share` 拉起系统面板；桌面直接复制链接（桌面 Chrome 也有 `navigator.share`，但弹的是 Windows 分享窗，多数人只想要一条链接）。`clipboard` 失败再退一层 `textarea + execCommand`，保证按钮一定有反馈。
+
+### 移动端导航抽屉
+
+`src/components/MobileNav.astro` + `src/styles/drawer.css`。
+
+- 断点：**< 1024px 用抽屉，≥ 1024px 用顶栏横排导航**。768 那档六个入口已经挤到贴边，所以断点放在 `lg`，不是 `md`。
+- 抽屉里有全部导航项（当前页带勾选和 `aria-current`）、五个分类（色点 + 一句话说明）、以及「全部分类 →」。
+- 面板材质是 acrylic-strong（和后台侧栏同档），遮罩固定用「深色 + 透明」，不跟主题走——浅色主题下遮罩也跟着变白，面板和页面就分不开了。
+- 两个坑写在这里：
+  1. 顶栏有 `backdrop-filter`，会给 `position: fixed` 的后代造一个包含块。抽屉留在 `header` 里就只会有顶栏那么高，所以脚本里第一件事是 `document.body.append(drawer)`。
+  2. `.nav-burger` 的显隐用「默认 `display:none` + 媒体查询打开」，不要依赖 Tailwind 的 `md:hidden`：`drawer.css` 在 tailwind 之后加载，同权重会把隐藏覆盖掉。
+- 交互：`Esc` 关、`Tab` 在面板内循环、点遮罩 / 关闭钮 / 任意链接都关，拉到 ≥1024px 自动关，关闭后焦点还原到汉堡钮。
+
 ---
 
 ## 五、写文章
@@ -577,8 +607,10 @@ Pirrorism_Blog/
     │   ├── BaseLayout.astro  <head> + 主题初始化 + Mica + 页头页脚 + 搜索弹窗
     │   └── PostLayout.astro  文章详情页排版
     ├── components/
-    │   ├── Header.astro / Footer.astro / ThemeToggle.astro
+    │   ├── Header.astro / Footer.astro / ThemeToggle.astro / MobileNav.astro
     │   ├── PostCard.astro / PostList.astro / PostNav.astro
+    │   ├── PostTools.astro       文章页的收藏 / 分享按钮
+    │   ├── Lightbox.astro        图片灯箱（正文图与封面可点开）
     │   ├── Pagination.astro / TableOfContents.astro
     │   ├── CategoryMenu.astro   导航里的分类下拉窗
     │   ├── CategoryIcon.astro   五类图标（描边）
@@ -598,11 +630,12 @@ Pirrorism_Blog/
     │   ├── posts/[...id].astro
     │   ├── categories/       分类总览 + 单分类
     │   ├── tags/             标签总览 + 单标签
+    │   ├── bookmarks/index.astro 收藏页（读本机 localStorage）
     │   ├── about.astro
     │   ├── 404.astro
     │   └── rss.xml.ts        RSS（无插件）
     └── styles/
-        ├── global.css        入口（按顺序 import 下面九层）
+        ├── global.css        入口（按顺序 import 下面十一层）
         ├── fluent-tokens.css 官方 token 全量
         ├── theme.css         Tailwind 语义映射
         ├── base.css          基础样式 + Acrylic / Mica
@@ -611,5 +644,7 @@ Pirrorism_Blog/
         ├── pages.css         首页 / 标签 / 返回顶部的版面与动效
         ├── category.css      分类下拉窗 + 五种分类页版式
         ├── comments.css      评论区外壳 / 计数徽章 / 跳到评论与返回按钮
-        └── player.css        Video.js 播放器主题
+        ├── player.css        Video.js 播放器主题
+        ├── lightbox.css      图片灯箱（固定深底亮字）
+        └── drawer.css        移动端导航抽屉 + 汉堡钮
 ```

@@ -20,6 +20,7 @@ import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 import TableOfContents from '@/components/TableOfContents.astro';
 import AttachmentList from '@/components/media/AttachmentList.astro';
 import PostNav from '@/components/PostNav.astro';
+import PostTools from '@/components/PostTools.astro';
 import CommentSection from '@/components/CommentSection.astro';
 
 interface Props {
@@ -112,19 +113,31 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
 
           {description && <p class="post-lead" data-reveal>{description}</p>}
 
-          {
-            tags.length > 0 && (
-              <ul class="post-tags" data-reveal>
-                {tags.map((tag) => (
-                  <li>
-                    <a href={tagUrl(tag)} class="post-tag">
-                      #{tag}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
+          <div class="post-hero__foot">
+            {
+              tags.length > 0 ? (
+                <ul class="post-tags" data-reveal>
+                  {tags.map((tag) => (
+                    <li>
+                      <a href={tagUrl(tag)} class="post-tag">
+                        #{tag}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span />
+              )
+            }
+
+            <PostTools
+              slug={Astro.url.pathname}
+              title={title}
+              category={category}
+              date={formatDate(pubDate)}
+              minutes={readingMinutes(post.body)}
+            />
+          </div>
         </header>
 
         {

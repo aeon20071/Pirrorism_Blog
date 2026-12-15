@@ -538,3 +538,93 @@
     margin-left: 0;
   }
 }
+
+/* ============================================================================
+ * 文章工具条：标签 + 收藏 / 分享
+ * 和 Fluent 的 Button(Subtle) 一致：默认无描边透明底，悬浮才上淡底；
+ * 选中态用品牌色前景 + 品牌淡底 + 品牌描边，不额外引一种颜色。
+ * ==========================================================================*/
+
+.post-hero__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.post-hero__foot .post-tags {
+  margin: 0;
+}
+
+.post-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+.post-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.6875rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusCircular);
+  background-color: color-mix(in oklab, var(--colorNeutralBackground1) 55%, transparent);
+  color: var(--colorNeutralForeground2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.post-tool svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.post-tool:hover {
+  border-color: var(--colorNeutralStroke1);
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+.post-tool:active {
+  background-color: var(--colorSubtleBackgroundPressed);
+}
+
+.post-tool:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.post-tool.is-on {
+  border-color: var(--colorBrandStroke2);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.post-tool.is-on svg {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+
+@media (max-width: 640px) {
+  .post-hero__foot {
+    justify-content: flex-start;
+  }
+  .post-tools {
+    margin-left: 0;
+    width: 100%;
+  }
+  .post-tool {
+    flex: 1;
+    justify-content: center;
+  }
+}

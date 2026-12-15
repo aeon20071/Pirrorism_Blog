@@ -1,0 +1,194 @@
+---
+/**
+ * 文章工具条：收藏 + 分享。
+ *
+ * 两个都是纯前端能力，不碰后台：
+ *   - 收藏存 localStorage（键 pir-bookmarks），存的是显示所需的元信息，
+ *     所以 /bookmarks/ 不依赖任何接口就能把列表画出来。
+ *   - 分享优先用系统分享面板（手机、Safari），不支持就复制链接 —— 和评论区
+ *     「分享本文」是同一套降级逻辑，行为保持一致。
+ */
+interface Props {
+  slug: string;
+  title: string;
+  category: string;
+  date: string;
+  minutes: number;
+}
+
+const { slug, title, category, date, minutes } = Astro.props;
+---
+
+<div class="post-tools" data-post-tools>
+  <button
+    type="button"
+    class="post-tool"
+    data-bookmark
+    data-slug={slug}
+    data-title={title}
+    data-category={category}
+    data-date={date}
+    data-minutes={String(minutes)}
+    aria-pressed="false"
+    aria-label="收藏这篇文章"
+  >
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path
+        d="M5.5 3.6h9a1 1 0 0 1 1 1v12l-5.5-3.6-5.5 3.6v-12a1 1 0 0 1 1-1z"
+        stroke-linejoin="round"></path>
+    </svg>
+    <span data-bookmark-label>收藏</span>
+  </button>
+
+  <button type="button" class="post-tool" data-share aria-label="分享这篇文章">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path d="M10 12.4V3.2" stroke-linecap="round"></path>
+      <path d="M6.6 6.4L10 3l3.4 3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path
+        d="M4.2 10.6v4.6a1.4 1.4 0 0 0 1.4 1.4h8.8a1.4 1.4 0 0 0 1.4-1.4v-4.6"
+        stroke-linecap="round"></path>
+    </svg>
+    <span data-share-label>分享</span>
+  </button>
+</div>
+
+<script>
+  const KEY = 'pir-bookmarks';
+
+  type Mark = {
+    id: string;
+    title: string;
+    category: string;
+    date: string;
+    minutes: number;
+    savedAt: number;
+  };
+
+  const read = (): Mark[] => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter((m) => m && typeof m.id === 'string') : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const write = (list: Mark[]) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list));
+    } catch {
+      /* 隐私模式下写不进去就算了，别打断阅读 */
+    }
+  };
+
+  const tools = document.querySelector<HTMLElement>('[data-post-tools]');
+  if (tools) {
+    const mark = tools.querySelector<HTMLButtonElement>('[data-bookmark]')!;
+    const markLabel = mark.querySelector<HTMLElement>('[data-bookmark-label]')!;
+    const share = tools.querySelector<HTMLButtonElement>('[data-share]')!;
+    const shareLabel = share.querySelector<HTMLElement>('[data-share-label]')!;
+
+    const id = mark.dataset.slug ?? location.pathname;
+    const saved = () => read().some((m) => m.id === id);
+
+    const paint = () => {
+      const on = saved();
+      mark.classList.toggle('is-on', on);
+      mark.setAttribute('aria-pressed', String(on));
+      mark.setAttribute('aria-label', on ? '取消收藏' : '收藏这篇文章');
+      markLabel.textContent = on ? '已收藏' : '收藏';
+    };
+
+    paint();
+
+    mark.addEventListener('click', () => {
+      const list = read();
+      const exists = list.findIndex((m) => m.id === id);
+      if (exists >= 0) {
+        list.splice(exists, 1);
+      } else {
+        list.unshift({
+          id,
+          title: mark.dataset.title ?? document.title,
+          category: mark.dataset.category ?? '',
+          date: mark.dataset.date ?? '',
+          minutes: Number(mark.dataset.minutes ?? 0),
+          savedAt: Date.now(),
+        });
+      }
+      write(list);
+      paint();
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        mark.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.08)' },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 260, easing: 'cubic-bezier(0.33, 0, 0.67, 1)' },
+        );
+      }
+    });
+
+    /** clipboard 的兜底：临时 textarea 选中 + execCommand('copy') */
+    const copyByTextarea = (text: string) => {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-1000px';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      area.remove();
+      return ok;
+    };
+
+    const flash = (text: string) => {
+      const original = shareLabel.textContent;
+      shareLabel.textContent = text;
+      share.classList.add('is-on');
+      window.setTimeout(() => {
+        shareLabel.textContent = original;
+        share.classList.remove('is-on');
+      }, 1600);
+    };
+
+    share.addEventListener('click', async () => {
+      const data = {
+        title: document.title,
+        text: document.querySelector<HTMLElement>('.post-lead')?.textContent?.trim() ?? '',
+        url: location.href,
+      };
+      // 只有触屏才走系统分享面板。桌面 Chrome 也有 navigator.share，
+      // 但它弹的是 Windows 分享窗口，多数人只想要一条链接，所以桌面直接复制。
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      if (coarse && navigator.share) {
+        try {
+          await navigator.share(data);
+          return;
+        } catch {
+          /* 用户取消或不支持，落到复制 */
+        }
+      }
+      // clipboard 在非安全上下文或没给权限时也会抛，最后退一步用 textarea + execCommand，
+      // 保证「复制链接」永远给得出反馈
+      try {
+        await navigator.clipboard.writeText(location.href);
+        flash('已复制链接');
+        return;
+      } catch {
+        /* 落下一步 */
+      }
+      const ok = copyByTextarea(location.href);
+      flash(ok ? '已复制链接' : '复制失败');
+    });
+  }
+</script>

@@ -1,0 +1,200 @@
+/*
+ * lightbox.css — 图片灯箱
+ *
+ * 材质：和顶栏 / 下拉窗同一套 Acrylic（遮罩用更厚的那档），
+ * 动效：进 200ms 淡入 + 图 scale 0.96 → 1，出 160ms，全部吃 --curveEasyEase。
+ * 关闭后 html.is-lightbox 会被移除，滚动锁跟着解除。
+ */
+
+html.is-lightbox {
+  overflow: hidden;
+}
+
+/* 看大图时把「跳评论」「回到顶部」这类浮层收起来，别在遮罩上留一块发亮的东西 */
+html.is-lightbox .post-fab,
+html.is-lightbox .to-top {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: clamp(1rem, 4vh, 3rem) clamp(0.75rem, 3vw, 2.5rem);
+  /* 灯箱固定「深底 + 亮字」，不跟主题走：
+     浅色主题下如果用中性色遮罩，说明文字会变成灰底灰字。 */
+  --lb-fg: #f5f5f7;
+  --lb-fg-dim: #c9cad0;
+  --lb-surface: rgba(255, 255, 255, 0.12);
+  --lb-surface-hover: rgba(255, 255, 255, 0.22);
+  --lb-stroke: rgba(255, 255, 255, 0.22);
+  background-color: color-mix(in oklab, #07070a 84%, transparent);
+  background-image: var(--fluent-noise);
+  -webkit-backdrop-filter: blur(48px) saturate(1.25);
+  backdrop-filter: blur(48px) saturate(1.25);
+  opacity: 0;
+  transition: opacity var(--durationFast) var(--curveEasyEase);
+}
+
+.lightbox.is-open {
+  opacity: 1;
+}
+
+.lightbox__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  height: 100%;
+  margin: 0;
+  min-width: 0;
+}
+
+.lightbox__img {
+  max-width: 100%;
+  max-height: calc(100dvh - 9rem);
+  width: auto;
+  height: auto;
+  border-radius: var(--borderRadiusXLarge);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+  box-shadow: var(--shadow64);
+  background-color: var(--colorNeutralBackground2);
+  transform: scale(0.96);
+  transition: transform var(--durationNormal) var(--curveDecelerateMax);
+}
+
+.lightbox.is-open .lightbox__img {
+  transform: scale(1);
+}
+
+.lightbox__caption {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--lb-fg-dim);
+  font-size: var(--fontSizeBase300);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.lightbox__caption[hidden] {
+  display: none;
+}
+
+.lightbox__close,
+.lightbox__nav {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: var(--strokeWidthThin) solid var(--lb-stroke);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--lb-surface);
+  color: var(--lb-fg);
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.lightbox__close svg,
+.lightbox__nav svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.lightbox__close:hover,
+.lightbox__nav:hover {
+  background-color: var(--lb-surface-hover);
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.lightbox__close:focus-visible,
+.lightbox__nav:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.lightbox__close {
+  position: absolute;
+  top: clamp(0.75rem, 2.4vh, 1.5rem);
+  right: clamp(0.75rem, 2.4vw, 1.75rem);
+  z-index: 2;
+}
+
+.lightbox__nav--prev {
+  justify-self: start;
+}
+
+.lightbox__nav--next {
+  justify-self: end;
+}
+
+.lightbox__nav[hidden] {
+  display: none;
+}
+
+.lightbox__counter {
+  position: absolute;
+  bottom: clamp(1rem, 2.6vh, 1.75rem);
+  left: 50%;
+  margin: 0;
+  padding: 0.1875rem 0.625rem;
+  border: 1px solid var(--lb-stroke);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--lb-surface);
+  color: var(--lb-fg);
+  font-size: var(--fontSizeBase200);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+.lightbox__counter:empty {
+  display: none;
+}
+
+/* 正文图与封面：告诉用户能点开（分类画廊里的图是文章卡片，点了要进文章，不接管） */
+.prose :where(img),
+.post-cover__img {
+  cursor: zoom-in;
+}
+
+@media (max-width: 767px) {
+  .lightbox {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1rem;
+  }
+  .lightbox__nav {
+    position: absolute;
+    bottom: 1.25rem;
+    z-index: 2;
+  }
+  .lightbox__nav--prev {
+    left: 1rem;
+  }
+  .lightbox__nav--next {
+    right: 1rem;
+  }
+  .lightbox__img {
+    max-height: calc(100dvh - 11rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox,
+  .lightbox__img {
+    transition: none;
+  }
+  .lightbox__img {
+    transform: none;
+  }
+}

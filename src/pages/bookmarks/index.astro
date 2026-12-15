@@ -1,0 +1,120 @@
+---
+/**
+ * 我的收藏。
+ *
+ * 全站唯一一个纯客户端页面：收藏只存在本机 localStorage（键 pir-bookmarks），
+ * 因此这里没有任何构建时数据，也不会上报给服务端 —— 换台设备就是空的。
+ * 页面只负责把本地记录画成列表，并允许在列表里取消收藏。
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHero from '@/components/PageHero.astro';
+import { url } from '@/lib/url';
+---
+
+<BaseLayout title="收藏" description="存在本机的文章收藏，换设备不会同步。">
+  <div class="content-width page">
+    <PageHero
+      compact
+      eyebrow="Bookmarks"
+      title="收藏"
+      lead="收藏只保存在这台设备的浏览器里，不会上传、也不会跨设备同步。"
+    >
+      <ul class="hero__meta">
+        <li><strong data-bookmark-count>0</strong> 篇</li>
+        <li>存于本机 localStorage</li>
+      </ul>
+    </PageHero>
+
+    <div class="bookmarks" data-bookmarks>
+      <div class="bookmarks__bar" data-bookmarks-bar hidden>
+        <p class="bookmarks__hint">按收藏时间从新到旧</p>
+        <button type="button" class="bookmarks__clear" data-bookmarks-clear>清空收藏</button>
+      </div>
+      <ol class="bookmarks__list" data-bookmarks-list></ol>
+
+      <div class="bookmarks__empty" data-bookmarks-empty>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+          <path
+            d="M5.5 3.6h9a1 1 0 0 1 1 1v12l-5.5-3.6-5.5 3.6v-12a1 1 0 0 1 1-1z"
+            stroke-linejoin="round"></path>
+        </svg>
+        <strong>还没有收藏</strong>
+        <span>在文章标题下面点「收藏」，就会出现在这里。</span>
+        <a class="bookmarks__cta" href={url('')}>回首页看看 →</a>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const KEY = 'pir-bookmarks';
+  const list = document.querySelector<HTMLElement>('[data-bookmarks-list]');
+  const empty = document.querySelector<HTMLElement>('[data-bookmarks-empty]');
+  const bar = document.querySelector<HTMLElement>('[data-bookmarks-bar]');
+  const count = document.querySelector<HTMLElement>('[data-bookmark-count]');
+  const clear = document.querySelector<HTMLButtonElement>('[data-bookmarks-clear]');
+
+  const read = () => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((m) => m && typeof m.id === 'string') : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const save = (items: unknown[]) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const esc = (text: string) =>
+    text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+  const render = () => {
+    const items = read();
+    if (count) count.textContent = String(items.length);
+    const has = items.length > 0;
+    if (empty) empty.hidden = has;
+    if (bar) bar.hidden = !has;
+
+    if (!list) return;
+    list.innerHTML = items
+      .map(
+        (item, index) => `<li class="bookmark" style="--i:${Math.min(index, 8)}">
+          <a class="bookmark__link" href="${esc(item.id)}">
+            <span class="bookmark__cat">${esc(item.category || '文章')}</span>
+            <span class="bookmark__title">${esc(item.title || item.id)}</span>
+            <span class="bookmark__meta">${esc(item.date || '')}${
+              item.minutes ? ` · ${Number(item.minutes)} 分钟` : ''
+            }</span>
+          </a>
+          <button type="button" class="bookmark__remove" data-remove="${esc(item.id)}" aria-label="取消收藏">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
+            </svg>
+          </button>
+        </li>`,
+      )
+      .join('');
+  };
+
+  list?.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
+    if (!btn) return;
+    event.preventDefault();
+    save(read().filter((item) => item.id !== btn.dataset.remove));
+    render();
+  });
+
+  clear?.addEventListener('click', () => {
+    save([]);
+    render();
+  });
+
+  render();
+</script>

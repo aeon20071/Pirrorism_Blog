@@ -7,6 +7,7 @@ import { NAV, SITE } from '@/config';
 import { url } from '@/lib/url';
 import ThemeToggle from '@/components/ThemeToggle.astro';
 import CategoryMenu from '@/components/CategoryMenu.astro';
+import MobileNav from '@/components/MobileNav.astro';
 
 const pathname = Astro.url.pathname;
 const categoryHref = url('categories/');
@@ -34,7 +35,7 @@ const isActive = (href: string) => {
     </a>
 
     <!-- 桌面端导航 -->
-    <nav aria-label="主导航" class="hidden items-center gap-xxs md:flex">
+    <nav aria-label="主导航" class="hidden items-center gap-xxs lg:flex">
       {
         NAV.map((item) =>
           item.href === categoryHref ? (
@@ -82,32 +83,8 @@ const isActive = (href: string) => {
       </button>
 
       <ThemeToggle />
+
+      <MobileNav />
     </div>
   </div>
-
-  <!-- 移动端导航：单独一行，空间不够时换行（不能横向裁剪，否则下拉面板会被切掉） -->
-  <nav
-    aria-label="主导航（移动端）"
-    class="nav-width relative flex flex-wrap items-center gap-xxs border-t border-stroke-subtle py-xs md:hidden"
-  >
-    {
-      NAV.map((item) =>
-        item.href === categoryHref ? (
-          <CategoryMenu variant="mobile" />
-        ) : (
-          <a
-            href={item.href}
-            aria-current={isActive(item.href) ? 'page' : undefined}
-            class:list={[
-              'shrink-0 rounded-md px-m py-xs text-body1 no-underline transition-colors',
-              'hover:bg-subtle-hover',
-              isActive(item.href) ? 'bg-subtle font-semibold text-fg1' : 'text-fg2',
-            ]}
-          >
-            {item.label}
-          </a>
-        ),
-      )
-    }
-  </nav>
 </header>

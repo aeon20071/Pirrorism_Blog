@@ -1,0 +1,226 @@
+---
+/**
+ * 图片灯箱。
+ *
+ * 只做一件事：把页面里「可放大的图」点开成一层 Acrylic 遮罩，能左右翻、
+ * 能 Esc 关、关了回到原来那张图。没有第三方库 —— 逻辑两百行以内，
+ * 引一个 30KB 的库不如自己写，样式还能直接吃和全站同一套 token。
+ *
+ * 可放大的图由脚本自己找，不用在 Markdown 里加标记：
+ *   - 正文图（.prose img）
+ *   - 文章封面（.post-cover__img）
+ *   - 设计画廊（.design-tile__img）
+ * 同一个容器里的图算一组，翻页只在这一组里翻。
+ */
+---
+
+<div class="lightbox" data-lightbox hidden>
+  <button
+    type="button"
+    class="lightbox__close"
+    data-lightbox-close
+    aria-label="关闭大图"
+  >
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
+    </svg>
+  </button>
+
+  <button type="button" class="lightbox__nav lightbox__nav--prev" data-lightbox-prev aria-label="上一张">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M12.5 4.5L7 10l5.5 5.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  </button>
+
+  <figure class="lightbox__stage">
+    <img class="lightbox__img" data-lightbox-img alt="" decoding="async" />
+    <figcaption class="lightbox__caption" data-lightbox-caption></figcaption>
+  </figure>
+
+  <button type="button" class="lightbox__nav lightbox__nav--next" data-lightbox-next aria-label="下一张">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M7.5 4.5L13 10l-5.5 5.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  </button>
+
+  <p class="lightbox__counter" data-lightbox-counter aria-hidden="true"></p>
+</div>
+
+<script>
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.querySelector<HTMLElement>('[data-lightbox]');
+
+  if (root) {
+    const img = root.querySelector<HTMLImageElement>('[data-lightbox-img]')!;
+    const caption = root.querySelector<HTMLElement>('[data-lightbox-caption]')!;
+    const counter = root.querySelector<HTMLElement>('[data-lightbox-counter]')!;
+    const btnPrev = root.querySelector<HTMLButtonElement>('[data-lightbox-prev]')!;
+    const btnNext = root.querySelector<HTMLButtonElement>('[data-lightbox-next]')!;
+    const btnClose = root.querySelector<HTMLButtonElement>('[data-lightbox-close]')!;
+
+    /** 当前这组的图 + 当前索引 + 触发它的元素（关闭时把焦点还回去） */
+    let group: HTMLImageElement[] = [];
+    let index = 0;
+    let opener: HTMLElement | null = null;
+
+    /**
+     * 能不能点开：只看容器和渲染尺寸。
+     * 不查 naturalWidth —— SVG 封面在很多浏览器里 naturalWidth 是 0，
+     * 但那类封面恰好是最想放大的。
+     */
+    const isZoomable = (el: HTMLImageElement) =>
+      Boolean(
+        el.closest('.prose, .post-cover, [data-lightbox-group]') &&
+          el.currentSrc &&
+          el.getBoundingClientRect().width > 120,
+      );
+
+    /** 同一个容器里的图算一组 */
+    const groupOf = (el: HTMLImageElement) =>
+      [...(el.closest('.prose, .post-cover, .design-grid, [data-lightbox-group]') ?? document.body)
+        .querySelectorAll<HTMLImageElement>('img')]
+        .filter(isZoomable);
+
+    const render = () => {
+      const current = group[index];
+      if (!current) return;
+      img.src = current.currentSrc || current.src;
+      img.alt = current.alt;
+      caption.textContent = current.alt || '';
+      caption.hidden = !current.alt;
+      counter.textContent = group.length > 1 ? `${index + 1} / ${group.length}` : '';
+      const many = group.length > 1;
+      btnPrev.hidden = !many;
+      btnNext.hidden = !many;
+    };
+
+    const step = (delta: number) => {
+      if (group.length < 2) return;
+      index = (index + delta + group.length) % group.length;
+      render();
+      if (!reduceMotion) {
+        img.animate(
+          [
+            { opacity: 0, transform: 'scale(0.985)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 180, easing: 'cubic-bezier(0.33, 0, 0.67, 1)' },
+        );
+      }
+    };
+
+    const close = () => {
+      if (root.hidden) return;
+      document.documentElement.classList.remove('is-lightbox');
+      root.classList.remove('is-open');
+      window.setTimeout(() => {
+        root.hidden = true;
+        img.removeAttribute('src');
+      }, reduceMotion ? 0 : 160);
+      document.removeEventListener('keydown', onKey);
+      opener?.focus({ preventScroll: true });
+      opener = null;
+    };
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        step(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        step(1);
+      } else if (event.key === 'Tab') {
+        // 焦点锁在灯箱里，别跑到背后的正文
+        const focusables = [btnClose, btnPrev, btnNext].filter((b) => !b.hidden);
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    const open = (el: HTMLImageElement) => {
+      group = groupOf(el);
+      index = Math.max(0, group.indexOf(el));
+      opener = el;
+      render();
+      root.hidden = false;
+      document.documentElement.classList.add('is-lightbox');
+      requestAnimationFrame(() => root.classList.add('is-open'));
+      document.addEventListener('keydown', onKey);
+      btnClose.focus({ preventScroll: true });
+    };
+
+    document.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const img = target.closest<HTMLImageElement>('img');
+      if (!img || !isZoomable(img)) return;
+      // 图片本身在链接里时（画廊卡片），先别跳走
+      const link = img.closest('a');
+      if (link) event.preventDefault();
+      open(img);
+    });
+
+    // 键盘也能开：聚焦图片后回车 / 空格
+    document.querySelectorAll<HTMLImageElement>('.prose img, .post-cover__img').forEach((el) => {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open(el);
+        }
+      });
+    });
+
+    btnClose.addEventListener('click', close);
+    btnPrev.addEventListener('click', () => step(-1));
+    btnNext.addEventListener('click', () => step(1));
+
+    // 点遮罩空白处关闭；点图本身不关
+    root.addEventListener('click', (event) => {
+      if (event.target === root || (event.target as HTMLElement).classList.contains('lightbox__stage')) {
+        close();
+      }
+    });
+
+    // 手机左右滑
+    let startX = 0;
+    root.addEventListener(
+      'touchstart',
+      (event) => {
+        startX = event.touches[0]?.clientX ?? 0;
+      },
+      { passive: true },
+    );
+    root.addEventListener(
+      'touchend',
+      (event) => {
+        // 点在按钮上交给 click 处理，别在这里抢先关掉
+        if ((event.target as HTMLElement).closest('button')) return;
+        const endX = event.changedTouches[0]?.clientX ?? startX;
+        const dx = endX - startX;
+        if (Math.abs(dx) > 60) step(dx > 0 ? -1 : 1);
+        else if (Math.abs(dx) < 8) close();
+      },
+      { passive: true },
+    );
+
+    // 滚动锁：开着灯箱时不希望背景跟着滚
+    document.addEventListener(
+      'scroll',
+      () => {
+        if (!root.hidden) document.documentElement.classList.add('is-lightbox');
+      },
+      { passive: true },
+    );
+  }
+</script>
