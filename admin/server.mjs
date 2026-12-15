@@ -49,6 +49,7 @@ import {
   addComment,
   adminList,
   checkLimit,
+  countsByPost,
   findComment,
   getConfig,
   makeChallenge,
@@ -63,6 +64,7 @@ import {
   verifyChallenge,
 } from './lib/comments.mjs';
 import { stats } from './lib/stats.mjs';
+import { addView, viewCounts } from './lib/views.mjs';
 import { fail, json, ok, parseMultipart, readBody, readJson } from './lib/http.mjs';
 
 loadEnv();
@@ -155,8 +157,13 @@ async function handleApi(req, res, path, method, url) {
   if (path === '/api/login' && method === 'POST') return login(req, res);
   if (path === '/api/session' && method === 'GET') return sessionInfo(req, res);
 
-  // 站点访客用的评论区接口：不需要登录，但只开这三个路径
-  if (path === '/api/comments' || path === '/api/comments/challenge') {
+  // 站点访客用的公开接口：不需要登录，只开这几个路径
+  if (
+    path === '/api/comments' ||
+    path === '/api/comments/challenge' ||
+    path === '/api/views' ||
+    path === '/api/heat'
+  ) {
     return publicComments(req, res, path, method, url);
   }
 
@@ -377,6 +384,22 @@ async function publicComments(req, res, path, method, url) {
 
   if (path === '/api/comments/challenge' && method === 'GET') {
     return ok(res, { challenge: makeChallenge() });
+  }
+
+  // 阅读量：文章页打开时打一次，同一 IP 6 小时内只计一次
+  if (path === '/api/views' && method === 'POST') {
+    const payload = await readJson(req, 8 * 1024);
+    const profile = requestProfile(req);
+    const result = await addView({ slug: payload.slug, ipHash: profile.ipHash });
+    if (!result) return fail(res, 400, '文章标识不对');
+    return ok(res, result);
+  }
+
+  // 首页排序用的汇总：每篇的阅读数与已通过评论数
+  if (path === '/api/heat' && method === 'GET') {
+    const views = viewCounts();
+    const comments = Object.fromEntries(countsByPost());
+    return ok(res, { views, comments });
   }
 
   if (path === '/api/comments' && method === 'GET') {

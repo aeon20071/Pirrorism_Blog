@@ -1,13 +1,15 @@
 ---
-/** 列表分页导航。第 1 页在首页，第 2 页起在 /page/N/。 */
+/** 列表分页导航。第 1 页回到列表首页，第 2 页起在 <base>/page/N/。 */
 import { pageUrl } from '@/lib/url';
 
 interface Props {
   page: number;
   total: number;
+  /** 列表根路径，如 'hot' / 'talk'；首页留空 */
+  base?: string;
 }
 
-const { page, total } = Astro.props;
+const { page, total, base = '' } = Astro.props;
 const pages = Array.from({ length: total }, (_, i) => i + 1);
 ---
 
@@ -16,7 +18,7 @@ const pages = Array.from({ length: total }, (_, i) => i + 1);
     <nav aria-label="分页导航" class="mt-xxl flex items-center justify-center gap-xs">
       {page > 1 ? (
         <a
-          href={pageUrl(page - 1)}
+          href={pageUrl(page - 1, base)}
           class="rounded-md border border-stroke2 px-m py-xs text-body1 text-fg1 no-underline transition-colors hover:bg-subtle-hover"
         >
           上一页
@@ -31,7 +33,7 @@ const pages = Array.from({ length: total }, (_, i) => i + 1);
         {pages.map((p) => (
           <li>
             <a
-              href={pageUrl(p)}
+              href={pageUrl(p, base)}
               aria-current={p === page ? 'page' : undefined}
               class:list={[
                 'grid size-9 place-items-center rounded-md text-body1 no-underline transition-colors',
@@ -48,7 +50,7 @@ const pages = Array.from({ length: total }, (_, i) => i + 1);
 
       {page < total ? (
         <a
-          href={pageUrl(page + 1)}
+          href={pageUrl(page + 1, base)}
           class="rounded-md border border-stroke2 px-m py-xs text-body1 text-fg1 no-underline transition-colors hover:bg-subtle-hover"
         >
           下一页

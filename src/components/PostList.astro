@@ -1,21 +1,24 @@
 ---
 /** 文章卡片网格。首页、分类页、标签页、分页页共用。 */
 import type { Post } from '@/lib/posts';
+import type { Heat } from '@/lib/heat';
 import PostCard from './PostCard.astro';
 
 interface Props {
   posts: Post[];
   emptyText?: string;
+  /** 传入则卡片上显示阅读 / 评论数 */
+  heat?: Record<string, Heat>;
 }
 
-const { posts, emptyText = '这里还没有文章。' } = Astro.props;
+const { posts, emptyText = '这里还没有文章。', heat } = Astro.props;
 ---
 
 {
   posts.length > 0 ? (
     <div class="post-grid">
       {posts.map((post) => (
-        <PostCard post={post} />
+        <PostCard post={post} heat={heat?.[post.id]} />
       ))}
     </div>
   ) : (

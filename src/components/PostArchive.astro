@@ -1,0 +1,46 @@
+---
+/**
+ * 文章归档页（热度 / 热议 / 分页）。
+ *
+ * 三个排序共用这一个外壳：标题与导语由调用方给，排序只体现在
+ * SortTabs 的高亮、列表顺序和分页的 base 上。
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config';
+import type { Post, PostSort } from '@/lib/posts';
+import { getHeat } from '@/lib/heat';
+import PostList from '@/components/PostList.astro';
+import Pagination from '@/components/Pagination.astro';
+import PageHero from '@/components/PageHero.astro';
+import SortTabs from '@/components/SortTabs.astro';
+
+interface Props {
+  sort: PostSort;
+  page: number;
+  total: number;
+  posts: Post[];
+  title: string;
+  lead: string;
+  /** 列表根路径，如 'hot' / 'talk'；首页分页传空 */
+  base: string;
+}
+
+const { sort, page, total, posts, title, lead, base } = Astro.props;
+const heat = getHeat();
+---
+
+<BaseLayout title={title} description={`${SITE.title} · ${lead}`}>
+  <div class="content-width page">
+    <PageHero compact title={title} lead={lead} />
+
+    <div class="archive">
+      <div class="archive__bar">
+        <SortTabs active={sort} />
+        <span class="archive__count">第 {page} / {total} 页</span>
+      </div>
+
+      <PostList posts={posts} heat={heat} />
+      <Pagination page={page} total={total} base={base} />
+    </div>
+  </div>
+</BaseLayout>

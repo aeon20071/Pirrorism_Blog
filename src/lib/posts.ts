@@ -7,11 +7,15 @@
 import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
 import { CATEGORIES, type CategoryDef, type MediaKind } from '@/config';
+import { getHeat } from './heat';
 
 export type Post = CollectionEntry<'blog'>;
 
-/** 每页文章数（首页 + /page/N/ 共用） */
-export const POSTS_PER_PAGE = 8;
+/** 每页文章数（首页 + /page/N/ + /hot/ + /talk/ 共用） */
+export const POSTS_PER_PAGE = 9;
+
+/** 列表排序：最新 / 阅读最多 / 讨论最多 */
+export type PostSort = 'date' | 'views' | 'comments';
 
 /**
  * 取全部已发布文章，按发布时间倒序。
@@ -22,6 +26,21 @@ export async function getPosts(): Promise<Post[]> {
     import.meta.env.PROD ? data.draft !== true : true,
   );
   return posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+}
+
+/**
+ * 按热度排序的文章列表。
+ * 阅读 / 评论数都是构建时快照（src/lib/heat.ts），没有数据时退回按时间。
+ */
+export async function getPostsSorted(sort: PostSort = 'date'): Promise<Post[]> {
+  const posts = await getPosts();
+  if (sort === 'date') return posts;
+  const field = sort === 'views' ? 'views' : 'comments';
+  const heat = getHeat();
+  const score = (post: Post) => heat[post.id]?.[field] ?? 0;
+  return [...posts].sort(
+    (a, b) => score(b) - score(a) || b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+  );
 }
 
 /**

@@ -1,0 +1,18 @@
+---
+/** 阅读最多：按构建时的阅读数排序，第 1 页。 */
+import PostArchive from '@/components/PostArchive.astro';
+import { getPostsSorted, paginate } from '@/lib/posts';
+
+const posts = await getPostsSorted('views');
+const [first] = paginate(posts);
+---
+
+<PostArchive
+  sort="views"
+  page={first.page}
+  total={first.total}
+  posts={first.posts}
+  base="hot"
+  title="阅读最多"
+  lead="按累计阅读数从高到低排。数字来自文章页自己记的阅读量，重新构建后更新。"
+/>

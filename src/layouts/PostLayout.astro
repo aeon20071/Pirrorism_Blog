@@ -15,7 +15,7 @@ import { render } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
 import type { Post } from '@/lib/posts';
 import { asset, categoryUrl, tagUrl } from '@/lib/url';
-import { categorySlug } from '@/config';
+import { COMMENTS, categorySlug } from '@/config';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 import TableOfContents from '@/components/TableOfContents.astro';
 import AttachmentList from '@/components/media/AttachmentList.astro';
@@ -66,7 +66,12 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
   <div class="post-shell">
     <div class="post-flow">
       {/* data-pagefind-body：只索引文章本体，导航/页脚/评论不会被搜到 */}
-      <article data-post-article data-pagefind-body>
+      <article
+        data-post-article
+        data-pagefind-body
+        data-view-api={COMMENTS.api}
+        data-view-slug={Astro.url.pathname}
+      >
         <header class="post-hero">
           <div class="post-meta" data-reveal>
             <a
@@ -184,7 +189,24 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
   const headings = [...document.querySelectorAll<HTMLElement>('.prose :is(h2, h3)[id]')];
   const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('.toc__link')];
 
-  /* ── 0. 代码块复制 ───────────────────────────────────────
+  /* ── 0. 阅读量上报 ───────────────────────────────────────
+   * 每打开一次文章页打一次，服务端按 IP + 6 小时去重。
+   * text/plain 是 CORS 简单请求，不会多一轮预检；失败就算了，不打扰阅读。
+   */
+  const viewApi = article?.dataset.viewApi;
+  const viewSlug = article?.dataset.viewSlug;
+  if (viewApi && viewSlug) {
+    fetch(`${viewApi}/api/views`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ slug: viewSlug }),
+      keepalive: true,
+    }).catch(() => {
+      /* 统计挂了不影响阅读 */
+    });
+  }
+
+  /* ── 0.1 代码块复制 ───────────────────────────────────────
    * 必须放在入场收集之前：这里会把 <pre> 包进 .code-block，
    * 新生成的 div 如果晚于收集，就永远不会被观察到、一直停在 opacity: 0。
    */

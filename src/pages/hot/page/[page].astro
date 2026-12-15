@@ -1,0 +1,31 @@
+---
+/** 阅读最多：第 2 页起。 */
+import PostArchive from '@/components/PostArchive.astro';
+import type { Post } from '@/lib/posts';
+import { getPostsSorted, paginate } from '@/lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPostsSorted('views');
+  return paginate(posts)
+    .filter((entry) => entry.page > 1)
+    .map((entry) => ({ params: { page: String(entry.page) }, props: entry }));
+}
+
+interface Props {
+  page: number;
+  total: number;
+  posts: Post[];
+}
+
+const { page, total, posts } = Astro.props;
+---
+
+<PostArchive
+  sort="views"
+  page={page}
+  total={total}
+  posts={posts}
+  base="hot"
+  title={`阅读最多 · 第 ${page} 页`}
+  lead="按累计阅读数从高到低排。数字来自文章页自己记的阅读量，重新构建后更新。"
+/>

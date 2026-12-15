@@ -215,7 +215,7 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 | `src/styles/base.css` | 页面基础样式、Acrylic / Mica 材质、全站内容容器 `.content-width` |
 | `src/styles/prose.css` | Markdown 正文排版、Shiki 双主题配色、标题锚点、代码复制 |
 | `src/styles/post.css` | 文章详情页外壳：页头 / 封面 / 双栏目录 / 阅读进度条 / 滚动入场 |
-| `src/styles/pages.css` | 列表型页面：首页 hero / 入口卡 / 标签云 / 返回顶部 |
+| `src/styles/pages.css` | 列表型页面：首页 hero / 分类瓦片 / 排序 TabList / 标签云 / 返回顶部 |
 | `src/styles/category.css` | 分类体系：导航下拉窗 / 分类总览卡 / 五种分类页版式 / 空状态 |
 | `src/styles/player.css` | Video.js 10 播放器的 Fluent 2 主题映射 |
 
@@ -231,7 +231,7 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 | 列表 | 16 / 21 | 17 / 1.7，条目间 6px |
 | 表格 | 14 / 21 | 15 / 24，≤640px 改为横向滚动 |
 | 代码块 | 字号 14、圆角 8 | 14 / 24，8px 圆角 + 悬浮复制按钮 |
-| 正文列宽 | 768px | 48rem（768px），约 45 字/行 |
+| 正文列宽 | 768px | 48rem（768px），约 45 字/行；只有正文让出右侧 12rem 目录列，页头、封面、附件、前后篇、评论都占满整条文章流（1008px） |
 | 图片圆角 | 22px | 8px |
 
 两处有意偏差：官网正文 16/24 是给英文排的，中文方块字在这个行距下发闷，17/30（1.76 倍）在 768px 列宽下每行约 45 字，仍落在舒适区；标题上限取 56px 而非 68px，是因为中文标题字面宽，68px 下两行就会顶满列宽。
@@ -257,12 +257,29 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 | 容器 | 正文 `.content-width` 80rem（1280px）；顶栏 `.nav-width` 几乎通栏（封顶 120rem），1920 屏上不再左右各空 320px，和 Fluent 官网的「顶栏满幅、正文居中」一致 |
 | hero | `PageHero.astro`，标题 `clamp(2.5rem, 1.25rem + 4.4vw, 4.25rem)`、行高 1.06、字距 -0.025em；详情页传 `compact` 降到 32~48px |
 | 装饰 | 首页右侧三片亚克力色板（纯 CSS 渐变 + `plate-drift` 漂移），深色主题自动降透明度 |
-| 分类入口 | 首页五张 `.home-cat` 卡（类名刻意和分类总览页的 `.cat-card` 分开）：分类色图标 + 篇数胶囊 + 摘要 + 最近更新时间，640 / 1024 / 1280 分别是 2 / 3 / 5 列，1280 以上一整排对齐；hover 上浮 3px、顶部 3px 分类色条淡入 |
+| 分类入口 | 首页五张 `.home-cat` 紧凑瓦片（类名刻意和分类总览页的 `.cat-card` 分开）：分类色图标 + 名称 + 「篇数 · 最近更新」+ 箭头，900px 以上一行五张，窄屏两列且最后一张整行铺开；hover 上浮 2px |
 | 卡片网格 | `.post-grid` 用 `auto-fit + minmax(20rem, 1fr)`：1280 下正好 3 列，只有 2 篇时卡片自动变宽填满，不留空轨道 |
+| 分页 | 每页 9 篇（`POSTS_PER_PAGE`），第 1 页在首页，第 2 页起在 `/page/2/` |
+| 排序 | 标题右侧是 Fluent TabList：最新 `/`、热度 `/hot/`、热议 `/talk/`，各自带 `/page/N/`；卡片上显示「N 阅读 · N 评论」 |
 | 标签云 | 大标签用品牌色底，字号按文章数分三档，整体装在一张亚克力面板里 |
 | 返回顶部 | `BackToTop.astro`，滚动超过 0.75 屏后淡入，`scrollY` 用 rAF 节流，点击按 `prefers-reduced-motion` 选 smooth / auto |
 
 动效没有引入动画库（Framer Motion / GSAP 这类会多出几十 KB 运行时代码，而这里要的只有「进视口上浮 + 悬浮微抬升」）：`Reveal.astro` 用一个 IntersectionObserver 给 `[data-reveal]` 加 `.is-in`，同批 45ms 错峰、最多 270ms；样式在 `post.css` 的 `.js [data-reveal]` 规则里，`prefers-reduced-motion: reduce` 时直接可见。文章正文的逐块入场由 `PostLayout.astro` 自己的观察器负责（它必须等代码块包好再收集目标），规则只作用于 `.post-main > *` —— 不能写成全局 `.prose > *`，否则关于页（也用 `.prose`，但没有那个观察器）会整页 `opacity: 0`。
+
+### 阅读量与「热度」排序
+
+不接第三方统计（GA / 百度统计要 Cookie 横幅、国内还慢），阅读数由评论服务顺手记：文章页打开时 `PostLayout` 往 `/api/views` POST 一次，服务端按「同一 IP + 同一篇 6 小时内只算一次」累加，落盘在 `data/views.json`。
+
+```
+浏览器 ──POST /api/views {slug}──▶ admin/server.mjs ──▶ data/views.json（只有累计数）
+        ◀── GET /api/heat ───────   { views: {slug: n}, comments: {slug: n} }
+```
+
+- **构建时快照**：`src/lib/heat.ts` 在构建时读 `data/views.json` 和 `data/comments.json`（只数 `approved`），把顺序烘进静态页。数字变了要重新 build 一次，换来的是「排序页也是纯静态、能直链、关掉 JS 也能用」。
+- **缺文件不报错**：`data/` 不入库，全新克隆时两个文件都不存在，一律按 0 处理，排序自动退回按时间。
+- **评论数**：只算通过审核的，刚发的评论要等后台通过才会计入 `/talk/`。
+- **去重表只在内存**：重启后同一 IP 可能再计一次，属于可接受的误差；落盘的只有累计数，文件不会随访客数量膨胀。
+- 表格：`/hot/` 按阅读数、`/talk/` 按评论数，各自带 `/page/N/`；卡片上的「N 阅读 · N 评论」和排序页同源。
 
 ### 分类体系（固定五类）
 

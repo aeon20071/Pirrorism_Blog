@@ -9,15 +9,19 @@
  */
 import type { Post } from '@/lib/posts';
 import { postKinds } from '@/lib/posts';
+import type { Heat } from '@/lib/heat';
+import { formatCount } from '@/lib/heat';
 import { categorySlug, MEDIA_LABEL } from '@/config';
 import { asset, categoryUrl, postUrl, tagUrl } from '@/lib/url';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 
 interface Props {
   post: Post;
+  /** 阅读数 / 评论数，首页三种排序会传；分类、标签页不需要 */
+  heat?: Heat;
 }
 
-const { post } = Astro.props;
+const { post, heat } = Astro.props;
 const { title, description, cover, coverAlt, category, tags, pubDate } = post.data;
 const href = postUrl(post.id);
 /** 文章里夹带的音频 / 视频 / 图片，卡片右上角挂角标 */
@@ -62,6 +66,22 @@ const mediaKinds = postKinds(post).filter((kind) => kind !== 'article');
       <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
       <span aria-hidden="true">·</span>
       <span>{readingMinutes(post.body)} 分钟阅读</span>
+      {
+        heat && heat.views > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span class="post-card__heat">{formatCount(heat.views)} 阅读</span>
+          </>
+        )
+      }
+      {
+        heat && heat.comments > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span class="post-card__heat">{heat.comments} 评论</span>
+          </>
+        )
+      }
     </div>
 
     <!-- 标题：拉伸链接 -->

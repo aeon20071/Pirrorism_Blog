@@ -35,7 +35,9 @@ export function tagUrl(name: string): string {
   return url(`tags/${encodeURIComponent(name)}/`);
 }
 
-/** 列表分页：第 1 页在首页，第 2 页起在 /page/2/ */
-export function pageUrl(page: number): string {
-  return page <= 1 ? url('') : url(`page/${page}/`);
+/** 列表分页：第 1 页回到列表首页，第 2 页起在 <base>/page/N/ */
+export function pageUrl(page: number, base = ''): string {
+  const clean = base.replace(/^\/+/, '').replace(/\/+$/, '');
+  const root = clean ? `${clean}/` : '';
+  return page <= 1 ? url(root) : url(`${root}page/${page}/`);
 }

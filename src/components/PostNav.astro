@@ -1,5 +1,10 @@
 ---
-/** 文章底部的前后篇导航。 */
+/**
+ * 文章底部的前后篇导航。
+ *
+ * 首篇只有「更早的一篇」、末篇只有「更新的一篇」：这时不要留一个空轨道，
+ * 单张卡片铺满整行（两张时才分栏，且只有右侧那张右对齐）。
+ */
 import type { Post } from '@/lib/posts';
 import { postUrl } from '@/lib/url';
 
@@ -9,31 +14,28 @@ interface Props {
 }
 
 const { newer, older } = Astro.props;
+
+const items = [
+  newer && { post: newer, label: '← 更新的一篇', align: 'left' as const },
+  older && { post: older, label: '更早的一篇 →', align: 'right' as const },
+].filter(Boolean) as { post: Post; label: string; align: 'left' | 'right' }[];
+
+const single = items.length < 2;
 ---
 
-<nav aria-label="前后文章导航" class="grid gap-m sm:grid-cols-2">
+<nav aria-label="前后文章导航" class:list={['grid gap-m', !single && 'sm:grid-cols-2']}>
   {
-    newer ? (
+    items.map((item) => (
       <a
-        href={postUrl(newer.id)}
-        class="flex flex-col gap-xxs rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8"
+        href={postUrl(item.post.id)}
+        class:list={[
+          'flex flex-col gap-xxs rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8',
+          !single && item.align === 'right' && 'sm:text-right',
+        ]}
       >
-        <span class="text-caption1 text-fg3">← 更新的一篇</span>
-        <span class="text-body1 font-semibold text-fg1">{newer.data.title}</span>
+        <span class="text-caption1 text-fg3">{item.label}</span>
+        <span class="text-body1 font-semibold text-fg1">{item.post.data.title}</span>
       </a>
-    ) : (
-      <span class="hidden sm:block" />
-    )
-  }
-  {
-    older && (
-      <a
-        href={postUrl(older.id)}
-        class="flex flex-col gap-xxs rounded-xl border border-stroke1 bg-card p-l no-underline shadow-2 transition-[box-shadow,background-color] duration-200 ease-fluent hover:bg-card-hover hover:shadow-8 sm:text-right"
-      >
-        <span class="text-caption1 text-fg3">更早的一篇 →</span>
-        <span class="text-body1 font-semibold text-fg1">{older.data.title}</span>
-      </a>
-    )
+    ))
   }
 </nav>

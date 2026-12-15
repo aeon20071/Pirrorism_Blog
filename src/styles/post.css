@@ -42,9 +42,11 @@
   }
 }
 
-/* ───────────── 页头 ───────────── */
+/* ───────────── 页头 ─────────────
+ * 页头不再按正文列夹窄：右边那 12rem 是给目录的，标题区不需要跟着让位。
+ */
 .post-hero {
-  max-width: var(--post-measure);
+  max-width: none;
 }
 
 .post-meta {
@@ -194,13 +196,12 @@
   display: none;
 }
 
-/* 页尾（前后篇 + 评论）跟着正文列走：giscus 的 iframe 默认 100% 宽，
-   不夹住就会铺到 1008px，比正文还宽出一截 */
+/* 页尾（前后篇 + 评论）占满整条文章流：
+   目录只在正文那一段存在，页尾再让出 12rem 就会在右边留一截空白 */
 .post-foot {
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  max-width: var(--post-measure);
 }
 
 @media (min-width: 1024px) {

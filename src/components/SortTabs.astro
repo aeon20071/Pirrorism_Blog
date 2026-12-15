@@ -1,0 +1,37 @@
+---
+/**
+ * 列表排序切换（Fluent 2 TabList 样式）。
+ *
+ * 三个入口是三条真实的路由，不是前端排序：
+ * 阅读数 / 评论数是构建时快照（src/lib/heat.ts），所以排序后的分页也是静态页。
+ * 这样关掉 JS 也能用，搜索引擎爬到的是真实链接。
+ */
+import type { PostSort } from '@/lib/posts';
+import { url } from '@/lib/url';
+
+interface Props {
+  active: PostSort;
+}
+
+const { active } = Astro.props;
+
+const tabs: { key: PostSort; label: string; href: string }[] = [
+  { key: 'date', label: '最新', href: url('') },
+  { key: 'views', label: '热度', href: url('hot/') },
+  { key: 'comments', label: '热议', href: url('talk/') },
+];
+---
+
+<nav class="sort-tabs" aria-label="排序方式" data-reveal>
+  {
+    tabs.map((tab) => (
+      <a
+        class:list={['sort-tab', tab.key === active && 'is-active']}
+        href={tab.href}
+        aria-current={tab.key === active ? 'page' : undefined}
+      >
+        {tab.label}
+      </a>
+    ))
+  }
+</nav>

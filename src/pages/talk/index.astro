@@ -1,0 +1,18 @@
+---
+/** 讨论最多：按已通过评论数排序，第 1 页。 */
+import PostArchive from '@/components/PostArchive.astro';
+import { getPostsSorted, paginate } from '@/lib/posts';
+
+const posts = await getPostsSorted('comments');
+const [first] = paginate(posts);
+---
+
+<PostArchive
+  sort="comments"
+  page={first.page}
+  total={first.total}
+  posts={first.posts}
+  base="talk"
+  title="讨论最多"
+  lead="按已通过的评论数排序。刚发的评论要等审核通过才会计入。"
+/>
