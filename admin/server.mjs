@@ -48,8 +48,10 @@ import {
 import {
   addComment,
   adminList,
+  bulkComments,
   checkLimit,
   countsByPost,
+  editComment,
   findComment,
   getConfig,
   makeChallenge,
@@ -58,13 +60,16 @@ import {
   publicThread,
   regionOf,
   removeComment,
+  reportComment,
   requestProfile,
+  readStore,
   saveConfig,
   setStatus,
+  toggleLike,
   verifyChallenge,
 } from './lib/comments.mjs';
 import { stats } from './lib/stats.mjs';
-import { addView, viewCounts } from './lib/views.mjs';
+import { addView, readViews, viewCounts, viewsReport } from './lib/views.mjs';
 import { fail, json, ok, parseMultipart, readBody, readJson } from './lib/http.mjs';
 
 loadEnv();
@@ -162,7 +167,8 @@ async function handleApi(req, res, path, method, url) {
     path === '/api/comments' ||
     path === '/api/comments/challenge' ||
     path === '/api/views' ||
-    path === '/api/heat'
+    path === '/api/heat' ||
+    /^\/api\/comments\/[\w-]{1,32}\/(like|report)$/.test(path)
   ) {
     return publicComments(req, res, path, method, url);
   }
@@ -201,8 +207,53 @@ async function handleApi(req, res, path, method, url) {
     return ok(res, { stats: stats() });
   }
 
+  // 阅读量面板：累计 / 今日 / 近 7 天 / 近 30 天 + 每日曲线 + 单篇排行
+  if (path === '/api/admin/views' && method === 'GET') {
+    const report = viewsReport({ days: 30 });
+    const titles = new Map(listPosts({ includeDraft: true }).map((p) => [`/posts/${p.slug}`, p]));
+    const comments = countsByPost();
+    return ok(res, {
+      ...report,
+      posts: report.posts.map((p) => {
+        const meta = titles.get(p.slug);
+        return {
+          ...p,
+          title: meta?.title || p.slug.replace('/posts/', ''),
+          category: meta?.category || '',
+          draft: Boolean(meta?.draft),
+          comments: comments.get(p.slug) || 0,
+        };
+      }),
+    });
+  }
+
   if (path === '/api/taxonomy' && method === 'GET') {
     return ok(res, { taxonomy: taxonomy() });
+  }
+
+  // 数据导出：把评论、阅读量、文章元信息打成一个 JSON 文件下载。
+  // 只导出「运行时数据 + 元信息」，正文本身在 git 里，不必重复打包。
+  if (path === '/api/admin/export' && method === 'GET') {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      project: 'pirrorism-blog',
+      counts: {
+        posts: listPosts({ includeDraft: true }).length,
+        comments: readStore().comments.length,
+      },
+      posts: listPosts({ includeDraft: true }),
+      views: readViews(),
+      comments: readStore(),
+      commentsConfig: getConfig(),
+    };
+    const body = JSON.stringify(payload, null, 2);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="pirrorism-backup-${stamp}.json"`,
+      'Cache-Control': 'no-store',
+    });
+    return res.end(body);
   }
 
   if (path === '/api/posts' && method === 'GET') {
@@ -317,12 +368,36 @@ async function handleApi(req, res, path, method, url) {
   /* ------------------------------ 评论管理 ------------------------------ */
 
   if (path === '/api/admin/comments' && method === 'GET') {
-    return ok(res, adminList({ status: url.searchParams.get('status') || '', q: url.searchParams.get('q') || '' }));
+    return ok(
+      res,
+      adminList({
+        status: url.searchParams.get('status') || '',
+        q: url.searchParams.get('q') || '',
+        post: url.searchParams.get('post') || '',
+      }),
+    );
+  }
+
+  // 批量通过 / 标记垃圾 / 删除
+  if (path === '/api/admin/comments/bulk' && method === 'POST') {
+    const payload = await readJson(req);
+    const result = await bulkComments(payload.action, payload.ids || []);
+    return ok(res, { ...result, pending: pendingCount() });
   }
 
   if (path === '/api/admin/comments/settings' && method === 'POST') {
     const payload = await readJson(req);
     return ok(res, { config: await saveConfig(payload) });
+  }
+
+  // 改内容 / 改昵称
+  const editMatch = /^\/api\/admin\/comments\/([\w-]{1,32})$/.exec(path);
+  if (editMatch && method === 'PUT') {
+    const target = findComment(editMatch[1]);
+    if (!target) return fail(res, 404, '评论不存在');
+    const payload = await readJson(req);
+    const updated = await editComment(target.id, { content: payload.content, name: payload.name });
+    return ok(res, { comment: updated });
   }
 
   const commentMatch = /^\/api\/admin\/comments\/([^/]+)\/(status|reply)$/.exec(path);
@@ -407,8 +482,27 @@ async function publicComments(req, res, path, method, url) {
     if (!slug) return fail(res, 400, '缺少 slug');
     const page = Math.max(1, Number(url.searchParams.get('page') || 1));
     const size = Math.min(50, Math.max(1, Number(url.searchParams.get('size') || 20)));
-    const thread = publicThread(slug, { page, size });
+    const profile = requestProfile(req);
+    const thread = publicThread(slug, { page, size, ipHash: profile.ipHash });
     return ok(res, { ...thread, config: { moderation: getConfig().moderation } });
+  }
+
+  // 点赞开关 / 举报：都按 IP 哈希去重，不需要登录
+  const reaction = /^\/api\/comments\/([\w-]{1,32})\/(like|report)$/.exec(path);
+  if (reaction && method === 'POST') {
+    const profile = requestProfile(req);
+    const id = reaction[1];
+    if (reaction[2] === 'like') {
+      const result = await toggleLike(id, profile.ipHash);
+      if (!result) return fail(res, 404, '评论不存在或未通过审核');
+      return ok(res, result);
+    }
+    const payload = await readJson(req, 4 * 1024).catch(() => ({}));
+    const gate = await checkLimit(`${profile.ipHash}:report`);
+    if (!gate.ok) return fail(res, 429, '举报太频繁了，先歇一会儿');
+    const result = await reportComment(id, { ipHash: profile.ipHash, reason: payload.reason });
+    if (!result) return fail(res, 404, '评论不存在');
+    return ok(res, { ...result, accepted: true });
   }
 
   if (path === '/api/comments' && method === 'POST') {

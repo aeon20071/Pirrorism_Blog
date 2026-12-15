@@ -25,6 +25,9 @@ interface Props {
   publishedTime?: Date;
   /** 草稿页等不希望被收录的页面设为 true */
   noindex?: boolean;
+  /** 分页的上一页 / 下一页（页面路径），输出 <link rel="prev|next"> 帮搜索引擎串页 */
+  prevPath?: string;
+  nextPath?: string;
 }
 
 const {
@@ -34,12 +37,15 @@ const {
   type = 'website',
   publishedTime,
   noindex = false,
+  prevPath,
+  nextPath,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${SITE.title}` : `${SITE.title} — ${SITE.tagline}`;
 const origin = Astro.site ?? Astro.url;
 const canonical = new URL(Astro.url.pathname, origin).href;
 const ogImage = image ? new URL(asset(image), origin).href : undefined;
+const abs = (path: string) => new URL(path, origin).href;
 ---
 
 <!doctype html>
@@ -58,6 +64,8 @@ const ogImage = image ? new URL(asset(image), origin).href : undefined;
       href={asset('/rss.xml')}
     />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {prevPath && <link rel="prev" href={abs(prevPath)} />}
+    {nextPath && <link rel="next" href={abs(nextPath)} />}
 
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:type" content={type} />

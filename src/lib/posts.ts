@@ -113,3 +113,43 @@ export function getNeighbors(posts: Post[], current: Post) {
     older: index >= 0 && index < posts.length - 1 ? posts[index + 1] : undefined,
   };
 }
+
+/**
+ * 相关文章：先按标签重合度，再按同分类，最后用时间补足。
+ * 不做全文相似度 —— 几十篇的量，标签 + 分类已经够用，也算得动。
+ */
+export function getRelated(posts: Post[], current: Post, limit = 3): Post[] {
+  const tags = new Set(current.data.tags);
+  const scored = posts
+    .filter((post) => post.id !== current.id)
+    .map((post) => {
+      const sameTags = post.data.tags.filter((tag) => tags.has(tag)).length;
+      const sameCategory = post.data.category === current.data.category ? 1 : 0;
+      return { post, score: sameTags * 2 + sameCategory };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score || b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf(),
+    );
+  const picked = scored.filter((item) => item.score > 0).slice(0, limit).map((i) => i.post);
+  if (picked.length >= limit) return picked;
+  for (const { post } of scored) {
+    if (picked.length >= limit) break;
+    if (!picked.includes(post)) picked.push(post);
+  }
+  return picked;
+}
+
+/** 归档：按年份分组，年内的文章按时间倒序 */
+export function groupByYear(posts: Post[]): { year: number; posts: Post[] }[] {
+  const map = new Map<number, Post[]>();
+  for (const post of posts) {
+    const year = post.data.pubDate.getFullYear();
+    const list = map.get(year) ?? [];
+    list.push(post);
+    map.set(year, list);
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([year, list]) => ({ year, posts: list }));
+}

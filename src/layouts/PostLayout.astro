@@ -14,7 +14,7 @@
 import { render } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
 import type { Post } from '@/lib/posts';
-import { asset, categoryUrl, tagUrl } from '@/lib/url';
+import { asset, categoryUrl, postUrl, tagUrl, url } from '@/lib/url';
 import { COMMENTS, categorySlug } from '@/config';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 import TableOfContents from '@/components/TableOfContents.astro';
@@ -26,9 +26,10 @@ interface Props {
   post: Post;
   newer?: Post;
   older?: Post;
+  related?: Post[];
 }
 
-const { post, newer, older } = Astro.props;
+const { post, newer, older, related = [] } = Astro.props;
 const { Content, headings } = await render(post);
 
 const {
@@ -173,6 +174,35 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
 
         <section class="post-foot mt-xxxl">
           <PostNav newer={newer} older={older} />
+
+          {
+            related.length > 0 && (
+              <section class="related" aria-labelledby="related-title">
+                <div class="related__head">
+                  <p class="section-eyebrow">Related</p>
+                  <h2 id="related-title" class="related__title">
+                    相关阅读
+                  </h2>
+                  <a class="related__more" href={url('archive/')}>
+                    全部归档 →
+                  </a>
+                </div>
+                <ul class="related__grid">
+                  {related.map((item, index) => (
+                    <li class="related__item" style={`--i:${index}`} data-reveal>
+                      <a class="related__link" href={postUrl(item.id)}>
+                        <span class="related__cat">{item.data.category}</span>
+                        <span class="related__name">{item.data.title}</span>
+                        <span class="related__meta">
+                          {formatDate(item.data.pubDate)} · {readingMinutes(item.body)} 分钟
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          }
 
           <CommentSection />
         </section>

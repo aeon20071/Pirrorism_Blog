@@ -40,6 +40,7 @@ const icons = {
   eye: S('<path d="M2 10s3-5.4 8-5.4S18 10 18 10s-3 5.4-8 5.4S2 10 2 10z"/><circle cx="10" cy="10" r="2.2"/>'),
   save: S('<path d="M4.4 3.4h8.2l3 3v10.2H4.4z"/><path d="M7.2 3.4v4.4h5V3.4M7.4 16.6v-4.2h5.2v4.2"/>'),
   upload: S('<path d="M10 12.6V4"/><path d="M6.6 7.4L10 4l3.4 3.4"/><path d="M3.6 13.4v2A1.2 1.2 0 0 0 4.8 16.6h10.4a1.2 1.2 0 0 0 1.2-1.2v-2"/>'),
+  download: S('<path d="M10 3.4v8.6"/><path d="M6.6 8.6L10 12l3.4-3.4"/><path d="M3.6 13.4v2A1.2 1.2 0 0 0 4.8 16.6h10.4a1.2 1.2 0 0 0 1.2-1.2v-2"/>'),
   x: S('<path d="M5 5l10 10M15 5L5 15"/>'),
   edit: S('<path d="M12.4 3.6l4 4L7.6 16.4H3.6v-4z"/><path d="M11 5l4 4"/>'),
   compare: S('<rect x="2.6" y="3.6" width="6" height="12.8" rx="1.2"/><rect x="11.4" y="3.6" width="6" height="12.8" rx="1.2"/>'),
@@ -398,6 +399,7 @@ $('#login-form')?.addEventListener('submit', async (e) => {
 
 const NAV = [
   { id: 'dashboard', label: '仪表盘', icon: 'dashboard', href: '#/dashboard' },
+  { id: 'analytics', label: '数据', icon: 'eye', href: '#/analytics' },
   { id: 'posts', label: '文章', icon: 'post', href: '#/posts', badge: 'posts' },
   { id: 'comments', label: '评论', icon: 'comment', href: '#/comments', badge: 'comments' },
   { id: 'categories', label: '分类', icon: 'category', href: '#/categories' },
@@ -519,6 +521,7 @@ function setCrumbs(parts) {
 
 const routes = {
   dashboard: viewDashboard,
+  analytics: viewAnalytics,
   posts: viewPosts,
   editor: viewEditor,
   categories: viewCategories,
@@ -773,6 +776,192 @@ async function viewDashboard(route, root) {
     el.addEventListener('click', () => (location.hash = `#/editor/${encodeURIComponent(el.dataset.open)}`));
   });
   $('[data-build-quick]', root).addEventListener('click', () => (location.hash = '#/publish'));
+}
+
+/* ============================== 数据（阅读量） ============================== */
+
+/** 近 30 天曲线：手写 SVG，不引图表库 */
+function trendSvg(daily) {
+  const W = 720;
+  const H = 200;
+  const padL = 10;
+  const padR = 10;
+  const padT = 16;
+  const padB = 28;
+  const rawMax = Math.max(1, ...daily.map((d) => d.count));
+  // 5 条水平网格线，所以上界取 4 的倍数，刻度才都是整数（4/3/2/1/0）
+  const max = Math.max(4, Math.ceil(rawMax / 4) * 4);
+  const step = daily.length > 1 ? (W - padL - padR) / (daily.length - 1) : 0;
+  const x = (i) => padL + i * step;
+  const y = (v) => H - padB - (v / max) * (H - padT - padB);
+
+  const pts = daily.map((d, i) => [x(i), y(d.count)]);
+  const line = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+  const area = `${line} L${x(daily.length - 1).toFixed(1)},${H - padB} L${padL},${H - padB} Z`;
+
+  const grid = [0, 0.25, 0.5, 0.75, 1]
+    .map((r) => {
+      const gy = padT + r * (H - padT - padB);
+      const value = Math.round(max * (1 - r));
+      return `<line class="trend__grid" x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" />
+        <text class="trend__tick" x="${padL}" y="${(gy - 4).toFixed(1)}">${value}</text>`;
+    })
+    .join('');
+
+  const labelEvery = Math.max(1, Math.floor(daily.length / 5));
+  const labels = daily
+    .map((d, i) => (i % labelEvery === 0 || i === daily.length - 1
+      ? `<text class="trend__tick trend__tick--x" x="${x(i).toFixed(1)}" y="${H - 8}">${d.date.slice(5)}</text>`
+      : ''))
+    .join('');
+
+  const dots = pts
+    .map(([px, py], i) => `<circle class="trend__dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.4"><title>${daily[i].date} · ${daily[i].count}</title></circle>`)
+    .join('');
+
+  return `<svg class="trend__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="近 ${daily.length} 天阅读趋势">
+    <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" style="stop-color:var(--colorBrandBackground);stop-opacity:.24" />
+      <stop offset="100%" style="stop-color:var(--colorBrandBackground);stop-opacity:0" />
+    </linearGradient></defs>
+    ${grid}
+    <path class="trend__area" d="${area}" fill="url(#trend-fill)" />
+    <path class="trend__line" d="${line}" />
+    ${dots}
+    ${labels}
+  </svg>`;
+}
+
+async function viewAnalytics(route, root) {
+  setCrumbs(['后台', '数据']);
+  root.innerHTML = `<div class="stack">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">数据</h1>
+        <p class="page-lead">阅读量由文章页自己上报，落在 <code>data/views.json</code>；同一 IP 同一篇 6 小时内只算一次。</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--subtle" id="an-export">${icons.download}<span>导出数据</span></button>
+        <button class="btn btn--subtle" id="an-refresh">${icons.refresh}<span>刷新</span></button>
+      </div>
+    </div>
+    <div class="grid grid--4" id="an-grid">${[0, 1, 2, 3].map(() => '<div class="card skeleton" style="height:104px"></div>').join('')}</div>
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">近 30 天阅读</h2>
+        <span class="card__meta" id="an-trend-meta"></span>
+      </div>
+      <div id="an-trend"></div>
+    </section>
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">阅读排行</h2>
+        <span class="card__meta" id="an-rank-meta"></span>
+      </div>
+      <div class="rank" id="an-rank"></div>
+    </section>
+  </div>`;
+
+  const paint = (data) => {
+    const t = data.totals;
+    const cards = [
+      { label: '总阅读', value: t.views, foot: `平均 ${fmtNum(t.avg)} 次 / 篇`, ratio: Math.min(1, t.views / 1000) },
+      { label: '今日', value: t.today, foot: '按 UTC+8 自然日', ratio: Math.min(1, t.today / 30) },
+      { label: '近 7 天', value: t.last7, foot: `日均 ${Math.round(t.last7 / 7)}`, ratio: Math.min(1, t.last7 / 200) },
+      { label: '近 30 天', value: t.last30, foot: `${t.posts} 篇有记录`, ratio: Math.min(1, t.last30 / 800) },
+    ];
+    $('#an-grid').innerHTML = cards
+      .map(
+        (s, i) => `<article class="card stat reveal" style="--i:${i};--ratio:${s.ratio.toFixed(3)}">
+        <span class="stat__label">${s.label}</span>
+        <span class="stat__value">${fmtNum(s.value)}</span>
+        <span class="stat__foot">${esc(s.foot)}</span>
+        <span class="stat__spark"></span>
+      </article>`,
+      )
+      .join('');
+
+    $('#an-trend-meta').textContent = `共 ${fmtNum(t.last30)} 次 · 峰值 ${Math.max(0, ...data.daily.map((d) => d.count))} 次/天`;
+    $('#an-trend').innerHTML = t.views
+      ? `<div class="trend">${trendSvg(data.daily)}</div>`
+      : `<div class="empty">${icons.eye}<strong>还没有阅读记录</strong><span>在浏览器里打开任意一篇文章，这里就会开始有数据。</span></div>`;
+
+    const top = data.posts.filter((p) => p.total > 0).slice(0, 10);
+    $('#an-rank-meta').textContent = top.length ? `Top ${top.length}` : '';
+    if (!top.length) {
+      $('#an-rank').innerHTML = `<div class="empty">${icons.post}<strong>还没有可排行的文章</strong><span>先让几篇文章被读到。</span></div>`;
+      return;
+    }
+    const max = top[0].total || 1;
+    $('#an-rank').innerHTML = top
+      .map(
+        (p, i) => `<div class="rank__row reveal" style="--i:${Math.min(i, 8)}" data-open="${esc(p.slug.replace(/^\/posts\//, ''))}">
+        <span class="rank__no${i < 3 ? ' is-top' : ''}">${i + 1}</span>
+        <div class="rank__body">
+          <div class="rank__title">
+            <strong>${esc(p.title)}</strong>
+            ${p.draft ? '<span class="chip chip--draft">草稿</span>' : ''}
+            ${p.category ? `<span class="rank__cat">${esc(p.category)}</span>` : ''}
+          </div>
+          <span class="rank__bar"><span class="rank__fill" data-w="${(p.total / max).toFixed(3)}"></span></span>
+        </div>
+        <span class="rank__num">${fmtNum(p.total)}</span>
+        <span class="rank__sub">近 30 天 ${fmtNum(p.last30)}</span>
+        <span class="rank__sub rank__sub--cmt">${fmtNum(p.comments)} 评论</span>
+      </div>`,
+      )
+      .join('');
+
+    requestAnimationFrame(() => {
+      $$('#an-rank .rank__fill').forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`));
+    });
+    $$('#an-rank [data-open]').forEach((el) =>
+      el.addEventListener('click', () => (location.hash = `#/editor/${encodeURIComponent(el.dataset.open)}`)),
+    );
+  };
+
+  const load = async () => {
+    try {
+      paint(await api.get('/api/admin/views'));
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  $('#an-refresh').addEventListener('click', load);
+
+  /* 导出：评论 + 阅读量 + 文章元信息打成一个 JSON 下载。
+     走 fetch 而不是 <a download>，这样 401 能正常提示，而不是下载到一个错误页。 */
+  $('#an-export').addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/export', { credentials: 'same-origin' });
+      if (res.status === 401) {
+        showLogin();
+        throw new Error('登录已失效');
+      }
+      if (!res.ok) throw new Error(`导出失败（${res.status}）`);
+      const name =
+        /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] ??
+        'pirrorism-backup.json';
+      const href = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+      toast('数据已导出');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  await load();
 }
 
 /* ============================== 文章列表 ============================== */
@@ -1376,6 +1565,7 @@ async function viewComments(route, root) {
   setCrumbs(['后台', '评论']);
   let status = route.params.get('status') ?? '';
   let q = route.params.get('q') ?? '';
+  let post = route.params.get('post') ?? '';
 
   root.innerHTML = `
     <div class="page-head">
@@ -1403,15 +1593,37 @@ async function viewComments(route, root) {
           <span class="search__icon">${icons.search}</span>
           <input class="search__input" id="cmt-search" style="width:100%" placeholder="搜昵称、邮箱、内容或文章" value="${esc(q)}" />
         </div>
+        <select class="select" id="cmt-post" style="width:200px" aria-label="按文章筛选">
+          <option value="">全部文章</option>
+        </select>
         <span class="spacer"></span>
         <span class="card__meta" id="cmt-count"></span>
         <button class="btn btn--subtle btn--sm" id="cmt-refresh">${icons.refresh}<span>刷新</span></button>
       </div>
     </div>
+    <div class="cmt-bulk" id="cmt-bulk">
+      <label class="cmt-bulk__label"><input type="checkbox" class="cmt-check" id="cmt-all" style="margin:0" /> 全选</label>
+      <span class="cmt-bulk__label" id="cmt-bulk-label">已选 <b>0</b> 条</span>
+      <span class="spacer"></span>
+      <button class="btn btn--subtle btn--sm" data-bulk="approve">${icons.check}<span>通过</span></button>
+      <button class="btn btn--subtle btn--sm" data-bulk="spam">${icons.shield}<span>标记垃圾</span></button>
+      <button class="btn btn--subtle btn--sm cmt-danger" data-bulk="delete">${icons.trash}<span>删除</span></button>
+      <button class="btn btn--subtle btn--sm" data-bulk-clear>取消选择</button>
+    </div>
     <div id="cmt-list"></div>`;
 
   let config = state.settings?.comments || { moderation: 'manual', pending: 0 };
   let items = [];
+  let facets = [];
+  const selected = new Set();
+
+  const paintBulk = () => {
+    const bar = $('#cmt-bulk');
+    bar.classList.toggle('is-open', selected.size > 0);
+    $('#cmt-bulk-label').innerHTML = `已选 <b>${selected.size}</b> 条`;
+    const all = $('#cmt-all');
+    if (all) all.checked = items.length > 0 && selected.size === items.length;
+  };
 
   const paintMode = () => {
     $$('#cmt-mode [data-mode]').forEach((el) => el.classList.toggle('is-active', el.dataset.mode === config.moderation));
@@ -1437,7 +1649,10 @@ async function viewComments(route, root) {
           const parent = c.parentId ? byId.get(c.parentId) : null;
           const initial = (c.name || '?').trim().slice(0, 1).toUpperCase();
           const device = [c.device?.form, c.device?.browser, c.device?.os].filter(Boolean).join(' · ');
-          return `<article class="cmt-row reveal" style="--i:${Math.min(i, 10)}" data-id="${esc(c.id)}">
+          const likes = Array.isArray(c.likeIps) ? c.likeIps.length : 0;
+          const reports = Array.isArray(c.reports) ? c.reports.length : 0;
+          return `<article class="cmt-row reveal${selected.has(c.id) ? ' is-selected' : ''}" style="--i:${Math.min(i, 10)}" data-id="${esc(c.id)}">
+          <input type="checkbox" class="cmt-check" data-pick="${esc(c.id)}" aria-label="选择这条评论"${selected.has(c.id) ? ' checked' : ''} />
           <span class="cmt-avatar${c.isAdmin ? ' cmt-avatar--admin' : ''}">${esc(initial)}</span>
           <div class="cmt-main">
             <div class="cmt-head">
@@ -1446,6 +1661,7 @@ async function viewComments(route, root) {
               ${c.email ? `<span class="cmt-mail">${esc(c.email)}</span>` : ''}
               <span class="chip ${meta.chip}">${meta.label}</span>
               ${c.spamReason ? `<span class="chip chip--off">${esc(c.spamReason)}</span>` : ''}
+              ${reports ? `<span class="chip chip--off">被举报 ${reports}</span>` : ''}
               <span class="spacer"></span>
               <time class="cmt-time" title="${esc(c.createdAt)}">${esc(fmtDateTime(c.createdAt))}</time>
             </div>
@@ -1453,6 +1669,7 @@ async function viewComments(route, root) {
             <div class="cmt-meta">
               <a href="${siteHref(c.postSlug)}#comment-${esc(c.id)}" target="_blank" rel="noreferrer">${esc(c.postTitle || c.postSlug)}</a>
               ${parent ? `<span class="cmt-quote">回复 ${esc(parent.name)}</span>` : ''}
+              ${likes ? `<span>${likes} 赞</span>` : ''}
               ${c.region ? `<span>${esc(c.region)}</span>` : ''}
               ${device ? `<span>${esc(device)}</span>` : ''}
               ${c.ip && !c.isAdmin ? `<span class="cmt-ip">${esc(c.ip)}</span>` : ''}
@@ -1469,6 +1686,7 @@ async function viewComments(route, root) {
                   : ''
               }
               <button class="btn btn--subtle btn--sm" data-act="reply">${icons.reply}<span>回复</span></button>
+              <button class="btn btn--subtle btn--sm" data-act="edit">${icons.edit}<span>编辑</span></button>
               <button class="btn btn--subtle btn--sm" data-act="copy">${icons.copy}<span>链接</span></button>
               <span class="spacer"></span>
               <button class="btn btn--subtle btn--sm cmt-danger" data-act="delete">${icons.trash}<span>删除</span></button>
@@ -1480,21 +1698,37 @@ async function viewComments(route, root) {
     </div>`;
   };
 
+  const paintFacets = () => {
+    const sel = $('#cmt-post');
+    sel.innerHTML =
+      '<option value="">全部文章</option>' +
+      facets
+        .map((f) => `<option value="${esc(f.slug)}" ${post === f.slug ? 'selected' : ''}>${esc(f.title)}（${f.count}）</option>`)
+        .join('');
+  };
+
   const load = async () => {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
     if (q) params.set('q', q);
+    if (post) params.set('post', post);
     $('#cmt-list').setAttribute('aria-busy', 'true');
     try {
       const data = await api.get(`/api/admin/comments?${params.toString()}`);
       items = data.items;
       config = data.config;
+      facets = data.posts || [];
+      // 列表换了之后，选中项只保留还在列表里的
+      const alive = new Set(items.map((c) => c.id));
+      for (const id of [...selected]) if (!alive.has(id)) selected.delete(id);
       state.settings.comments = { pending: data.stats.pending, moderation: data.config.moderation };
       $$('#cmt-tabs [data-count]').forEach((el) => (el.textContent = data.stats[el.dataset.count] ?? 0));
       $$('#cmt-tabs .cmt-tab').forEach((el) => el.classList.toggle('is-active', el.dataset.status === status));
-      $('#cmt-count').textContent = `${data.items.length} 条${q ? '（已过滤）' : ''}`;
+      $('#cmt-count').textContent = `${data.items.length} 条${q || post ? '（已过滤）' : ''}`;
       paintMode();
+      paintFacets();
       renderList();
+      paintBulk();
       refreshNavBadges();
     } finally {
       $('#cmt-list').removeAttribute('aria-busy');
@@ -1505,6 +1739,7 @@ async function viewComments(route, root) {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
     if (q) params.set('q', q);
+    if (post) params.set('post', post);
     history.replaceState(null, '', `#/comments${params.toString() ? `?${params}` : ''}`);
   };
 
@@ -1526,6 +1761,70 @@ async function viewComments(route, root) {
   );
 
   $('#cmt-refresh').addEventListener('click', () => load());
+
+  $('#cmt-post').addEventListener('change', (e) => {
+    post = e.target.value;
+    sync();
+    load();
+  });
+
+  // 勾选与批量操作
+  $('#cmt-list').addEventListener('change', (e) => {
+    const pick = e.target.closest('[data-pick]');
+    if (!pick) return;
+    const id = pick.dataset.pick;
+    if (pick.checked) selected.add(id);
+    else selected.delete(id);
+    pick.closest('.cmt-row')?.classList.toggle('is-selected', pick.checked);
+    paintBulk();
+  });
+
+  $('#cmt-all').addEventListener('change', (e) => {
+    selected.clear();
+    if (e.target.checked) items.forEach((c) => selected.add(c.id));
+    $$('#cmt-list [data-pick]').forEach((el) => {
+      el.checked = e.target.checked;
+      el.closest('.cmt-row')?.classList.toggle('is-selected', e.target.checked);
+    });
+    paintBulk();
+  });
+
+  $('[data-bulk-clear]').addEventListener('click', () => {
+    selected.clear();
+    $$('#cmt-list [data-pick]').forEach((el) => {
+      el.checked = false;
+      el.closest('.cmt-row')?.classList.remove('is-selected');
+    });
+    const all = $('#cmt-all');
+    if (all) all.checked = false;
+    paintBulk();
+  });
+
+  $('#cmt-bulk').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-bulk]');
+    if (!btn || !selected.size) return;
+    const action = btn.dataset.bulk;
+    if (action === 'delete') {
+      const yes = await confirmDialog({
+        title: `删除选中的 ${selected.size} 条评论？`,
+        body: '<p>评论连同它下面的回复一起删掉，不能恢复。</p>',
+        confirmText: '删除',
+        danger: true,
+      });
+      if (!yes) return;
+    }
+    btn.setAttribute('disabled', 'true');
+    try {
+      const res = await api.post('/api/admin/comments/bulk', { action, ids: [...selected] });
+      toast(`${action === 'approve' ? '已通过' : action === 'spam' ? '已标记垃圾' : '已删除'} ${res.affected} 条`);
+      selected.clear();
+      await load();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.removeAttribute('disabled');
+    }
+  });
 
   $('#cmt-mode').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-mode]');
@@ -1590,6 +1889,43 @@ async function viewComments(route, root) {
         } catch {
           toast('复制失败', 'error');
         }
+        return;
+      }
+
+      if (act === 'edit') {
+        const drawer = openDrawer({
+          title: `编辑 ${item.name} 的评论`,
+          body: `
+            <label class="field">
+              <span class="field__label">昵称</span>
+              <input class="input" id="cmt-edit-name" value="${esc(item.name)}" maxlength="24" />
+            </label>
+            <label class="field">
+              <span class="field__label">内容</span>
+              <textarea class="textarea" id="cmt-edit-text" rows="6" maxlength="2000">${esc(item.content)}</textarea>
+            </label>
+            <p class="page-lead" style="margin-top:8px">改的是存档内容，访客刷新页面后看到的就是新版；审核状态不变。</p>`,
+          foot: `<button class="btn btn--secondary" data-cancel>取消</button><button class="btn btn--primary" data-save>${icons.save}<span>保存</span></button>`,
+        });
+        const save = async () => {
+          const name = $('#cmt-edit-name', drawer.el).value.trim();
+          const content = $('#cmt-edit-text', drawer.el).value.trim();
+          if (!name || !content) return toast('昵称和内容都不能空着', 'error');
+          const b = $('[data-save]', drawer.el);
+          b.disabled = true;
+          try {
+            await api.put(`/api/admin/comments/${id}`, { name, content });
+            drawer.close();
+            toast('已保存');
+            await load();
+          } catch (err) {
+            toast(err.message, 'error');
+          } finally {
+            b.disabled = false;
+          }
+        };
+        drawer.el.querySelector('[data-save]').addEventListener('click', save);
+        drawer.el.querySelector('[data-cancel]').addEventListener('click', drawer.close);
         return;
       }
 

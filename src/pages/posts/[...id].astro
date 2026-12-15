@@ -5,13 +5,13 @@
  */
 import PostLayout from '@/layouts/PostLayout.astro';
 import type { Post } from '@/lib/posts';
-import { getNeighbors, getPosts } from '@/lib/posts';
+import { getNeighbors, getPosts, getRelated } from '@/lib/posts';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
   return posts.map((post) => ({
     params: { id: post.id },
-    props: { post, ...getNeighbors(posts, post) },
+    props: { post, ...getNeighbors(posts, post), related: getRelated(posts, post, 3) },
   }));
 }
 
@@ -19,9 +19,10 @@ interface Props {
   post: Post;
   newer?: Post;
   older?: Post;
+  related?: Post[];
 }
 
-const { post, newer, older } = Astro.props;
+const { post, newer, older, related } = Astro.props;
 ---
 
-<PostLayout post={post} newer={newer} older={older} />
+<PostLayout post={post} newer={newer} older={older} related={related} />

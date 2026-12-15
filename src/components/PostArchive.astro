@@ -13,6 +13,7 @@ import PostList from '@/components/PostList.astro';
 import Pagination from '@/components/Pagination.astro';
 import PageHero from '@/components/PageHero.astro';
 import SortTabs from '@/components/SortTabs.astro';
+import { pageUrl } from '@/lib/url';
 
 interface Props {
   sort: PostSort;
@@ -27,9 +28,11 @@ interface Props {
 
 const { sort, page, total, posts, title, lead, base } = Astro.props;
 const heat = getHeat();
+const prevPath = page > 1 ? pageUrl(page - 1, base) : undefined;
+const nextPath = page < total ? pageUrl(page + 1, base) : undefined;
 ---
 
-<BaseLayout title={title} description={`${SITE.title} · ${lead}`}>
+<BaseLayout title={title} description={`${SITE.title} · ${lead}`} prevPath={prevPath} nextPath={nextPath}>
   <div class="content-width page">
     <PageHero compact title={title} lead={lead} />
 

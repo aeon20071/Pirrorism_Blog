@@ -577,7 +577,89 @@ export async function removeComment(id) {
   return before - store.comments.length;
 }
 
-function publicShape(c) {
+/* ------------------------------ 点赞 / 举报 / 编辑 ------------------------------ */
+
+/**
+ * 点赞开关。只记 IP 哈希，不记明文；每层（评论或回复）各自独立计数。
+ * 只有已通过的评论能被点赞，避免把待审内容顶上去。
+ */
+export async function toggleLike(id, ipHash) {
+  const store = readStore();
+  const target = store.comments.find((c) => c.id === id);
+  if (!target || target.status !== 'approved') return null;
+  const who = ipHash || 'anon';
+  if (!Array.isArray(target.likeIps)) target.likeIps = [];
+  const at = target.likeIps.indexOf(who);
+  if (at >= 0) {
+    target.likeIps.splice(at, 1);
+  } else {
+    if (target.likeIps.length >= 5000) return { id, likes: target.likeIps.length, liked: false };
+    target.likeIps.push(who);
+  }
+  await persist();
+  return { id, likes: target.likeIps.length, liked: at < 0 };
+}
+
+/**
+ * 举报。同一个人只能举报一次；累计 3 次先把已通过的评论退回待审，
+ * 由你在后台决定保留还是删除 —— 不做自动删除，避免被人恶意刷掉正常评论。
+ */
+export async function reportComment(id, { ipHash, reason = '' } = {}) {
+  const store = readStore();
+  const target = store.comments.find((c) => c.id === id);
+  if (!target || target.status === 'spam') return null;
+  const who = ipHash || 'anon';
+  if (!Array.isArray(target.reports)) target.reports = [];
+  if (target.reports.some((r) => r.ipHash === who)) {
+    return { id, reports: target.reports.length, already: true, status: target.status };
+  }
+  target.reports.push({ ipHash: who, reason: clean(reason, 120), at: new Date().toISOString() });
+  if (target.reports.length >= 3 && target.status === 'approved') target.status = 'pending';
+  await persist();
+  return { id, reports: target.reports.length, already: false, status: target.status };
+}
+
+/** 后台改内容（错字、去掉不该出现的链接），不改变审核状态 */
+export async function editComment(id, { content, name } = {}) {
+  const store = readStore();
+  const target = store.comments.find((c) => c.id === id);
+  if (!target) return null;
+  if (content !== undefined) {
+    const next = clean(content, MAX_LEN.content);
+    if (!next) throw new Error('内容不能为空');
+    target.content = next;
+  }
+  if (name !== undefined) {
+    const next = clean(name, MAX_LEN.name);
+    if (!next) throw new Error('昵称不能为空');
+    target.name = next;
+  }
+  target.editedAt = new Date().toISOString();
+  await persist();
+  return target;
+}
+
+/** 批量操作：approve / spam / delete，返回实际影响的条数 */
+export async function bulkComments(action, ids = []) {
+  const list = [...new Set(ids.map((id) => String(id || '')).filter(Boolean))].slice(0, 200);
+  if (!list.length) return { affected: 0 };
+  let affected = 0;
+  if (action === 'delete') {
+    for (const id of list) {
+      if (findComment(id)) affected += await removeComment(id);
+    }
+    return { affected };
+  }
+  const status = action === 'approve' ? 'approved' : action === 'spam' ? 'spam' : null;
+  if (!status) throw new Error('不支持的批量操作');
+  for (const id of list) {
+    const updated = await setStatus(id, status);
+    if (updated) affected += 1;
+  }
+  return { affected };
+}
+
+function publicShape(c, ipHash = '') {
   return {
     id: c.id,
     parentId: c.parentId,
@@ -588,11 +670,13 @@ function publicShape(c) {
     isAdmin: c.isAdmin,
     region: c.region,
     device: c.device,
+    likes: Array.isArray(c.likeIps) ? c.likeIps.length : 0,
+    liked: Boolean(ipHash) && Array.isArray(c.likeIps) && c.likeIps.includes(ipHash),
   };
 }
 
 /** 某个页面下已通过的评论，按父子组织成两层（楼中楼只做一层，够用且不失控） */
-export function publicThread(postSlug, { page = 1, size = 20 } = {}) {
+export function publicThread(postSlug, { page = 1, size = 20, ipHash = '' } = {}) {
   const approved = readStore()
     .comments.filter((c) => c.postSlug === postSlug && c.status === 'approved')
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
@@ -607,8 +691,8 @@ export function publicThread(postSlug, { page = 1, size = 20 } = {}) {
     const replies = approved
       .filter((c) => c.parentId === root.id)
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
-      .map(publicShape);
-    return { ...publicShape(root), replies };
+      .map((c) => publicShape(c, ipHash));
+    return { ...publicShape(root, ipHash), replies };
   });
 
   return {
@@ -635,10 +719,11 @@ export function pendingCount() {
   return readStore().comments.filter((c) => c.status === 'pending').length;
 }
 
-/** 后台列表：带文章标题、按状态筛 */
-export function adminList({ status = '', q = '' } = {}) {
+/** 后台列表：带文章标题、按状态 / 文章筛，并给出按文章的计数供下拉用 */
+export function adminList({ status = '', q = '', post = '' } = {}) {
   let list = allComments();
   if (status) list = list.filter((c) => c.status === status);
+  if (post) list = list.filter((c) => c.postSlug === post);
   if (q) {
     const needle = q.toLowerCase();
     list = list.filter((c) =>
@@ -646,9 +731,19 @@ export function adminList({ status = '', q = '' } = {}) {
     );
   }
   const stats = { all: 0, pending: 0, approved: 0, spam: 0 };
+  const facets = new Map();
   for (const c of readStore().comments) {
     stats.all += 1;
     stats[c.status] = (stats[c.status] || 0) + 1;
+    const entry = facets.get(c.postSlug) || { slug: c.postSlug, title: c.postTitle || c.postSlug, count: 0 };
+    entry.count += 1;
+    if (c.postTitle) entry.title = c.postTitle;
+    facets.set(c.postSlug, entry);
   }
-  return { items: list, stats, config: getConfig() };
+  return {
+    items: list,
+    stats,
+    config: getConfig(),
+    posts: [...facets.values()].sort((a, b) => b.count - a.count),
+  };
 }

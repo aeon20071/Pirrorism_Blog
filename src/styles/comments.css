@@ -1131,3 +1131,58 @@
     transition-duration: 1ms;
   }
 }
+
+/* 点赞 / 举报：都挂在 .comment-action 上，只补状态与图标位 */
+.comment-action--like {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.comment-action__icon {
+  display: inline-flex;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.comment-action--like:hover {
+  color: var(--colorBrandForeground2);
+}
+
+.comment-action--like.is-on {
+  color: var(--colorBrandForeground1);
+  background-color: var(--colorBrandBackground2);
+  border-color: var(--colorBrandStroke2);
+}
+
+.comment-action--like.is-on .comment-action__icon svg {
+  fill: var(--colorBrandBackground);
+}
+
+.comment-action--like.is-pop .comment-action__icon {
+  animation: like-pop 320ms var(--curveEasyEase);
+}
+
+.comment-action--report.is-on {
+  color: var(--colorNeutralForeground4);
+  cursor: default;
+}
+
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.32);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-action--like.is-pop .comment-action__icon {
+    animation: none;
+  }
+}

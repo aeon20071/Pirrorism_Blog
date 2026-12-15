@@ -2826,3 +2826,239 @@ kbd {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================================
+ * 数据（阅读量）：趋势图 + 排行
+ * 图表是手写 SVG，不引图表库：线条用 --colorBrandBackground，网格用
+ * --colorNeutralStroke2，深浅色自动跟着 token 走。
+ * ==========================================================================*/
+
+.trend {
+  padding: 4px 4px 2px;
+}
+
+.trend__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trend__grid {
+  stroke: var(--colorNeutralStroke2);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.trend__tick {
+  fill: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyNumeric);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend__tick--x {
+  text-anchor: middle;
+}
+
+.trend__area {
+  pointer-events: none;
+}
+
+.trend__line {
+  fill: none;
+  stroke: var(--colorBrandBackground);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 2400;
+  stroke-dashoffset: 2400;
+  animation: trend-draw 900ms var(--curveDecelerateMid) forwards;
+}
+
+.trend__dot {
+  fill: var(--colorNeutralBackground1);
+  stroke: var(--colorBrandBackground);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity var(--durationFast) var(--curveEasyEase);
+}
+
+.trend:hover .trend__dot {
+  opacity: 1;
+}
+
+@keyframes trend-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 排行：名次 / 标题 + 条形 / 阅读 / 近 30 天 / 评论 */
+.rank {
+  display: flex;
+  flex-direction: column;
+}
+
+.rank__row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 64px 92px 74px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: var(--borderRadiusMedium);
+  cursor: pointer;
+  transition: background var(--durationFast) var(--curveEasyEase);
+}
+
+.rank__row + .rank__row {
+  border-top: 1px solid var(--colorNeutralStroke3);
+}
+
+.rank__row:hover {
+  background: var(--colorSubtleBackgroundHover);
+}
+
+.rank__no {
+  font-family: var(--fontFamilyNumeric);
+  font-size: var(--fontSizeBase200);
+  color: var(--colorNeutralForeground3);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank__no.is-top {
+  color: var(--colorBrandForeground2);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.rank__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rank__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rank__title strong {
+  font-weight: var(--fontWeightSemibold);
+  font-size: var(--fontSizeBase300);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank__cat {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: var(--borderRadiusSmall);
+  background: var(--colorNeutralBackground4);
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase100);
+  line-height: 18px;
+}
+
+.rank__bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--colorNeutralStroke2);
+  overflow: hidden;
+}
+
+.rank__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--colorBrandBackground);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 700ms var(--curveDecelerateMid);
+}
+
+.rank__num {
+  font-family: var(--fontFamilyNumeric);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank__sub {
+  font-family: var(--fontFamilyNumeric);
+  font-size: var(--fontSizeBase200);
+  color: var(--colorNeutralForeground3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * 评论批量操作
+ * ==========================================================================*/
+
+.cmt-check {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 8px;
+  accent-color: var(--colorBrandBackground);
+  cursor: pointer;
+}
+
+.cmt-row.is-selected {
+  border-color: var(--colorBrandStroke2);
+  background: var(--colorBrandBackground2);
+}
+
+.cmt-bulk {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow8);
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    opacity var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.cmt-bulk.is-open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.cmt-bulk__label {
+  font-size: var(--fontSizeBase200);
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmt-bulk__label b {
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+@media (max-width: 720px) {
+  .rank__row {
+    grid-template-columns: 22px minmax(0, 1fr) 52px;
+  }
+  .rank__sub {
+    display: none;
+  }
+}

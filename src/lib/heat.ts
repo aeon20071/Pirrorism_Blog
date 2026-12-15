@@ -51,8 +51,9 @@ export function getHeat(): Record<string, Heat> {
   const views = readJson(join(root, 'data', 'views.json'));
   if (views && typeof views.posts === 'object' && views.posts) {
     for (const [id, value] of Object.entries(views.posts as Record<string, unknown>)) {
-      const n = Number(value);
-      if (Number.isFinite(n) && n > 0) bump(id, 'views', Math.floor(n));
+      // v1 存的是数字；v2 存 { total, days }，两种都要认
+      const raw = typeof value === 'number' ? value : Number((value as { total?: unknown })?.total);
+      if (Number.isFinite(raw) && raw > 0) bump(id, 'views', Math.floor(raw));
     }
   }
 

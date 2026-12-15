@@ -27,6 +27,7 @@ export const NAV: NavItem[] = [
   { label: '首页', href: url('') },
   { label: '分类', href: url('categories/') },
   { label: '标签', href: url('tags/') },
+  { label: '归档', href: url('archive/') },
   { label: '关于', href: url('about/') },
 ];
 
