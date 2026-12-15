@@ -1,7 +1,7 @@
 {
   "name": "pirrorism-blog",
   "type": "module",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Pirrorism Blog — 基于 Astro + Tailwind CSS 的个人博客，视觉遵循 Fluent 2 Design System",
   "scripts": {
