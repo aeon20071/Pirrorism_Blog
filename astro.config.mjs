@@ -42,6 +42,12 @@ export default defineConfig({
     server: {
       cors: true,
       headers: { 'Access-Control-Allow-Origin': '*' },
+      watch: {
+        // 评论服务每次发评论都会改写 data/comments.json，后台日志/状态也在这些目录里。
+        // Vite 对未被模块引用的文件变更一律触发 full-reload，于是「发完评论页面自己刷新、
+        // 提示和回位按钮全被冲掉」。这里把两个运行时目录排除掉，dev 下提交才是真实表现。
+        ignored: ['**/data/**', '**/admin/.state.json', '**/admin/.cache/**'],
+      },
     },
     preview: {
       cors: true,

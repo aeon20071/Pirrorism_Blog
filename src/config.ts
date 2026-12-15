@@ -138,18 +138,22 @@ export function categorySlug(name: string): string {
 
 
 /**
- * Giscus 评论配置。
+ * 自建评论。
  *
- * 取值方式：打开 https://giscus.app → 填你的仓库 → 复制页面底部 <script> 里的
- * data-repo / data-repo-id / data-category / data-category-id，
- * 写进项目根目录的 .env（参考 .env.example）：
- *
- *   PUBLIC_GISCUS_REPO=你的用户名/仓库名
- *   PUBLIC_GISCUS_REPO_ID=R_kgDOxxxxxx
- *   PUBLIC_GISCUS_CATEGORY=Announcements
- *   PUBLIC_GISCUS_CATEGORY_ID=DIC_kwDOxxxxxx
- *
- * 没配时文章页会显示一张「还没接入评论」的提示卡，不影响其他功能。
+ * 评论区由本项目的 Node 服务提供（本地默认 http://127.0.0.1:4322，
+ * 也就是 `npm run admin` 起的那个进程，它同时提供 /api/comments）。
+ * 上线时把 PUBLIC_COMMENTS_API 改成评论服务的公网地址再构建即可；
+ * 站点本身仍然是纯静态的。
+ */
+export const COMMENTS = {
+  api: (import.meta.env.PUBLIC_COMMENTS_API || 'http://127.0.0.1:4322').replace(/\/+$/, ''),
+  /** 设为 false 可以整块关掉评论区（不影响文章） */
+  enabled: (import.meta.env.PUBLIC_COMMENTS_ENABLED ?? 'true') !== 'false',
+} as const;
+
+/**
+ * Giscus 配置（**已停用**，保留仅为兼容旧 .env 与文档）。
+ * 现在文章页用的是上面的 COMMENTS，不再加载任何 iframe。
  */
 export const GISCUS = {
   repo: import.meta.env.PUBLIC_GISCUS_REPO ?? '',

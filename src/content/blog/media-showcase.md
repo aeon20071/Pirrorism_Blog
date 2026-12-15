@@ -3,9 +3,9 @@ title: 媒体与附件展示
 description: 这篇文章演示博客支持的四种资源类型：图片、音频、视频、普通文件。附件写在 frontmatter 里，渲染时自动分发给对应组件。
 cover: /media/images/cover-media.svg
 coverAlt: 图片、音频、视频、附件
-category: 技术
+category: 设计
 tags: [Video.js, Astro, 资源分享]
-pubDate: 2026-12-14
+pubDate: 2026-10-30
 attachments:
   - type: video
     src: /media/video/demo.mp4

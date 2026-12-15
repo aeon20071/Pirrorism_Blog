@@ -5,7 +5,7 @@ cover: /media/images/cover-hello.svg
 coverAlt: Pirrorism Blog 封面
 category: 随笔
 tags: [Astro, Tailwind CSS, 博客]
-pubDate: 2026-12-14
+pubDate: 2026-09-21
 ---
 
 这是这个博客的第一篇文章。

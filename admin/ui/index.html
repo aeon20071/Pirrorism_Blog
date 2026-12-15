@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>后台 · Pirrorism Blog</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/fluent-tokens.css" />
+    <link rel="stylesheet" href="/ui/admin.css" />
+  </head>
+  <body>
+    <!-- Mica：整页背景材质，侧栏和顶栏的 Acrylic 模糊的就是这一层 -->
+    <div class="mica" aria-hidden="true"></div>
+    <!-- 登录：没有会话时挡在最前面 -->
+    <div class="login" id="login" hidden>
+      <div class="login__panel">
+        <div class="login__brand">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <div>
+            <p class="brand__name">Pirrorism Blog</p>
+            <p class="brand__sub">写作后台</p>
+          </div>
+        </div>
+        <h1 class="login__title">登录</h1>
+        <p class="login__lead">只在本机运行，账号密码来自项目根目录的 <code>.env</code>。</p>
+        <form class="login__form" id="login-form" autocomplete="on">
+          <label class="field">
+            <span class="field__label">账号</span>
+            <input class="input" name="username" value="allen" autocomplete="username" />
+          </label>
+          <label class="field">
+            <span class="field__label">密码</span>
+            <input class="input" name="password" type="password" autocomplete="current-password" autofocus />
+          </label>
+          <p class="field__error" id="login-error" role="alert"></p>
+          <button class="btn btn--primary btn--wide" type="submit">
+            <span class="btn__label">进入后台</span>
+          </button>
+        </form>
+        <p class="login__hint">忘记密码？改 <code>.env</code> 里的 <code>ADMIN_PASSWORD</code> 后重启服务。</p>
+      </div>
+      <div class="login__aside" aria-hidden="true">
+        <div class="login__grid"></div>
+        <p class="login__quote">写下来，<br />才算想过。</p>
+      </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div class="app" id="app" hidden>
+      <aside class="nav" id="nav">
+        <div class="nav__head">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <div class="nav__brand">
+            <p class="brand__name">Pirrorism</p>
+            <p class="brand__sub">写作后台</p>
+          </div>
+          <button class="nav__collapse" id="nav-collapse" type="button" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏">
+            <span data-icon="chevron"></span>
+          </button>
+        </div>
+        <nav class="nav__list" id="nav-list" aria-label="主导航"></nav>
+        <div class="nav__foot">
+          <button class="nav__item nav__item--quiet" id="theme-toggle" type="button">
+            <span class="nav__icon" data-icon="theme"></span>
+            <span class="nav__text">切换外观</span>
+          </button>
+          <button class="nav__item nav__item--quiet" id="logout" type="button">
+            <span class="nav__icon" data-icon="logout"></span>
+            <span class="nav__text">退出</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <div class="topbar__left">
+            <button class="iconbtn topbar__menu" id="menu-toggle" type="button" aria-label="展开导航">
+              <span data-icon="menu"></span>
+            </button>
+            <div class="crumbs" id="crumbs"></div>
+          </div>
+          <div class="topbar__right">
+            <div class="search" role="search">
+              <span class="search__icon" data-icon="search"></span>
+              <input class="search__input" id="global-search" type="search" placeholder="搜索文章、标签…" />
+              <kbd class="search__kbd">Ctrl K</kbd>
+            </div>
+            <a class="btn btn--secondary btn--sm" id="view-site" href="http://127.0.0.1:4321/" target="_blank" rel="noreferrer">
+              <span data-icon="external"></span>
+              <span>打开站点</span>
+            </a>
+            <button class="iconbtn" id="refresh" type="button" aria-label="刷新数据" title="刷新数据">
+              <span data-icon="refresh"></span>
+            </button>
+          </div>
+        </header>
+
+        <main class="content" id="content" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="scrim" id="scrim" hidden></div>
+    <div class="drawer" id="drawer" hidden></div>
+    <div class="dialog-host" id="dialog" hidden></div>
+
+    <script type="module" src="/ui/admin.js"></script>
+  </body>
+</html>

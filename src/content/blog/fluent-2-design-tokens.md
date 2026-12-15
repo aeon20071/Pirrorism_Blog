@@ -5,7 +5,7 @@ cover: /media/images/cover-fluent.svg
 coverAlt: Fluent 2 设计变量示意图
 category: 技术
 tags: [Fluent 2, Tailwind CSS, 设计系统]
-pubDate: 2026-12-14
+pubDate: 2026-12-02
 updatedDate: 2026-12-14
 ---
 

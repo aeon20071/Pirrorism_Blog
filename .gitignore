@@ -13,6 +13,10 @@ dist/
 # AI 交接文档（本地协作记录，不入库、不推送）
 AI_HANDOFF.md
 
+# 后台运行时状态（最近一次构建结果等，本机信息不入库）
+admin/.state.json
+admin/.cache/
+
 # 编辑器 / 系统
 .vscode/
 .idea/
@@ -20,3 +24,6 @@ AI_HANDOFF.md
 Thumbs.db
 *.log
 npm-debug.log*
+
+# 评论数据与配置（只在本机/服务器，绝不入库）
+data/

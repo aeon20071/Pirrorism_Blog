@@ -1,30 +1,34 @@
 ---
 /**
- * 评论区外壳（文章页底部）。
+ * 评论区（文章页底部）。
  *
- * 为什么要有这一层：
- *   giscus 自己渲染的是一整块 GitHub 风格的 UI，直接贴在正文末尾时，和文章之间
- *   只有一条空隙，读起来像同一层内容，层级是糊的。这里补三层：
- *     1. .comments        分区：上方一条 hairline + 大留白 + 带品牌竖线的标题
- *     2. .comments__panel 卡片：neutralBackground2 底 + 描边 + 12px 圆角 + shadow2
- *     3. giscus 内部      每条评论是白卡（样式在 public/giscus/fluent-*.css）
- *   底色一层比一层亮，评论区和正文就分得开了。
+ * 自建评论，不再用 giscus：
+ *   访客只需要昵称 + 邮箱 + 验证码（外加可选网址），不需要任何第三方账号；
+ *   评论存在本地 data/comments.json，后台可以自动 / 手动审核、回复、删改。
  *
- * 交互：
- *   - 标题行的「评论 N」药丸、右下角浮动按钮都能跳到评论区；
- *   - 跳之前记住当前滚动位置，之后的按钮变成「回到阅读位置」；
- *   - 评论数来自 giscus 的 metadata postMessage（Giscus.astro 转成 giscus:meta 事件）。
+ * 视觉分层（和文章正文拉开层级，这一点沿用上一版）：
+ *   1. .comments         分区：上方 hairline + 大留白 + 带品牌竖线的标题
+ *   2. .comments__panel  卡片：neutralBackground2 + 描边 + 圆角 + shadow2
+ *   3. .comment          每条评论是更亮一层的卡片，楼中楼再缩进一条竖线
+ *
+ * 接口地址来自 PUBLIC_COMMENTS_API（构建时注入），默认本机 4322。
  */
-import { GISCUS, GISCUS_READY } from '@/config';
-import Giscus from '@/components/Giscus.astro';
+import { COMMENTS } from '@/config';
 
-const discussionsUrl = GISCUS.repo ? `https://github.com/${GISCUS.repo}/discussions` : null;
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
 ---
 
-<section id="comments" class="comments" aria-labelledby="comments-heading">
+<section
+  id="comments"
+  class="comments"
+  aria-labelledby="comments-heading"
+  data-comments
+  data-api={COMMENTS.api}
+  data-slug={pathname}
+>
   <div class="comments__head">
     <div class="comments__titles">
-      <h2 id="comments-heading" class="comments__title">评论</h2>
+      <h2 id="comments-heading" class="comments__title" tabindex="-1">评论</h2>
       <span class="comments__badge" data-comment-count hidden></span>
     </div>
 
@@ -45,40 +49,125 @@ const discussionsUrl = GISCUS.repo ? `https://github.com/${GISCUS.repo}/discussi
         </svg>
         <span>分享</span>
       </button>
+    </div>
+  </div>
 
-      {
-        discussionsUrl && (
-          <a
-            class="comments__action"
-            href={discussionsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="在 GitHub Discussions 中查看这条讨论"
-            title="在 GitHub 上查看讨论"
-          >
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+  <p class="comments__note">
+    <span data-comments-note>不需要登录，填昵称和邮箱就能发。邮箱不会公开，也不会用来发推广。</span>
+    <span class="comments__moderation" data-comments-moderation hidden></span>
+  </p>
+
+  <div class="comments__panel">
+    <!-- 发表框 -->
+    <form class="comment-form" data-comment-form novalidate>
+      <div class="comment-form__row">
+        <label class="comment-field">
+          <span class="comment-field__label">昵称<span aria-hidden="true"> *</span></span>
+          <input
+            class="comment-input"
+            name="name"
+            type="text"
+            maxlength="24"
+            autocomplete="nickname"
+            placeholder="怎么称呼你"
+            required
+          />
+        </label>
+        <label class="comment-field">
+          <span class="comment-field__label">邮箱<span aria-hidden="true"> *</span></span>
+          <input
+            class="comment-input"
+            name="email"
+            type="email"
+            maxlength="120"
+            autocomplete="email"
+            placeholder="不会公开显示"
+            required
+          />
+        </label>
+        <label class="comment-field comment-field--site">
+          <span class="comment-field__label">网址</span>
+          <input
+            class="comment-input"
+            name="site"
+            type="url"
+            maxlength="80"
+            autocomplete="url"
+            placeholder="选填"
+          />
+        </label>
+      </div>
+
+      <div class="comment-form__editor">
+        <textarea
+          class="comment-textarea"
+          name="content"
+          rows="4"
+          maxlength="2000"
+          placeholder="说点什么…支持换行，不支持 HTML"
+          aria-label="评论内容"
+          required></textarea>
+        <div class="comment-form__meta">
+          <span class="comment-form__counter" data-comment-counter>0 / 2000</span>
+        </div>
+      </div>
+
+      <!-- 蜜罐：真人看不见，机器人会填 -->
+      <input class="comment-hp" type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <input type="hidden" data-captcha-token value="" />
+
+      <div class="comment-form__foot">
+        <div class="comment-captcha">
+          <span class="comment-captcha__label">验证</span>
+          <span class="comment-captcha__question" data-captcha-question>正在取题…</span>
+          <input
+            class="comment-input comment-input--captcha"
+            name="captcha"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="4"
+            placeholder="答案"
+            aria-label="验证码答案"
+            required
+          />
+          <button type="button" class="comment-captcha__refresh" data-captcha-refresh title="换一道">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
-                d="M10 17.5c4.14 0 7.5-3.13 7.5-7s-3.36-7-7.5-7-7.5 3.13-7.5 7c0 1.6.57 3.08 1.53 4.26L3.2 17.2l4.02-1.1c.87.26 1.8.4 2.78.4Z"
+                d="M16.4 8.2A6.6 6.6 0 1 0 16 13M16.8 3.6v4.8h-4.8"
                 stroke="currentColor"
                 stroke-width="1.5"
                 stroke-linecap="round"
                 stroke-linejoin="round"></path>
             </svg>
-            <span>Discussions</span>
-          </a>
-        )
-      }
+            <span>换一道</span>
+          </button>
+        </div>
+
+        <button class="comment-submit" type="submit" data-comment-submit>
+          <span data-submit-label>发表评论</span>
+        </button>
+      </div>
+
+      <p class="comment-form__status" data-form-status role="status" aria-live="polite"></p>
+    </form>
+
+    <!-- 列表 -->
+    <div class="comment-list-wrap" data-comment-list-wrap>
+      <div class="comment-skeleton" data-comment-skeleton aria-hidden="true">
+        <div class="skel-avatar"></div>
+        <div class="skel-body">
+          <div class="skel-line skel-line--short"></div>
+          <div class="skel-line"></div>
+          <div class="skel-line skel-line--mid"></div>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <p class="comments__note">
-    {GISCUS_READY
-      ? '用 GitHub 账号参与讨论，评论会同步到本站仓库的 Discussions。'
-      : '评论区还没接入，需要先配置 Giscus。'}
-  </p>
+    <div class="comment-more" data-comment-more hidden>
+      <button type="button" class="comment-more__btn" data-load-more>加载更多评论</button>
+    </div>
 
-  <div class="comments__panel">
-    <Giscus />
     <div class="comments__toast" data-comments-toast role="status" aria-live="polite"></div>
   </div>
 </section>
@@ -120,175 +209,614 @@ const discussionsUrl = GISCUS.repo ? `https://github.com/${GISCUS.repo}/discussi
 </button>
 
 <script>
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-  /* ── 1. 评论数：giscus 的 metadata → 标题旁的徽章 + 浮动按钮角标 ───────── */
-  const countBadge = document.querySelector<HTMLElement>('[data-comment-count]');
-  const fabBadge = document.querySelector<HTMLElement>('[data-fab-badge]');
-  const inlineCounts = [...document.querySelectorAll<HTMLElement>('[data-comment-count-inline]')];
-
-  window.addEventListener('giscus:meta', (event) => {
-    const detail = (event as CustomEvent<{ comments: number; replies: number }>).detail;
-    const total = detail.comments + detail.replies;
-
-    if (countBadge) {
-      countBadge.textContent = `${total} 条`;
-      countBadge.hidden = total === 0;
-    }
-    if (fabBadge) {
-      fabBadge.textContent = total > 99 ? '99+' : String(total);
-      fabBadge.hidden = total === 0;
-    }
-    inlineCounts.forEach((el) => {
-      el.textContent = String(total);
-      el.hidden = total === 0;
-    });
-  });
-
-  /* ── 2. 分享本文：优先系统分享面板，其次复制链接 ─────────────────────── */
-  const shareButton = document.querySelector<HTMLButtonElement>('[data-share-post]');
-  const toast = document.querySelector<HTMLElement>('[data-comments-toast]');
-  let toastTimer = 0;
-
-  const flash = (message: string) => {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add('is-visible');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 1800);
+  type Device = { browser: string; os: string; form: string };
+  type CommentItem = {
+    id: string;
+    parentId: string | null;
+    name: string;
+    site: string;
+    content: string;
+    createdAt: string;
+    isAdmin: boolean;
+    region: string;
+    device: Device;
+    replies: CommentItem[];
   };
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      return true;
-    } catch {
-      const helper = document.createElement('textarea');
-      helper.value = window.location.href;
-      helper.setAttribute('readonly', '');
-      helper.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
-      document.body.appendChild(helper);
-      helper.select();
-      const ok = document.execCommand('copy');
-      helper.remove();
-      return ok;
-    }
-  };
+  const root = document.querySelector<HTMLElement>('[data-comments]');
+  if (root) {
+    const api = (root.dataset.api || '').replace(/\/+$/, '');
+    const slug = root.dataset.slug || location.pathname;
 
-  shareButton?.addEventListener('click', async () => {
-    const data = { title: document.title, url: window.location.href };
-    if (navigator.share) {
+    const $ = <T extends Element>(sel: string, scope: ParentNode = root) => scope.querySelector<T>(sel);
+    const form = $<HTMLFormElement>('[data-comment-form]')!;
+    const listWrap = $<HTMLElement>('[data-comment-list-wrap]')!;
+    const skeleton = $<HTMLElement>('[data-comment-skeleton]')!;
+    const moreWrap = $<HTMLElement>('[data-comment-more]')!;
+    const statusEl = $<HTMLElement>('[data-form-status]')!;
+    const counter = $<HTMLElement>('[data-comment-counter]')!;
+    const countBadge = $<HTMLElement>('[data-comment-count]')!;
+    const fabBadge = document.querySelector<HTMLElement>('[data-fab-badge]');
+    const inlineCounts = [...document.querySelectorAll<HTMLElement>('[data-comment-count-inline]')];
+    const noteEl = $<HTMLElement>('[data-comments-note]')!;
+    const moderationEl = $<HTMLElement>('[data-comments-moderation]')!;
+    const toast = $<HTMLElement>('[data-comments-toast]')!;
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let page = 1;
+    let loading = false;
+    let total = 0;
+    let challengeToken = '';
+    let replyTarget: CommentItem | null = null;
+
+    /* ── 本地记住身份，下次不用重填（只存在这台浏览器） ───────────────── */
+    const IDENTITY_KEY = 'pir-comment-identity';
+    const saved = (() => {
       try {
-        await navigator.share(data);
-        return;
+        return JSON.parse(localStorage.getItem(IDENTITY_KEY) || '{}');
       } catch {
-        // 用户取消或系统面板不可用 → 退回复制
+        return {};
       }
-    }
-    flash((await copyLink()) ? '链接已复制' : '复制失败，请手动复制地址栏');
-  });
+    })();
+    const nameInput = form.elements.namedItem('name') as HTMLInputElement;
+    const emailInput = form.elements.namedItem('email') as HTMLInputElement;
+    const siteInput = form.elements.namedItem('site') as HTMLInputElement;
+    const contentInput = form.elements.namedItem('content') as HTMLTextAreaElement;
+    if (saved.name) nameInput.value = saved.name;
+    if (saved.email) emailInput.value = saved.email;
+    if (saved.site) siteInput.value = saved.site;
 
-  /* ── 3. 跳到评论区 / 回到阅读位置 ──────────────────────────────────────
-   * savedY 只在内存里存：同一页面视图内跳回来有效，刷新后自然失效，
-   * 避免下次打开文章时莫名其妙被送回上一次的位置。
-   */
-  const section = document.getElementById('comments');
-  const fab = document.querySelector<HTMLButtonElement>('[data-comments-fab]');
-  const jumpIcon = fab?.querySelector<HTMLElement>('[data-fab-icon]');
-  const returnIcon = fab?.querySelector<HTMLElement>('[data-fab-icon-return]');
-  let savedY: number | null = null;
-  // 滚动动画会途经原始位置，不能一看「离原位近」就判定已经回来了，
-  // 得先确认真的离开过（离原位超过 200px）。
-  let leftOrigin = false;
-
-  const setFabMode = (mode: 'jump' | 'return') => {
-    if (!fab) return;
-    fab.dataset.mode = mode;
-    const isReturn = mode === 'return';
-    if (jumpIcon) jumpIcon.hidden = isReturn;
-    if (returnIcon) returnIcon.hidden = !isReturn;
-    fab.setAttribute('aria-label', isReturn ? '回到阅读位置' : '跳到评论区');
-    fab.title = isReturn ? '回到阅读位置' : '跳到评论区';
-  };
-
-  const scrollToComments = () => {
-    if (!section) return;
-    savedY = window.scrollY;
-    leftOrigin = false;
-    setFabMode('return');
-    section.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
-    // 焦点给标题，键盘用户跟得上
-    document.getElementById('comments-heading')?.setAttribute('tabindex', '-1');
-    (document.getElementById('comments-heading') as HTMLElement | null)?.focus({
-      preventScroll: true,
-    });
-  };
-
-  const backToReading = () => {
-    if (savedY === null) return;
-    const target = savedY;
-    window.scrollTo({ top: target, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-    savedY = null;
-    leftOrigin = false;
-    setFabMode('jump');
-  };
-
-  // 页内所有「跳到评论」入口（标题区药丸、浮动按钮）
-  document.querySelectorAll<HTMLElement>('[data-jump-comments]').forEach((trigger) => {
-    trigger.addEventListener('click', (event) => {
-      event.preventDefault();
-      scrollToComments();
-    });
-  });
-
-  fab?.addEventListener('click', () => {
-    if (fab.dataset.mode === 'return') backToReading();
-    else scrollToComments();
-  });
-
-  /* 浮动按钮显隐：还没到评论区时是「跳到评论」，进到评论区后是「回到阅读位置」 */
-  if (fab && section) {
-    let frame = 0;
-    const updateFab = () => {
-      frame = 0;
-      const scrolled = window.scrollY;
-      const sectionTop = section.getBoundingClientRect().top;
-      const inComments = sectionTop <= window.innerHeight * 0.6;
-
-      if (inComments) {
-        if (savedY === null) {
-          fab.classList.remove('is-visible');
-          return;
-        }
-        setFabMode('return');
-      } else {
-        // 停在页面顶部时不打扰阅读
-        if (scrolled < window.innerHeight * 0.4) {
-          fab.classList.remove('is-visible');
-          return;
-        }
-        if (savedY !== null && !leftOrigin && Math.abs(scrolled - savedY) > 200) {
-          leftOrigin = true;
-        }
-        if (savedY !== null && leftOrigin && Math.abs(scrolled - savedY) < 48) {
-          // 已经真的回到原位 → 复位成「跳到评论」
-          savedY = null;
-          leftOrigin = false;
-          setFabMode('jump');
-        }
+    const rememberIdentity = () => {
+      try {
+        localStorage.setItem(
+          IDENTITY_KEY,
+          JSON.stringify({ name: nameInput.value.trim(), email: emailInput.value.trim(), site: siteInput.value.trim() }),
+        );
+      } catch {
+        /* 隐私模式下写不进去，忽略 */
       }
-
-      fab.classList.add('is-visible');
     };
 
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (frame === 0) frame = window.requestAnimationFrame(updateFab);
-      },
-      { passive: true },
-    );
-    window.addEventListener('resize', updateFab);
-    updateFab();
+    /* ── 小工具 ─────────────────────────────────────────────────────── */
+    const flash = (message: string, tone: 'ok' | 'error' = 'ok') => {
+      if (!toast) return;
+      toast.textContent = message;
+      toast.dataset.tone = tone;
+      toast.classList.add('is-visible');
+      window.clearTimeout(Number(toast.dataset.timer || 0));
+      toast.dataset.timer = String(window.setTimeout(() => toast.classList.remove('is-visible'), 2400));
+    };
+
+    const relTime = (iso: string) => {
+      const then = new Date(iso).getTime();
+      if (!Number.isFinite(then)) return '';
+      const diff = Date.now() - then;
+      const min = Math.round(diff / 60000);
+      if (min < 1) return '刚刚';
+      if (min < 60) return `${min} 分钟前`;
+      const hour = Math.round(min / 60);
+      if (hour < 24) return `${hour} 小时前`;
+      const day = Math.round(hour / 24);
+      if (day < 30) return `${day} 天前`;
+      const d = new Date(then);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const fullTime = (iso: string) => {
+      const d = new Date(iso);
+      return Number.isFinite(d.getTime()) ? d.toLocaleString('zh-CN', { hour12: false }) : '';
+    };
+
+    /* 头像：名字首字 + 由名字决定的色相，不请求任何外部服务 */
+    const hueOf = (name: string) => {
+      let h = 0;
+      for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) % 360;
+      return h;
+    };
+
+    const avatarHtml = (name: string, isAdmin: boolean) => {
+      const hue = isAdmin ? 209 : hueOf(name);
+      const initial = (name || '?').trim().slice(0, 1).toUpperCase();
+      return `<span class="comment-avatar${isAdmin ? ' comment-avatar--admin' : ''}" style="--h:${hue}" aria-hidden="true">${initial}</span>`;
+    };
+
+    const deviceLabel = (device?: Device) => {
+      if (!device) return '';
+      return [device.form, device.browser, device.os].filter(Boolean).join(' · ');
+    };
+
+    const escape = (s: string) =>
+      s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+    const setCounts = (n: number) => {
+      total = n;
+      countBadge.textContent = `${n} 条`;
+      countBadge.hidden = n === 0;
+      if (fabBadge) {
+        fabBadge.textContent = n > 99 ? '99+' : String(n);
+        fabBadge.hidden = n === 0;
+      }
+      inlineCounts.forEach((el) => {
+        el.textContent = String(n);
+        el.hidden = n === 0;
+      });
+    };
+
+    /* ── 渲染 ───────────────────────────────────────────────────────── */
+    const renderMeta = (c: CommentItem) => {
+      const bits = [
+        c.region && !c.isAdmin ? `<span class="comment-meta__bit">${escape(c.region)}</span>` : '',
+        c.device && deviceLabel(c.device)
+          ? `<span class="comment-meta__bit comment-meta__bit--device">${escape(deviceLabel(c.device))}</span>`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('');
+
+      const showTag = c.isAdmin && c.name !== '博主';
+
+      return `<div class="comment-meta">
+        <span class="comment-name">${escape(c.name)}${showTag ? '<span class="comment-tag">博主</span>' : ''}</span>
+        ${bits}
+        <time class="comment-time" datetime="${escape(c.createdAt)}" title="${escape(fullTime(c.createdAt))}">${escape(relTime(c.createdAt))}</time>
+      </div>`;
+    };
+
+    const renderActions = (c: CommentItem, isReply: boolean) => `
+      <div class="comment-actions">
+        ${isReply ? '' : `<button type="button" class="comment-action" data-reply="${c.id}">回复</button>`}
+        <button type="button" class="comment-action" data-copy="${c.id}">复制链接</button>
+        ${c.site ? `<a class="comment-action" href="${escape(c.site)}" target="_blank" rel="nofollow noopener noreferrer noopener">主页</a>` : ''}
+      </div>`;
+
+    const renderComment = (c: CommentItem, isReply = false): string => `
+      <li class="comment${isReply ? ' comment--reply' : ''}" id="comment-${c.id}" data-comment-id="${c.id}">
+        <div class="comment__main">
+          ${avatarHtml(c.name, c.isAdmin)}
+          <div class="comment__body">
+            ${renderMeta(c)}
+            <div class="comment__text">${escape(c.content).replace(/\n/g, '<br />')}</div>
+            ${renderActions(c, isReply)}
+          </div>
+        </div>
+        ${
+          c.replies?.length
+            ? `<ol class="comment__replies">${c.replies.map((r) => renderComment(r, true)).join('')}</ol>`
+            : ''
+        }
+      </li>`;
+
+    const renderEmpty = () => `
+      <div class="comment-empty">
+        <span class="comment-empty__icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 20 20" fill="none">
+            <path d="M10 16.75c3.87 0 7-2.91 7-6.5s-3.13-6.5-7-6.5-7 2.91-7 6.5c0 1.43.5 2.75 1.35 3.82l-.83 2.63 2.86-.78c1.07.53 2.29.83 3.62.83Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <p class="comment-empty__title">还没有评论</p>
+        <p class="comment-empty__text">上面那个框就是给你留的，随便说两句。</p>
+      </div>`;
+
+    const ensureList = () => {
+      let list = listWrap.querySelector<HTMLOListElement>('[data-comment-list]');
+      if (!list) {
+        list = document.createElement('ol');
+        list.className = 'comment-list';
+        list.dataset.commentList = '';
+        listWrap.append(list);
+      }
+      return list;
+    };
+
+    const renderThread = (items: CommentItem[], { append = false } = {}) => {
+      skeleton.hidden = true;
+      const list = ensureList();
+      listWrap.querySelector('.comment-empty')?.remove();
+
+      if (!items.length && !append) {
+        listWrap.append(new DOMParser().parseFromString(renderEmpty(), 'text/html').body.firstElementChild!);
+        return;
+      }
+      const html = items.map((c) => renderComment(c)).join('');
+      if (append) list.insertAdjacentHTML('beforeend', html);
+      else list.innerHTML = html;
+    };
+
+    /* ── 取列表 ─────────────────────────────────────────────────────── */
+    const load = async (target = 1, { append = false } = {}) => {
+      if (loading) return;
+      loading = true;
+      try {
+        const res = await fetch(
+          `${api}/api/comments?slug=${encodeURIComponent(slug)}&page=${target}&size=10`,
+          { headers: { accept: 'application/json' } },
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '评论加载失败');
+
+        page = target;
+        setCounts(data.total ?? 0);
+        renderThread(data.items || [], { append });
+        moreWrap.hidden = !data.hasMore;
+        if (data.config?.moderation === 'manual') {
+          moderationEl.hidden = false;
+          moderationEl.textContent = '当前为人工审核，通过后才会显示';
+        }
+      } catch (err) {
+        skeleton.hidden = true;
+        if (!append) {
+          listWrap.innerHTML = `<div class="comment-error">
+            <p class="comment-error__title">评论暂时取不到</p>
+            <p class="comment-error__text">${escape((err as Error).message)}。评论区服务可能在另一台机器上，或者没启动。</p>
+            <button type="button" class="comment-more__btn" data-retry>重试</button>
+          </div>`;
+          $<HTMLButtonElement>('[data-retry]')?.addEventListener('click', () => {
+            listWrap.innerHTML = '';
+            listWrap.append(skeleton);
+            skeleton.hidden = false;
+            load(1);
+          });
+        }
+      } finally {
+        loading = false;
+      }
+    };
+
+    /* ── 验证码 ─────────────────────────────────────────────────────── */
+    const refreshCaptcha = async (scope: ParentNode = form) => {
+      const q = scope.querySelector<HTMLElement>('[data-captcha-question]');
+      try {
+        const res = await fetch(`${api}/api/comments/challenge`, { headers: { accept: 'application/json' } });
+        const data = await res.json();
+        challengeToken = data.challenge.token;
+        if (q) q.textContent = data.challenge.question;
+        const tokenHolder = scope.querySelector<HTMLInputElement>('[data-captcha-token]');
+        if (tokenHolder) tokenHolder.value = data.challenge.token;
+      } catch {
+        if (q) q.textContent = '取题失败';
+      }
+    };
+
+    $<HTMLButtonElement>('[data-captcha-refresh]')?.addEventListener('click', () => {
+      const input = form.elements.namedItem('captcha') as HTMLInputElement;
+      input.value = '';
+      refreshCaptcha();
+      input.focus();
+    });
+
+    /* ── 发表 ───────────────────────────────────────────────────────── */
+    contentInput?.addEventListener('input', () => {
+      counter.textContent = `${contentInput.value.length} / 2000`;
+    });
+
+    const submitComment = async (
+      payload: { content: string; parentId: string | null },
+      captcha: string,
+      token: string,
+    ) => {
+      const res = await fetch(`${api}/api/comments`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          slug,
+          title: document.title,
+          name: nameInput?.value.trim(),
+          email: emailInput?.value.trim(),
+          site: siteInput?.value.trim(),
+          content: payload.content,
+          parentId: payload.parentId,
+          captcha,
+          challengeToken: token,
+          hp: (form.elements.namedItem('hp') as HTMLInputElement)?.value || '',
+        }),
+      });
+      return { res, data: await res.json().catch(() => ({})) };
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = $<HTMLButtonElement>('[data-comment-submit]')!;
+      const label = $<HTMLElement>('[data-submit-label]')!;
+      const captcha = (form.elements.namedItem('captcha') as HTMLInputElement).value.trim();
+
+      statusEl.textContent = '';
+      statusEl.dataset.tone = '';
+
+      if (!nameInput.value.trim()) return failField('留个昵称吧', nameInput);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim()))
+        return failField('邮箱格式看着不太对', emailInput);
+      if (contentInput.value.trim().length < 2) return failField('写点什么再发吧', contentInput);
+      if (!captcha) return failField('填一下验证码', form.elements.namedItem('captcha') as HTMLInputElement);
+
+      const token = $<HTMLInputElement>('[data-captcha-token]', form)?.value || challengeToken;
+      submit.disabled = true;
+      label.textContent = '发送中…';
+      try {
+        const { res, data } = await submitComment(
+          { content: contentInput.value.trim(), parentId: null },
+          captcha,
+          token,
+        );
+        if (!res.ok) {
+          statusEl.dataset.tone = 'error';
+          statusEl.textContent = data.error || '发送失败';
+          if (data.code === 'CAPTCHA') {
+            (form.elements.namedItem('captcha') as HTMLInputElement).value = '';
+            refreshCaptcha();
+          }
+          return;
+        }
+
+        rememberIdentity();
+        contentInput.value = '';
+        counter.textContent = '0 / 2000';
+        (form.elements.namedItem('captcha') as HTMLInputElement).value = '';
+        refreshCaptcha();
+
+        statusEl.dataset.tone = 'ok';
+        statusEl.textContent = data.message || '已提交';
+        if (savedY !== null) {
+          const back = document.createElement('button');
+          back.type = 'button';
+          back.className = 'comment-back';
+          back.textContent = '回到刚才的位置';
+          back.addEventListener('click', backToReading);
+          statusEl.append(back);
+        }
+        flash(data.message || '评论已发布');
+
+        if (data.status === 'approved' && data.comment) {
+          const list = ensureList();
+          listWrap.querySelector('.comment-empty')?.remove();
+          list.insertAdjacentHTML('afterbegin', renderComment(data.comment as CommentItem));
+          setCounts(total + 1);
+        }
+      } catch {
+        statusEl.dataset.tone = 'error';
+        statusEl.textContent = '网络不通，评论区服务没连上';
+      } finally {
+        submit.disabled = false;
+        label.textContent = '发表评论';
+      }
+    });
+
+    const failField = (message: string, field: HTMLInputElement | HTMLTextAreaElement) => {
+      statusEl.dataset.tone = 'error';
+      statusEl.textContent = message;
+      field.focus();
+    };
+
+    /* ── 回复：在楼层下面插一条内联表单 ─────────────────────────────── */
+    const closeReply = () => {
+      listWrap.querySelector('.comment-reply-form')?.remove();
+      replyTarget = null;
+    };
+
+    listWrap.addEventListener('click', async (event) => {
+      const target = event.target as HTMLElement;
+
+      const replyBtn = target.closest<HTMLElement>('[data-reply]');
+      if (replyBtn) {
+        const id = replyBtn.dataset.reply!;
+        if (replyTarget?.id === id) return closeReply();
+        closeReply();
+        if (!nameInput.value.trim() || !emailInput.value.trim()) {
+          flash('先在下面的表单里填好昵称和邮箱，再回复', 'error');
+          nameInput.focus();
+          return;
+        }
+        const anchor = document.getElementById(`comment-${id}`);
+        if (!anchor) return;
+        replyTarget = { id } as CommentItem;
+        const holder = document.createElement('div');
+        holder.className = 'comment-reply-form';
+        holder.innerHTML = `
+          <div class="comment-reply-form__head">
+            回复 <strong>${escape(anchor.querySelector('.comment-name')?.textContent || '')}</strong>
+            <button type="button" class="comment-reply-form__close" data-reply-cancel aria-label="取消回复">取消</button>
+          </div>
+          <textarea class="comment-textarea comment-textarea--reply" rows="3" maxlength="1000" placeholder="写回复…"></textarea>
+          <div class="comment-reply-form__foot">
+            <span class="comment-captcha">
+              <span class="comment-captcha__label">验证</span>
+              <span class="comment-captcha__question" data-captcha-question>…</span>
+              <input class="comment-input comment-input--captcha" type="text" inputmode="numeric" maxlength="4" placeholder="答案" data-reply-captcha />
+              <input type="hidden" data-captcha-token value="" />
+            </span>
+            <button type="button" class="comment-submit comment-submit--sm" data-reply-submit>发送回复</button>
+          </div>`;
+        anchor.querySelector('.comment__body')?.append(holder);
+        await refreshCaptcha(holder);
+        holder.querySelector('textarea')?.focus();
+        return;
+      }
+
+      if (target.closest('[data-reply-cancel]')) return closeReply();
+
+      const submitReply = target.closest<HTMLElement>('[data-reply-submit]');
+      if (submitReply) {
+        const holder = submitReply.closest<HTMLElement>('.comment-reply-form')!;
+        const textarea = holder.querySelector('textarea')!;
+        const captchaInput = holder.querySelector<HTMLInputElement>('[data-reply-captcha]')!;
+        const token = holder.querySelector<HTMLInputElement>('[data-captcha-token]')?.value || challengeToken;
+        const content = textarea.value.trim();
+        if (content.length < 1) return textarea.focus();
+        if (!captchaInput.value.trim()) return captchaInput.focus();
+
+        submitReply.setAttribute('disabled', 'true');
+        try {
+          const { res, data } = await submitComment(
+            { content, parentId: replyTarget?.id ?? null },
+            captchaInput.value.trim(),
+            token,
+          );
+          if (!res.ok) {
+            flash(data.error || '回复失败', 'error');
+            if (data.code === 'CAPTCHA') await refreshCaptcha(holder);
+            return;
+          }
+          closeReply();
+          flash(data.message || '回复已提交');
+          if (data.status === 'approved') {
+            await load(1);
+          }
+        } catch {
+          flash('网络不通，回复没发出去', 'error');
+        } finally {
+          submitReply.removeAttribute('disabled');
+        }
+        return;
+      }
+
+      const copyBtn = target.closest<HTMLElement>('[data-copy]');
+      if (copyBtn) {
+        const link = `${location.origin}${location.pathname}#comment-${copyBtn.dataset.copy}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          flash('这条评论的链接已复制');
+        } catch {
+          flash('复制失败，请手动复制地址栏', 'error');
+        }
+      }
+    });
+
+    /* ── 加载更多 ───────────────────────────────────────────────────── */
+    $<HTMLButtonElement>('[data-load-more]')?.addEventListener('click', () => {
+      load(page + 1, { append: true });
+    });
+
+    /* ── 分享 ───────────────────────────────────────────────────────── */
+    const copyLink = async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        return true;
+      } catch {
+        const helper = document.createElement('textarea');
+        helper.value = window.location.href;
+        helper.setAttribute('readonly', '');
+        helper.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+        document.body.appendChild(helper);
+        helper.select();
+        const okCopy = document.execCommand('copy');
+        helper.remove();
+        return okCopy;
+      }
+    };
+
+    document.querySelector<HTMLButtonElement>('[data-share-post]')?.addEventListener('click', async () => {
+      const data = { title: document.title, url: window.location.href };
+      if (navigator.share) {
+        try {
+          await navigator.share(data);
+          return;
+        } catch {
+          /* 用户取消 → 退回复制 */
+        }
+      }
+      flash((await copyLink()) ? '链接已复制' : '复制失败，请手动复制地址栏');
+    });
+
+    /* ── 跳到评论区 / 回到阅读位置 ──────────────────────────────────── */
+    const section = document.getElementById('comments');
+    const fab = document.querySelector<HTMLButtonElement>('[data-comments-fab]');
+    const jumpIcon = fab?.querySelector<HTMLElement>('[data-fab-icon]');
+    const returnIcon = fab?.querySelector<HTMLElement>('[data-fab-icon-return]');
+    let savedY: number | null = null;
+    let leftOrigin = false;
+
+    const setFabMode = (mode: 'jump' | 'return') => {
+      if (!fab) return;
+      fab.dataset.mode = mode;
+      const isReturn = mode === 'return';
+      if (jumpIcon) jumpIcon.hidden = isReturn;
+      if (returnIcon) returnIcon.hidden = !isReturn;
+      fab.setAttribute('aria-label', isReturn ? '回到阅读位置' : '跳到评论区');
+      fab.title = isReturn ? '回到阅读位置' : '跳到评论区';
+    };
+
+    const scrollToComments = () => {
+      if (!section) return;
+      savedY = window.scrollY;
+      leftOrigin = false;
+      setFabMode('return');
+      section.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
+      document.getElementById('comments-heading')?.focus({ preventScroll: true });
+    };
+
+    const backToReading = () => {
+      if (savedY === null) return;
+      const target = savedY;
+      window.scrollTo({ top: target, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      savedY = null;
+      leftOrigin = false;
+      setFabMode('jump');
+    };
+
+    document.querySelectorAll<HTMLElement>('[data-jump-comments]').forEach((trigger) => {
+      trigger.addEventListener('click', (event) => {
+        event.preventDefault();
+        scrollToComments();
+      });
+    });
+
+    fab?.addEventListener('click', () => {
+      if (fab.dataset.mode === 'return') backToReading();
+      else scrollToComments();
+    });
+
+    if (fab && section) {
+      let frame = 0;
+      const updateFab = () => {
+        frame = 0;
+        const scrolled = window.scrollY;
+        const sectionTop = section.getBoundingClientRect().top;
+        const inComments = sectionTop <= window.innerHeight * 0.6;
+
+        if (inComments) {
+          if (savedY === null) {
+            fab.classList.remove('is-visible');
+            return;
+          }
+          setFabMode('return');
+        } else {
+          if (scrolled < window.innerHeight * 0.4) {
+            fab.classList.remove('is-visible');
+            return;
+          }
+          if (savedY !== null && !leftOrigin && Math.abs(scrolled - savedY) > 200) leftOrigin = true;
+          if (savedY !== null && leftOrigin && Math.abs(scrolled - savedY) < 48) {
+            savedY = null;
+            leftOrigin = false;
+            setFabMode('jump');
+          }
+        }
+        fab.classList.add('is-visible');
+      };
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (frame === 0) frame = window.requestAnimationFrame(updateFab);
+        },
+        { passive: true },
+      );
+      window.addEventListener('resize', updateFab);
+      updateFab();
+    }
+
+    /* ── 启动 ───────────────────────────────────────────────────────── */
+    refreshCaptcha();
+    load(1).then(() => {
+      // 从「#comment-xxx」直接进来时，把那层楼标记一下
+      if (location.hash.startsWith('#comment-')) {
+        requestAnimationFrame(() => {
+          const el = document.querySelector<HTMLElement>(location.hash);
+          el?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
+          el?.classList.add('is-flash');
+          setTimeout(() => el?.classList.remove('is-flash'), 1600);
+        });
+      }
+    });
+    noteEl.textContent = '不需要登录，填昵称和邮箱就能发。邮箱不会公开，也不会用来发推广。';
   }
 </script>

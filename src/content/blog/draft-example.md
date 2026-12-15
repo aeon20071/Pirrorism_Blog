@@ -2,8 +2,10 @@
 title: 草稿示例
 description: '这是一篇草稿。设置 draft: true 后，本地开发能看到它，生产构建会自动隐藏。'
 category: 随笔
+cover: /media/images/poster-circles.jpg
+coverAlt: 几何图形占位封面
 tags: [草稿]
-pubDate: 2026-12-14
+pubDate: 2026-09-05
 draft: true
 ---
 
