@@ -84,23 +84,20 @@ npx astro sync
 
 生成 `.astro/types.d.ts` 和内容集合的类型，编辑器才有补全。
 
-### 5. 配置 Giscus（可选）
+### 5. 配置评论（可选）
 
 ```bash
 cp .env.example .env
 ```
 
-打开 <https://giscus.app>，填入仓库（需公开 + 开启 Discussions + 装好 giscus App），
-把生成代码里的四个 `data-*` 值填进 `.env`：
+评论是自建的，和后台同一个 Node 进程（默认 `http://127.0.0.1:4322`），不需要注册任何第三方服务：
 
 ```ini
-PUBLIC_GISCUS_REPO=你的用户名/仓库名
-PUBLIC_GISCUS_REPO_ID=R_kgDOxxxxxxxx
-PUBLIC_GISCUS_CATEGORY=Announcements
-PUBLIC_GISCUS_CATEGORY_ID=DIC_kwDOxxxxxxxx
+PUBLIC_COMMENTS_API=http://127.0.0.1:4322
+# PUBLIC_COMMENTS_ENABLED=false   # 临时关掉评论表单
 ```
 
-没配也不影响其他功能，文章页会显示一张「评论还没接入」的提示卡；四项齐全后评论区自动出现（本仓库已配好，分类用 `Announcements`）。
+启动后台（双击 `start-blog.bat` 选 1，或 `npm run admin`）评论就能用；只跑 `npm run dev` 时评论区会显示「评论服务没启动」并提供重试，不影响阅读。
 
 ### 6. 启动
 
@@ -112,23 +109,27 @@ npm run dev
 
 ### 一键启动脚本
 
-项目根目录有 `start-blog.bat`，**双击即可**，不用记命令。菜单里有四个选项：
+项目根目录只有 **一个** 入口：`start-blog.bat`，双击即可。它会自己定位目录、首次运行自动 `npm install`、检查 Node，**并且把前台和后台一起拉起来**——不用再分别点两个脚本。
 
 | 选项 | 作用 |
 | --- | --- |
-| `1` | 启动开发服务器（自动开浏览器） |
-| `2` | 构建 + 预览（自动开浏览器，搜索可用） |
-| `3` | 在 VS Code 中打开项目 |
-| `4` | 在 IntelliJ IDEA 中打开项目 |
+| `1` | 前台（dev）+ 后台，评论可用；搜索不可用 |
+| `2` | 构建 + 前台（preview）+ 后台；搜索可用，最接近线上 |
+| `3` | 只开后台 |
+| `4` | 在 VS Code 中打开项目 |
+| `5` | 在 IntelliJ IDEA 中打开项目 |
 
-脚本会自己定位所在目录、首次运行自动 `npm install`、检查 Node 是否安装。
+启动后浏览器会开两个标签：站点和后台（站点等端口真正可连才开，不会打开一个还没起来的地址）。后台服务跑在一个单独的最小化窗口里，标题是 `Pirrorism Blog - Admin`，**关掉那个窗口就是停后台**；主窗口 `Ctrl + C` 只停站点。
 
-端口不是写死的：默认开发用 4321、预览用 4322，**被占用就自动往后找一个空闲端口**，并等服务器真正能连上之后再用那个端口开浏览器。所以控制台里打印的地址永远是可用的那个；如果旧服务器还占着 4321，新实例会落在 4322，不会出现「浏览器打开一个打不开的端口」。预览前脚本会先 `astro preview stop` 清掉 Astro 的全局单实例注册表，否则第二个预览会直接报 "Another astro preview server is already running"。
+端口默认：站点 dev `4321`、preview `4331`、后台 `4322`。被占用就自动往后找空闲端口，并且会把选中的后台端口作为 `PUBLIC_COMMENTS_API` 传给站点进程——所以后台换到 4323 时，评论区也跟着走，不会出现「评论发不出去」。
+
+Node 版本要求 **22.23.4+**（Astro 7 的要求）。本机 PATH 里的 Node 是 22.23.2，脚本发现版本不够时会自动切到 WorkBuddy 自带的 `22.23.4-6`，所以双击运行不会因为版本号差一点点而失败。
 
 > **改这个脚本时注意**：文件必须是 **纯 ASCII + CRLF 换行 + 无 BOM**。
 > Windows 的 `cmd.exe` 按控制台代码页（本机是 936 / GBK）读取 `.bat`，
 > 里面写中文或用 LF 换行都会导致乱码和语法错误。
-> 脚本自带两个调试入口：`start-blog.bat --free-port 4321` 只打印选中的端口，`--wait-open 4321` 只做「等端口 → 开浏览器」。
+> 调试入口（都不弹浏览器）：`--free-port 4321` 打印首个空闲端口；`--wait-open 4321 4322` 只等端口；`--dev / --preview / --admin-only` 直接跑某个模式；`--no-open` 不打开标签页。
+
 
 ---
 
@@ -143,6 +144,7 @@ npm run dev
 | `npm run check` | 类型检查（`.astro` + `.ts`），改完代码提交前跑一下 |
 | `npx astro sync` | 改了 `content.config.ts` 之后重新生成类型 |
 | `npm run version:check` | 校验当前版本号是否符合规则 |
+| `npm run admin` | 启动本地后台（<http://127.0.0.1:4322/>） |
 | `npm run version:patch` | 修订号 +1（`0.1.0` → `0.1.1`） |
 | `npm run version:minor` | 次版本号 +1（`0.1.1` → `0.2.0`） |
 
@@ -301,75 +303,45 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - 调试：播放器是自定义元素 + Shadow DOM，DevTools 里勾上「Show user agent shadow DOM」才能看到皮肤内部。
 - 换播放器：只改这两个文件，文章 frontmatter 的 `attachments` 结构不用动。
 
-### 评论（Giscus）
+### 评论（自建，不再用 giscus）
 
-- 配置在 `src/config.ts`，值来自 `.env`（`PUBLIC_` 前缀才会到浏览器）。
-- **四件套**：`PUBLIC_GISCUS_REPO` / `REPO_ID` / `CATEGORY` / `CATEGORY_ID`，四项齐全 `GISCUS_READY` 才为 true（当前已配好，走的是仓库的 `Announcements` 分类）。
-- 仓库侧的两个前置动作只能用网页点（App 安装没有公开 API）：
-  1. Repo → Settings → Features → 勾选 **Discussions** → Save
-  2. <https://github.com/apps/giscus/installations/new> → 选中该仓库 → Install
-- 拿到 `categoryId` 的两种方式：
-  - `GITHUB_TOKEN=<有 Discussions 读权限的 token> node scripts/giscus.mjs --write`：读了分类列表、找到同名分类后直接写回 `.env`（不加 `--write` 是只读预览）。
-  - 或打开 <https://giscus.app>，填仓库、选分类，从生成的代码里复制 `data-category-id`。
-- **没有用官方 `client.js`**，`Giscus.astro` 自己拼 widget URL 并挂 iframe。原因：官方注入方式在本站（文章页 + Fluent/Acrylic 那套合成层）会出现「首次合成按旧尺寸光栅化 → 评论框半宽、高度被截断 → 一两秒后才自愈」。自管 iframe 才能控制加载时机：
-  1. `IntersectionObserver` 在距视口 400px 时才创建 iframe（省一次第三方请求，也避开离屏首绘）；
-  2. 挂 `src` 前先 `opacity: 0`；
-  3. 收到 giscus `postMessage` 报来的正常高度（`resizeHeight > 200`）后再淡入，骨架状态不露脸；
-  4. 高度一直跟着 `resizeHeight` 走，不写死；`load` 后 2.5s / 总共 5s 两重兜底，网络异常也不会永远空白。
-- 主题同步：监听 `themechange` → `postMessage` 的 `setConfig`，不重载 iframe，输入中的草稿不会丢（已实测）。
-- 调试：
-  - 控制台看 `document.querySelector('iframe.giscus-frame')` 是否存在；不存在说明还没滚到评论区，或 `.env` 缺项；
-  - 显示 "giscus is not installed on this repository" 说明第 2 步没做；
-  - 新页面首次打开时 giscus 会回 `{"error":"Discussion not found"}`，正常 —— Discussion 要等第一条评论时才创建。
-
-#### 评论区外壳（`CommentSection.astro` + `comments.css`）
-
-giscus 渲染出来的是一整块 GitHub 风格 UI，直接贴在正文后面会「糊成一层」。外壳按 Fluent 的
-Layer 逻辑把层级拉开，越往里越亮：
-
-| 层 | 底色 | 边框 |
-| --- | --- | --- |
-| 正文 | 页面底 | 无 |
-| `.comments`（分区） | 同上，上方一条 hairline + 大留白 + 品牌竖线标题 | 只有上边线 |
-| `.comments__panel`（卡片） | `neutralBackground2` | 1px `neutralStroke2` + `--shadow2` |
-| giscus 里的评论条目 | `neutralBackground1` | 1px 描边，hover 抬阴影 |
-
-- 标题行右侧是「分享」和「Discussions」两个 subtle button；手机上只留图标（`max-width: 479px`）。
-- 评论数来自 `emitMetadata=1`：`Giscus.astro` 把 `totalCommentCount/totalReplyCount` 转成 `giscus:meta` 事件，
-  `CommentSection.astro` 再写进标题旁的徽章和浮动按钮角标。为 0 时徽章隐藏。
-- **跳到评论区 / 回到阅读位置**：标题区 meta 行有一颗「评论」药丸（`.post-jump`），右侧一列浮动按钮
-  （`.post-fab`，在「返回顶部」上方 `bottom: 5.5rem`，两者不打架）。跳转前把 `scrollY` 记在内存里，
-  之后按钮变成「回到阅读位置」，滚回原位会自动复位。判定「已经离开过」用的是 `leftOrigin`：
-  滚动动画本身会途经原位，不能一看距离近就复位，否则按钮会在动画途中闪回「跳到评论」。
-- `comments.css` 在 `global.css` 里排在 `category.css` 之后。
-
-#### giscus 内部主题（`public/giscus/fluent-light.css` / `fluent-dark.css`）
-
-giscus 的 `theme` 参数可以直接给一个 CSS 地址，这两份就是把 Primer 变量重映射到 Fluent 2 色阶的自定义主题。
-三个必须记住的坑：
-
-1. **必须带 CORS 头**。giscus 用 `<link rel="stylesheet" crossorigin="anonymous">` 加载主题，
-   响应里没有 `Access-Control-Allow-Origin` 时，样式表「加载成功但一条规则都不生效」——
-   表现是评论区仍是 GitHub 原生样式，控制台也不报错。`astro.config.mjs` 里已给 dev / preview 显式开了；
-   **线上托管方也要给 `public/giscus/*.css` 加这个头**（GitHub Pages 加不了，Netlify / Vercel / Cloudflare 可以）。
-2. **选择器统一带 `:not(#gsc)`**。giscus 自带的 Next 样式表在文档顺序上晚于 theme 加载，
-   同权重规则会被它压掉，所以每条选择器末尾挂一个不匹配任何元素的 ID 级 `:not()` 抬权重。新增规则照做。
-3. **URL 带 `?v=`**。`public/` 下的文件没有指纹，浏览器会一直吃旧缓存，改完主题看不到变化就是它。
-   项目没装 `@types/node`，所以不读文件算哈希：改完 `fluent-*.css` 把 `Giscus.astro` 里的
-   `THEME_VERSION` 加一即可。
-
-#### 想看「有评论」的样子
-
-GitHub 上的讨论要等第一条真实评论才创建，本地想看效果可以临时把 `.env` 指向一条现成讨论：
+早期用的是 giscus（GitHub Discussions 的 iframe），后来换掉了，原因很实在：国内访问 GitHub 慢、iframe 的样式改不进去（只剩几根线）、加载时要等一轮认证。现在是自己的 Node 服务，和后台同一个进程、同一份数据。
 
 ```
-PUBLIC_GISCUS_MAPPING=number      # specific / number 都行，number 填讨论编号最省事
-PUBLIC_GISCUS_TERM=34504
+浏览器 ──POST /api/comments──▶ admin/server.mjs ──▶ data/comments.json
+        ◀── JSON 列表 ────────  (限流 / 验证码 / 反垃圾 / 审核)
 ```
 
-两个已知限制：`giscus/giscus` 自家仓库会被 giscus 主动拒绝（跳到一条「请勿用本仓库测试」的公告），
-其它仓库多半没装 giscus App，会显示 "giscus is not installed on this repository"。用完记得改回
-`pathname` 并删掉 `PUBLIC_GISCUS_TERM`。
+- **发一条评论只要三样**：昵称、邮箱、验证码（网址选填）。邮箱不公开，只用于生成头像和以后做回复通知；验证码是服务端出的加减法题，5 分钟有效。
+- **会记录什么**：IP 的 sha256 前 12 位、地区、设备（浏览器 / 系统 / 桌面或移动）。前台只显示地区和设备；IP 只在后台可见，而且打了掩码。
+- **审核**：默认人工（`data/comments.config.json` 里 `moderation: 'manual'`），后台通过后才出现在页面上；切成自动就即时生效，不用重启。
+- **反垃圾**：蜜罐字段、敏感词表、链接超过 3 条、纯符号、过短，都会直接标成垃圾；同一 IP 1 分钟 1 条、10 分钟 3 条，超了返回 429。
+- **楼中楼**：只做两层。回复挂在父评论下面，博主回复带「博主」标签、直接通过；通过父评论会连带通过它下面的待审回复，删除父评论会连带删除回复。
+- **地区**：有 `cf-ipcountry`（Cloudflare）或 `x-vercel-ip-country` 时用请求头，本机访问记「本机」，都没配就是「未知地区」。想按 IP 精确查省/市，配 `COMMENT_GEO_API`。
+
+#### 跳到评论区 / 回到阅读位置
+
+文章标题下有一颗粒「评论」，点它平滑滚到评论区；右下角的浮动按钮这时变成「回到阅读位置」，点一下回到原来看的那一段。滚动判定用的是「有没有真正离开过原位」，所以回程动画经过原位时按钮不会闪。
+
+单条评论可以复制链接（`/posts/xxx/#comment-<id>`），打开会自动滚到那条并做一次高亮。
+
+#### 排队、分页与空态
+
+评论区默认一页 20 条，底部「加载更多」按需追加（不整页刷新）。空的时候是一张说明卡，不画假评论；接口挂了会显示错误 + 重试，不会一直转圈。
+
+#### 数据在哪、怎么迁
+
+- `data/comments.json`：评论正文与状态（`pending` / `approved` / `spam`）。
+- `data/comments.config.json`：审核模式、是否允许评论。
+- 两个文件都是「临时文件写完再 rename」的原子写；文件损坏会自动改名成 `.broken-<时间戳>` 再重建空库，站点不会因为评论挂了打不开。
+- `data/` 在 `.gitignore` 里，**不入库**。搬家 / 上线时把整个 `data/` 目录复制过去就行。
+
+#### 上线时要注意
+
+现在评论接口只监听 `127.0.0.1`。正式上线有两条路：
+
+1. **同域反代（推荐）**：让 `/api/*` 打到 Node 服务，`PUBLIC_COMMENTS_API` 留空（走同源）。没有 CORS、没有跨站 Cookie 问题。
+2. **独立子域**：把 `PUBLIC_COMMENTS_API` 改成公网地址。服务端已经允许跨源，但要在反代上限流，别让验证码接口被刷。
 
 ### 主题切换
 
@@ -496,14 +468,69 @@ Fluent 2 默认品牌色是 `#0f6cbd` 蓝。品牌色是主题级变量，换色
 
 ---
 
-## 九、目录结构
+## 九、本地后台
+
+写文章、管文章、看统计都在 `http://127.0.0.1:4322/`，**只在本机跑，不参与 Astro 构建，也不上线**。
+
+### 启动
+
+双击 `start-blog.bat` 选 `1` 或 `3`（会顺带起前台），或者只起后台：
+
+```bash
+npm run admin
+```
+
+### 为什么是独立服务
+
+内容的唯一真相仍然是 `src/content/blog/*.md` + git。后台**没有数据库**，它就是「安全的 Markdown 编辑器 + git 操作面板」：
+
+- 保存 = 原子写回 `.md`（frontmatter 用 `yaml` 解析、序列化手写，保证回写不产生无意义 diff）
+- 发布 = 构建 → 提交 → 推送，三步都要手动确认，不会偷偷推送
+- 统计 = 直接扫描本地 Markdown 算，离线可用、零外部依赖
+
+所以不存在「后台改了、站点没变」这种双份真相的问题。
+
+### 登录
+
+账号 `allen`，密码来自项目根目录 `.env` 的 `ADMIN_PASSWORD`。
+
+**第一次启动会自动生成一个随机密码写进 `.env` 并打印在控制台**，改密码就改这一行然后重启服务。会话是内存里的 `pir_admin` cookie（HttpOnly、SameSite=Lax、12 小时滑动续期）；连续输错 8 次锁 5 分钟。所有写操作还要额外带 `x-admin-token` 头与会话 token 对齐，算第二道 CSRF 锁。
+
+服务只监听 `127.0.0.1`，不要在路由器/内网穿透里把它暴露出去。
+
+### 有什么
+
+| 页面 | 能干什么 |
+| --- | --- |
+| 仪表盘 | 篇数/字数/草稿/媒体体积四个指标、近半年版面热力图、分类与标签分布、最近编辑 |
+| 文章 | 列表 + 搜索 + 按分类/状态筛选，新建、复制、删除 |
+| 评论 | 待审/已通过/垃圾三个筛选、搜索、逐条通过或标垃圾、抽屉里回复、删除、一键切换人工/自动审核；导航上有待审数徽章 |
+| 编辑器 | 左边写 Markdown、右边实时预览；frontmatter 表单（标题/摘要/分类/标签/日期/草稿/目录/封面/附件）；`Ctrl+S` 保存 |
+| 分类 / 标签 | 五分类的引用数与字数分布、标签云、体检提示（摘要缺失、分类不在五类内等） |
+| 媒体库 | 拖拽上传到 `public/media/{images,audio,video,files}`，复制路径、删除 |
+| 构建与发布 | 一键 `astro build`（实时日志）、看 git 变更摘要、写提交信息后提交、再推送 |
+| 设置 | 运行信息、快捷键、数据都在哪、打开前台 |
+
+界面材质和前台是同一套配方：整页铺一层 Mica（底色 + 极淡品牌光晕 + 3% 噪点），侧栏是 Acrylic-strong（`blur(40px) saturate(1.4)` + 半透明底 + 噪点），顶栏是 Acrylic（`blur(30px) saturate(1.25)`），对话框和抽屉同理 —— 所以「模糊」下面真的有东西可以糊，不是给纯色加滤镜。侧栏可收起成 72px 图标轨道（点标题右侧的箭头，或 `Ctrl+B`），收起状态记在 localStorage，悬停有自绘 tooltip。
+
+`Ctrl+K` 全局搜索，`Esc` 关弹层。视觉全部复用前台的 `src/styles/fluent-tokens.css`（后台通过 `/assets/fluent-tokens.css` 直读同一份文件），所以深浅色和前台一致，改品牌色只改一处。
+
+---
+
+## 十、目录结构
 
 ```text
 Pirrorism_Blog/
 ├── astro.config.mjs          站点配置（site / trailingSlash / Shiki / Vite）
 ├── package.json
 ├── tsconfig.json             继承 astro/tsconfigs/strict，@/* → src/*
-├── .env.example              Giscus 配置模板
+├── .env.example              环境变量模板（评论接口地址等）
+├── start-blog.bat            唯一入口：前台 + 后台一起启动（Node 探测 + 找空闲端口 + 开浏览器）
+├── data/                     评论数据（不入库）
+├── admin/                    本地后台（不参与构建）
+│   ├── server.mjs            HTTP + 路由 + API + 静态资源
+│   ├── lib/                  env / auth / content / media / ops / stats / http
+│   └── ui/                   index.html + admin.css + admin.js（原生 ESM，无框架）
 ├── public/
 │   ├── favicon.svg
 │   └── media/                图片 / 音频 / 视频 / 附件
