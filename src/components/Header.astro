@@ -20,7 +20,7 @@ const isActive = (href: string) => {
 ---
 
 <header class="acrylic sticky top-0 z-40 border-b border-stroke-subtle">
-  <div class="content-width flex h-16 items-center gap-m">
+  <div class="nav-width flex h-16 items-center gap-m">
     <!-- 站点标识 -->
     <a
       href={url('')}
@@ -88,7 +88,7 @@ const isActive = (href: string) => {
   <!-- 移动端导航：单独一行，空间不够时换行（不能横向裁剪，否则下拉面板会被切掉） -->
   <nav
     aria-label="主导航（移动端）"
-    class="content-width relative flex flex-wrap items-center gap-xxs border-t border-stroke-subtle py-xs md:hidden"
+    class="nav-width relative flex flex-wrap items-center gap-xxs border-t border-stroke-subtle py-xs md:hidden"
   >
     {
       NAV.map((item) =>

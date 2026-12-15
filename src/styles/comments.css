@@ -202,6 +202,102 @@
   min-width: 0;
 }
 
+/* 记住昵称/邮箱：一行轻量控件，不抢表单主视线 */
+.comment-form__remember {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--colorNeutralForeground2);
+}
+
+.comment-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.comment-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.comment-check__box {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStrokeAccessible);
+  border-radius: var(--borderRadiusSmall, 3px);
+  background-color: var(--colorNeutralBackground1);
+  color: transparent;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.comment-check:hover .comment-check__box {
+  border-color: var(--colorNeutralStrokeAccessibleHover, var(--colorNeutralStrokeAccessible));
+}
+
+.comment-check input:checked + .comment-check__box {
+  border-color: var(--colorBrandBackground);
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand, #fff);
+}
+
+.comment-check input:focus-visible + .comment-check__box {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.comment-remember__hint {
+  color: var(--colorNeutralForeground3);
+}
+
+.comment-remember__hint::before {
+  content: '';
+  display: inline-block;
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+  background-color: currentColor;
+  vertical-align: middle;
+}
+
+.comment-remember__clear {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--borderRadiusSmall, 3px);
+  background: none;
+  color: var(--colorNeutralForeground3);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color var(--durationFast) var(--curveEasyEase);
+}
+
+.comment-remember__clear:hover {
+  color: var(--colorBrandForeground1);
+}
+
+.comment-remember__clear:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
 .comment-field__label {
   font-size: 0.75rem;
   line-height: 1rem;

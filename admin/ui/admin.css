@@ -730,6 +730,61 @@ button {
   min-height: 16px;
 }
 
+/* Fluent 勾选框：登录页「30 天记住我」用 */
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fontSizeBase300);
+  color: var(--colorNeutralForeground2);
+  cursor: pointer;
+  user-select: none;
+}
+.checkbox input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.checkbox__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--colorNeutralStrokeAccessible);
+  border-radius: var(--borderRadiusSmall);
+  background: var(--colorNeutralBackground1);
+  color: transparent;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+.checkbox__box svg {
+  width: 12px;
+  height: 12px;
+}
+.checkbox:hover .checkbox__box {
+  border-color: var(--colorNeutralStrokeAccessibleHover);
+}
+.checkbox input:checked + .checkbox__box {
+  border-color: var(--colorBrandBackground);
+  background: var(--colorBrandBackground);
+  color: #fff;
+}
+.checkbox input:focus-visible + .checkbox__box {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+.checkbox__hint {
+  color: var(--colorNeutralForeground3);
+}
+.login__remember {
+  margin: 10px 0 2px;
+}
+
 .input,
 .select,
 .textarea {
@@ -2082,6 +2137,28 @@ kbd {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+.dialog__lede {
+  margin-bottom: 10px;
+  color: var(--colorNeutralForeground2);
+}
+.dialog__body p + p {
+  margin-top: 8px;
+}
+.site-log {
+  max-height: 168px;
+  overflow: auto;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase200);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 /* ============================== toast ============================== */

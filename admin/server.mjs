@@ -34,16 +34,27 @@ import {
 } from './lib/auth.mjs';
 import { deletePost, listPosts, readPost, savePost, slugify, taxonomy } from './lib/content.mjs';
 import { deleteMedia, listMedia, saveUpload } from './lib/media.mjs';
-import { buildState, gitCommit, gitPush, gitStatus, projectInfo, startBuild } from './lib/ops.mjs';
+import {
+  buildState,
+  gitCommit,
+  gitPush,
+  gitStatus,
+  projectInfo,
+  siteStatus,
+  startBuild,
+  startSite,
+  stopSite,
+} from './lib/ops.mjs';
 import {
   addComment,
   adminList,
+  checkLimit,
   findComment,
   getConfig,
   makeChallenge,
+  noteViolation,
   pendingCount,
   publicThread,
-  rateLimited,
   regionOf,
   removeComment,
   requestProfile,
@@ -284,6 +295,18 @@ async function handleApi(req, res, path, method, url) {
     return ok(res, { build: buildState() });
   }
 
+  /* ------------------------------ 前台站点 ------------------------------ */
+
+  if (path === '/api/site/status' && method === 'GET') {
+    return ok(res, { site: await siteStatus() });
+  }
+
+  if (path === '/api/site/start' && method === 'POST') {
+    const current = await siteStatus();
+    if (current.running) return ok(res, { site: current });
+    return ok(res, { site: { ...startSite({ adminPort: PORT }), url: `http://127.0.0.1:4321/` } });
+  }
+
   /* ------------------------------ 评论管理 ------------------------------ */
 
   if (path === '/api/admin/comments' && method === 'GET') {
@@ -371,7 +394,13 @@ async function publicComments(req, res, path, method, url) {
     if (String(payload.hp || '').trim()) return ok(res, { accepted: false, status: 'approved' });
 
     const profile = requestProfile(req);
-    if (rateLimited(profile.ipHash)) return fail(res, 429, '发得太快了，歇一分钟再试');
+    const gate = await checkLimit(profile.ipHash);
+    if (!gate.ok) {
+      // 已被限流还继续撞，计入违规；累计几次自动拉黑，省得一直耗在这
+      await noteViolation(profile.ipHash, { reason: '频繁提交' });
+      res.setHeader('retry-after', String(gate.retryAfter || 60));
+      return fail(res, 429, gate.reason, { retryAfter: gate.retryAfter || 60 });
+    }
 
     if (!verifyChallenge(payload.challengeToken, payload.captcha)) {
       return fail(res, 400, '验证码不对，换一道再试', { code: 'CAPTCHA' });
@@ -403,6 +432,7 @@ async function publicComments(req, res, path, method, url) {
       email,
       site: payload.site,
       content,
+      loadedAt: payload.loadedAt,
       ip: profile.ip,
       ipHash: profile.ipHash,
       region,
@@ -450,7 +480,7 @@ async function login(req, res) {
   const okLogin = checkPassword(String(payload.username || ''), String(payload.password || ''));
   noteAttempt(ip, okLogin);
   if (!okLogin) return fail(res, 401, '账号或密码不对');
-  const id = createSession();
+  const id = createSession({ remember: payload.remember === true });
   const session = sessionFrom({ headers: { cookie: `pir_admin=${id}` } });
   res.setHeader('set-cookie', cookieFor(id));
   return ok(res, { user: adminUser(), token: session.token });
@@ -513,6 +543,10 @@ server.listen(PORT, HOST, () => {
 });
 
 process.on('SIGINT', () => {
+  stopSite();
   console.log('\n后台已停止。');
   process.exit(0);
 });
+
+// 后台窗口被直接关掉时，顺手带走由它拉起的 dev server，别留孤儿进程占着 4321
+process.on('exit', stopSite);

@@ -106,6 +106,86 @@ const siteHref = (path = '') => {
   return base + String(path).replace(/^\//, '');
 };
 
+/**
+ * 打开前台。
+ *
+ * 只开后台（bat 选 3）时 4321 上没人监听，直接新开标签就是连接被拒。
+ * 所以先问后台站点在不在跑：在跑就按它报的端口拼路径；没跑就问一句、
+ * 由后台拉起 dev server，等到能访问再跳。
+ */
+let openingSite = false;
+
+async function openSite(href) {
+  if (openingSite) {
+    toast('前台正在启动，稍等一下');
+    return;
+  }
+  const target = href || siteHref();
+  const relPath = target.replace(/^https?:\/\/[^/]+\/?/, '');
+  // 必须同步开窗，否则 await 之后浏览器会当弹窗拦掉
+  const win = window.open('', '_blank');
+
+  const jump = (base) => {
+    const url = String(base).replace(/\/$/, '') + '/' + relPath;
+    if (win && !win.closed) win.location.replace(url);
+    else window.open(url, '_blank', 'noreferrer');
+  };
+
+  try {
+    let site = (await api.get('/api/site/status')).site;
+    if (site.running) return jump(site.url);
+
+    const go = await confirmDialog({
+      title: '前台还没启动',
+      body: `<p class="dialog__lede">现在只有后台在跑，站点的 4321 端口没有服务。要让后台帮你起一个本地预览吗？</p>
+        <p class="field__hint">启动后会一直跟着这个后台窗口，关掉后台就一起停。</p>`,
+      confirmText: '启动前台',
+    });
+    if (!go) {
+      win?.close();
+      return;
+    }
+
+    openingSite = true;
+    toast('正在启动前台，首次编译要十几秒');
+    await api.post('/api/site/start');
+
+    for (let i = 0; i < 90; i += 1) {
+      await new Promise((r) => setTimeout(r, 1000));
+      site = (await api.get('/api/site/status')).site;
+      if (site.running) break;
+      if (site.error) break;
+    }
+
+    if (site.running) {
+      toast('前台已就绪');
+      jump(site.url);
+    } else {
+      win?.close();
+      const log = (site.log || []).slice(-8).join('\n');
+      await confirmDialog({
+        title: '前台没起来',
+        body: `<p class="dialog__lede">${esc(site.error || '等了 90 秒还没响应')}</p>
+          ${log ? `<pre class="site-log">${esc(log)}</pre>` : ''}
+          <p class="field__hint">最常见的原因是 Node 低于 22.23.4，或 4321 被别的程序占着。用 <code>start-blog.bat</code> 选 1 启动最稳。</p>`,
+        confirmText: '知道了',
+      });
+    }
+  } catch (err) {
+    win?.close();
+    toast(err.message, 'error');
+  } finally {
+    openingSite = false;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('[data-open-site], #view-site');
+  if (!link) return;
+  e.preventDefault();
+  openSite(link.getAttribute('href') || siteHref());
+});
+
 const debounce = (fn, wait = 260) => {
   let t;
   return (...args) => {
@@ -296,7 +376,11 @@ $('#login-form')?.addEventListener('submit', async (e) => {
   try {
     const res = await request('/api/login', {
       method: 'POST',
-      body: { username: data.get('username'), password: data.get('password') },
+      body: {
+        username: data.get('username'),
+        password: data.get('password'),
+        remember: data.get('remember') === 'on',
+      },
     });
     state.token = res.token;
     state.user = res.user;
@@ -1893,7 +1977,7 @@ async function viewSettings(route, root) {
         <p class="page-lead">这一页基本只读：站点信息来自项目文件，账号密码来自 <code>.env</code>。</p>
       </div>
       <div class="page-actions">
-        <a class="btn btn--secondary" href="${esc(site)}" target="_blank" rel="noreferrer">${icons.external}<span>打开前台</span></a>
+        <a class="btn btn--secondary" data-open-site href="${esc(site)}" target="_blank" rel="noreferrer">${icons.external}<span>打开前台</span></a>
       </div>
     </div>
     <div class="grid grid--2">

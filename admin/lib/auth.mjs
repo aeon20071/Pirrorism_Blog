@@ -10,7 +10,7 @@
  * - 所有写操作要求 X-Admin-Token 头，值与会话里的一致；跨站表单/JC 无法自带这个头，
  *   顺带把 CSRF 挡在外面。
  */
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { appendEnv } from './env.mjs';
 
 const SCRYPT_N = 16384;
@@ -18,9 +18,11 @@ const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const KEY_LEN = 64;
 const SESSION_TTL = 1000 * 60 * 60 * 12; // 12 小时
+const REMEMBER_TTL = 1000 * 60 * 60 * 24 * 30; // 30 天
 const COOKIE = 'pir_admin';
 
-const sessions = new Map();
+/** 已退出登录的会话；只在内存里，进程重启就清空（Cookie 本身也过期了） */
+const revoked = new Map();
 const attempts = new Map();
 
 export function hashPassword(password) {
@@ -90,31 +92,57 @@ export function noteAttempt(ip, ok) {
   attempts.set(ip, rec);
 }
 
-export function createSession() {
-  const id = randomBytes(24).toString('hex');
-  sessions.set(id, { expires: Date.now() + SESSION_TTL, token: randomBytes(18).toString('hex') });
-  return id;
+/**
+ * 会话改成「自签名 Cookie」而不是内存表。
+ *
+ * 原因：要支持「30 天记住我」。内存会话一重启就没了，用户第二天打开又得登录，
+ * 那这个勾选框就是假的。这里把过期时间和随机令牌签进 Cookie 本体，服务重启
+ * 照样认得（签名密钥来自后台密码，改密码即让所有旧 Cookie 失效）。
+ */
+const sessionSecret = () =>
+  process.env.ADMIN_SESSION_SECRET ||
+  process.env.ADMIN_PASSWORD_HASH ||
+  process.env.ADMIN_PASSWORD ||
+  'pirrorism-admin-local';
+
+const sign = (body) => createHmac('sha256', sessionSecret()).update(body).digest('base64url').slice(0, 32);
+
+/** 返回 Cookie 的值：`<过期时间戳>.<随机令牌>.<签名>` */
+export function createSession({ remember = false } = {}) {
+  const exp = Date.now() + (remember ? REMEMBER_TTL : SESSION_TTL);
+  const body = `${exp}.${randomBytes(18).toString('hex')}`;
+  return `${body}.${sign(body)}`;
 }
 
 export function sessionFrom(req) {
   const id = parseCookies(req.headers.cookie || '')[COOKIE];
   if (!id) return null;
-  const s = sessions.get(id);
-  if (!s) return null;
-  if (Date.now() > s.expires) {
-    sessions.delete(id);
-    return null;
-  }
-  s.expires = Date.now() + SESSION_TTL; // 滑动续期
-  return { id, ...s };
+  const parts = String(id).split('.');
+  if (parts.length !== 3) return null;
+  const [expStr, token, sig] = parts;
+  const expires = Number(expStr);
+  if (!Number.isFinite(expires) || Date.now() > expires) return null;
+  if (sign(`${expStr}.${token}`) !== sig) return null;
+  const until = revoked.get(id);
+  if (until && until > Date.now()) return null;
+  return { id, token, expires };
 }
 
 export function destroySession(id) {
-  sessions.delete(id);
+  if (!id) return;
+  const expires = Number(String(id).split('.')[0]) || Date.now() + SESSION_TTL;
+  revoked.set(id, expires);
+  // 顺手清掉已经过期的记录，别让这张表无限长
+  if (revoked.size > 50) {
+    const now = Date.now();
+    for (const [key, until] of revoked) if (until < now) revoked.delete(key);
+  }
 }
 
 export function cookieFor(id) {
-  return `${COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL / 1000}`;
+  const expires = Number(String(id).split('.')[0]) || Date.now() + SESSION_TTL;
+  const maxAge = Math.max(0, Math.round((expires - Date.now()) / 1000));
+  return `${COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
 export function clearCookie() {

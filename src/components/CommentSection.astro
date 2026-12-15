@@ -98,6 +98,25 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
         </label>
       </div>
 
+      <div class="comment-form__remember">
+        <label class="comment-check">
+          <input type="checkbox" name="remember" data-remember-identity checked />
+          <span class="comment-check__box" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M4.4 10.4l3.6 3.6 7.6-7.8"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+          </span>
+          <span>记住昵称和邮箱</span>
+        </label>
+        <span class="comment-remember__hint" data-remember-hint hidden>已填入上次的信息</span>
+        <button type="button" class="comment-remember__clear" data-remember-clear hidden>清除</button>
+      </div>
+
       <div class="comment-form__editor">
         <textarea
           class="comment-textarea"
@@ -243,6 +262,8 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
     const toast = $<HTMLElement>('[data-comments-toast]')!;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    /** 页面开始互动的时间，用来挡「秒发」脚本（服务端只做粗判） */
+    const loadedAt = Date.now();
     let page = 1;
     let loading = false;
     let total = 0;
@@ -262,20 +283,74 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
     const emailInput = form.elements.namedItem('email') as HTMLInputElement;
     const siteInput = form.elements.namedItem('site') as HTMLInputElement;
     const contentInput = form.elements.namedItem('content') as HTMLTextAreaElement;
-    if (saved.name) nameInput.value = saved.name;
-    if (saved.email) emailInput.value = saved.email;
-    if (saved.site) siteInput.value = saved.site;
+    const rememberInput = form.elements.namedItem('remember') as HTMLInputElement;
+    const rememberHint = $<HTMLElement>('[data-remember-hint]');
+    const rememberClear = $<HTMLElement>('[data-remember-clear]');
+
+    const showRememberHint = (on: boolean) => {
+      if (rememberHint) rememberHint.hidden = !on;
+      if (rememberClear) rememberClear.hidden = !on;
+    };
+
+    if (saved.remember === false) {
+      if (rememberInput) rememberInput.checked = false;
+    } else {
+      if (saved.name) nameInput.value = saved.name;
+      if (saved.email) emailInput.value = saved.email;
+      if (saved.site) siteInput.value = saved.site;
+      showRememberHint(Boolean(saved.name || saved.email));
+    }
 
     const rememberIdentity = () => {
       try {
+        if (!rememberInput?.checked) {
+          localStorage.removeItem(IDENTITY_KEY);
+          return;
+        }
         localStorage.setItem(
           IDENTITY_KEY,
-          JSON.stringify({ name: nameInput.value.trim(), email: emailInput.value.trim(), site: siteInput.value.trim() }),
+          JSON.stringify({
+            remember: true,
+            name: nameInput.value.trim(),
+            email: emailInput.value.trim(),
+            site: siteInput.value.trim(),
+          }),
         );
       } catch {
         /* 隐私模式下写不进去，忽略 */
       }
     };
+
+    // 边填边记：不用等提交成功，中途关掉页面也不会白填
+    const rememberSoon = (() => {
+      let timer = 0;
+      return () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(rememberIdentity, 400);
+      };
+    })();
+
+    [nameInput, emailInput, siteInput].forEach((el) => el?.addEventListener('input', rememberSoon));
+
+    rememberInput?.addEventListener('change', () => {
+      if (rememberInput.checked) {
+        rememberIdentity();
+        showRememberHint(Boolean(nameInput.value.trim() || emailInput.value.trim()));
+      } else {
+        localStorage.removeItem(IDENTITY_KEY);
+        showRememberHint(false);
+      }
+    });
+
+    rememberClear?.addEventListener('click', () => {
+      localStorage.removeItem(IDENTITY_KEY);
+      nameInput.value = '';
+      emailInput.value = '';
+      siteInput.value = '';
+      showRememberHint(false);
+      nameInput.focus();
+      flash('已清除本机记住的信息');
+    });
 
     /* ── 小工具 ─────────────────────────────────────────────────────── */
     const flash = (message: string, tone: 'ok' | 'error' = 'ok') => {
@@ -505,6 +580,7 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
           site: siteInput?.value.trim(),
           content: payload.content,
           parentId: payload.parentId,
+          loadedAt,
           captcha,
           challengeToken: token,
           hp: (form.elements.namedItem('hp') as HTMLInputElement)?.value || '',

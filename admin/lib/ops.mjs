@@ -7,6 +7,7 @@
  */
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { paths } from './env.mjs';
@@ -192,6 +193,135 @@ export function startBuild() {
   });
 
   return { started: true };
+}
+
+/* ------------------------------ 前台 dev ------------------------------ */
+
+/**
+ * 「打开站点」不能只丢个固定链接出去：选 3 只开后台时 4321 根本没人监听，
+ * 点了就是 ERR_CONNECTION_REFUSED。这里让后台能自己拉一个 dev server，
+ * 已经有人跑（比如 bat 选 1）就直接用现成的，不重复起。
+ */
+const DEV_PORT = 4321;
+const PREVIEW_PORT = 4331;
+
+const site = {
+  child: null,
+  starting: false,
+  log: [],
+  error: '',
+};
+
+const siteLog = (line) => {
+  const clean = line.replace(/\x1b\[[0-9;]*m/g, '').trimEnd();
+  if (!clean.trim()) return;
+  site.log.push(clean);
+  if (site.log.length > 200) site.log.splice(0, site.log.length - 200);
+};
+
+/**
+ * 探一个端口上有没有站点。
+ *
+ * 用 TCP 连接而不是发 HTTP 请求：dev server 第一次请求要现编译页面，动辄好几秒，
+ * 拿 1 秒超时去判断会把「刚起来」误判成「没起来」，然后又去抢同一个端口。
+ * 端口能连上就算在跑，快且不受编译时间影响。
+ * 两个地址都试：有人不带 --host 起 dev 时只监听 ::1（localhost 的 IPv6 那条）。
+ */
+function portOpen(host, port, ms = 600) {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port });
+    const done = (value) => {
+      socket.destroy();
+      resolve(value);
+    };
+    socket.setTimeout(ms);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
+async function probePort(port) {
+  for (const host of ['127.0.0.1', 'localhost']) {
+    if (await portOpen(host, port)) return `http://${host}:${port}/`;
+  }
+  return '';
+}
+
+export async function siteStatus() {
+  const dev = await probePort(DEV_PORT);
+  if (dev) return { running: true, starting: false, url: dev, port: DEV_PORT };
+
+  const preview = await probePort(PREVIEW_PORT);
+  if (preview) {
+    return { running: true, starting: false, preview: true, url: preview, port: PREVIEW_PORT };
+  }
+
+  return {
+    running: false,
+    starting: site.starting,
+    url: `http://127.0.0.1:${DEV_PORT}/`,
+    port: DEV_PORT,
+    error: site.error,
+    log: site.log.slice(-14),
+  };
+}
+
+export function startSite({ adminPort } = {}) {
+  if (site.starting) return { starting: true };
+  site.starting = true;
+  site.error = '';
+  site.log = [];
+
+  // 交给看门狗：用当前 node 直接跑 astro cli，并在后台进程消失时收掉自己
+  const supervisor = join(paths.root, 'admin', 'lib', 'dev-supervisor.mjs');
+  const child = spawn(process.execPath, [supervisor, String(DEV_PORT)], {
+    cwd: paths.root,
+    windowsHide: true,
+    // stdin 必须留着：它是「父进程还活着」的唯一信号，父进程一死管道就关
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      FORCE_COLOR: '0',
+      // dev server 单独起时也要连到当前后台，否则评论区指向旧端口
+      PUBLIC_COMMENTS_API: adminPort ? `http://127.0.0.1:${adminPort}` : process.env.PUBLIC_COMMENTS_API,
+    },
+  });
+  site.child = child;
+
+  const onData = (buf) => String(buf).split(/\r?\n/).forEach(siteLog);
+  child.stdout.on('data', onData);
+  child.stderr.on('data', onData);
+
+  child.on('error', (err) => {
+    site.starting = false;
+    site.child = null;
+    site.error = err.message;
+  });
+
+  child.on('close', (code) => {
+    site.starting = false;
+    site.child = null;
+    if (code) site.error = site.log.slice(-4).join('\n') || `dev server 退出（code ${code}）`;
+  });
+
+  return { starting: true };
+}
+
+export function stopSite() {
+  const child = site.child;
+  if (!child) return;
+  site.child = null;
+  site.starting = false;
+  try {
+    if (process.platform === 'win32') {
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
+    } else {
+      child.kill('SIGTERM');
+    }
+  } catch {
+    /* 关不掉就算了，别在退出路径上抛错 */
+  }
 }
 
 /* ------------------------------ 版本 ------------------------------ */

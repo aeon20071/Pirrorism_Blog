@@ -161,6 +161,28 @@
   }
 }
 
+/* 顶栏容器：按 Fluent 官网的做法几乎通栏，只留一档呼吸边距。
+ * 1600 以上封顶 120rem，避免超宽屏上 Logo 贴到屏幕边缘；
+ * 正文继续用 .content-width 控制行长。 */
+.nav-width {
+  width: 100%;
+  max-width: 120rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+  .nav-width {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .nav-width {
+    padding-inline: 2rem;
+  }
+}
+
 /* 视觉隐藏但对读屏软件可见 */
 .sr-only-focusable:not(:focus):not(:focus-within) {
   position: absolute;

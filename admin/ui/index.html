@@ -33,6 +33,15 @@
             <span class="field__label">密码</span>
             <input class="input" name="password" type="password" autocomplete="current-password" autofocus />
           </label>
+          <label class="checkbox login__remember">
+            <input type="checkbox" name="remember" checked />
+            <span class="checkbox__box" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.4 10.4l3.6 3.6 7.6-7.8" />
+              </svg>
+            </span>
+            <span>30 天内记住我<span class="checkbox__hint">（只在这台电脑）</span></span>
+          </label>
           <p class="field__error" id="login-error" role="alert"></p>
           <button class="btn btn--primary btn--wide" type="submit">
             <span class="btn__label">进入后台</span>
