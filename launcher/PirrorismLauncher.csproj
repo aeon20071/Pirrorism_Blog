@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>PirrorismLauncher</RootNamespace>
+    <AssemblyName>PirrorismLauncher</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+
+    <!-- WinUI 3，非打包（unpackaged）模式：双击 exe 就能跑，不需要 MSIX。 -->
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>false</EnableMsixTooling>
+
+    <!--
+      本机只有 .NET SDK，没有 Visual Studio，因此缺少 MSBuild 的 AppxPackage / PRI 任务
+      （Microsoft.Build.Packaging.Pri.Tasks.dll）。关掉 MRT Core 工具链即可绕开它们：
+      启动器不含本地化资源，运行时也不需要 resources.pri，已验证可正常启动。
+    -->
+    <EnableCoreMrtTooling>false</EnableCoreMrtTooling>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
+  </ItemGroup>
+
+  <!-- 界面里用到的品牌 logo（VS Code / IntelliJ IDEA），随程序一起复制到输出目录 -->
+  <ItemGroup>
+    <Content Include="Assets\vscode.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\idea.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!--
+    关掉 MRT Core 工具链之后，XAML 编译器产出的 .xbf 只会进 bin，不会进 publish，
+    结果发布出来的 exe 一启动就在 Microsoft.UI.Xaml 里崩（0xC000027B，缺 App.xbf）。
+    这里把它们显式补进发布清单。不要加 -r win-x64，RID 专属发布另有问题。
+  -->
+  <Target Name="CopyXbfToPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <_XbfFiles Include="$(TargetDir)**\*.xbf" />
+      <ResolvedFileToPublish Include="@(_XbfFiles)">
+        <RelativePath>%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
+</Project>

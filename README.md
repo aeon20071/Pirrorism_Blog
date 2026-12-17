@@ -97,7 +97,7 @@ PUBLIC_COMMENTS_API=http://127.0.0.1:4322
 # PUBLIC_COMMENTS_ENABLED=false   # 临时关掉评论表单
 ```
 
-启动后台（双击 `start-blog.bat` 选 1，或 `npm run admin`）评论就能用；只跑 `npm run dev` 时评论区会显示「评论服务没启动」并提供重试，不影响阅读。
+启动后台（打开启动器 `PirrorismLauncher.exe` 选「仅后台」，或 `npm run admin`）评论就能用；只跑 `npm run dev` 时评论区会显示「评论服务没启动」并提供重试，不影响阅读。
 
 ### 6. 启动
 
@@ -107,28 +107,45 @@ npm run dev
 
 浏览器打开 <http://localhost:4321>。
 
-### 一键启动脚本
+### 一键启动器（WinUI 3）
 
-项目根目录只有 **一个** 入口：`start-blog.bat`，双击即可。它会自己定位目录、首次运行自动 `npm install`、检查 Node，**并且把前台和后台一起拉起来**——不用再分别点两个脚本。
+原来那个 `start-blog.bat` 已经换成同一套能力的桌面程序 **`PirrorismLauncher.exe`**（WinUI 3 + Fluent 2，Mica 材质、卡片式布局），双击即用，不再有黑框窗口。
 
-| 选项 | 作用 |
+| 位置 | 说明 |
 | --- | --- |
-| `1` | 前台（dev）+ 后台，评论可用；搜索不可用 |
-| `2` | 构建 + 前台（preview）+ 后台；搜索可用，最接近线上 |
-| `3` | 只开后台 |
-| `4` | 在 VS Code 中打开项目 |
-| `5` | 在 IntelliJ IDEA 中打开项目 |
+| `tools\PirrorismLauncher\PirrorismLauncher.exe` | 已发布的可执行程序，双击运行（跟着项目走，备份/上传仓库时一起带走） |
+| `launcher/` | 源码（C# + XAML），`dotnet publish` 后再更新上面那份 |
 
-启动后浏览器会开两个标签：站点和后台（站点等端口真正可连才开，不会打开一个还没起来的地址）。后台服务跑在一个单独的最小化窗口里，标题是 `Pirrorism Blog - Admin`，**关掉那个窗口就是停后台**；主窗口 `Ctrl + C` 只停站点。
+| 卡片 | 作用 |
+| --- | --- |
+| 开发站点 | 前台（dev）+ 后台，评论可用；改代码即时热更新 |
+| 构建并预览 | 先 `npm run build`（含 Pagefind 索引）再起 preview；搜索可用，最接近线上 |
+| 仅后台 | 只起评论/文章后台 |
 
-端口默认：站点 dev `4321`、preview `4331`、后台 `4322`。被占用就自动往后找空闲端口，并且会把选中的后台端口作为 `PUBLIC_COMMENTS_API` 传给站点进程——所以后台换到 4323 时，评论区也跟着走，不会出现「评论发不出去」。
+三者都在「设置」里可改端口、项目路径、Node 路径、VS Code / IDEA 路径，以及是否自动开浏览器；设置存在 `%LOCALAPPDATA%\PirrorismLauncher\settings.json`。页头右侧的快捷入口可以一键打开 VS Code / IntelliJ IDEA / 项目文件夹。
 
-Node 版本要求 **22.23.4+**（Astro 7 的要求）。本机 PATH 里的 Node 是 22.23.2，脚本发现版本不够时会自动切到 WorkBuddy 自带的 `22.23.4-6`，所以双击运行不会因为版本号差一点点而失败。
+窗口按当前 DPI 换算成 1040×800 逻辑尺寸，并居中到工作区；左侧是手写的 Fluent 2 侧栏（216 展开 / 48 收起，选中项是 3×16 的强调色指示条 + 轻填充），点左上角按钮可以折叠，只留图标。
 
-> **改这个脚本时注意**：文件必须是 **纯 ASCII + CRLF 换行 + 无 BOM**。
-> Windows 的 `cmd.exe` 按控制台代码页（本机是 936 / GBK）读取 `.bat`，
-> 里面写中文或用 LF 换行都会导致乱码和语法错误。
-> 调试入口（都不弹浏览器）：`--free-port 4321` 打印首个空闲端口；`--wait-open 4321 4322` 只等端口；`--dev / --preview / --admin-only` 直接跑某个模式；`--no-open` 不打开标签页。
+端口默认站点点 `4321`、preview `4331`、后台 `4322`；被占用就自动往后找空闲端口，并把选中的后台端口作为 `PUBLIC_COMMENTS_API` 传给站点进程，评论区不会指错地方。
+
+「运行日志」占满窗口剩余高度（长日志在自己的框里滚动），实时显示后台和站点两个进程的输出（等价于原来那两个黑框里的内容）。点「停止全部」或关闭窗口时会问一句再结束子进程；如果检测到后台是别的进程（比如上次遗留的）在跑，会复用但不会替你杀掉它。
+
+启动器依赖 **.NET 8 桌面运行时** 和机器上已安装的 **Windows App Runtime 1.7**（本机两者都有）。源码工程刻意关掉了 `EnableCoreMrtTooling`、也不做自包含打包——本机没有 Visual Studio，缺 MSBuild 的 AppxPackage/PRI 任务，而启动器没有本地化资源，运行时不需要 `resources.pri`。
+
+改完源码重新发布（直接发布到项目里的 `tools\PirrorismLauncher`）：
+
+```powershell
+cd X:\Coder\Java\Pirrorism_Blog\launcher
+X:\Programs\dotnet\dotnet.exe publish -c Release -p:Platform=x64 --self-contained false -o ..\tools\PirrorismLauncher
+```
+
+`tools\PirrorismLauncher` 里是框架依赖的完整产物（41 个文件、约 36 MB，最大的 `Microsoft.Windows.SDK.NET.dll` 23.6 MB），跟着仓库一起走，换机器或重新部署不用再去别处找 exe。publish 会顺手带上 `runtimes\win-arm64` / `win-arm64ec` / `win-x86` 三套本机用不到的原生库，已经删掉，只留 `runtimes\win-x64`；重新发布后记得再删一次。`launcher\bin`、`launcher\obj` 仍然忽略，项目里只保留源码 + 这一份可运行产物。
+
+> 注意：不要加 `-r win-x64`。RID 专属发布会生成一份当前 WinAppSDK 版本下启动即崩（0xC000027B）的产物，普通 publish 才正常。
+
+Node 版本要求 **22.23.4+**（Astro 7 的要求）。启动器按 PATH → `Program Files\nodejs` → `%LOCALAPPDATA%\Programs\nodejs` → WorkBuddy 自带 Node → nvm 的顺序探测，版本不够就跳到 WorkBuddy 那个 `22.23.4-6`；「设置」里能看到完整探测记录，也能手动指定 `node.exe`。
+
+> Astro 7 会记住正在运行的 dev/preview 服务，残留一个就直接拒绝启动。启动器在起服务前会读 `.astro\dev.json`（或 `preview.json`）里的 pid，把仍是 node 的残留进程收掉再删注册文件——和 `astro dev stop` 等价，但不用等 Astro 加载完整配置（实测省十几秒），所以重复点不会有「Another astro dev server is already running」。
 
 
 ---
@@ -397,15 +414,18 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 
 ### 移动端导航抽屉
 
-`src/components/MobileNav.astro` + `src/styles/drawer.css`。
+`src/components/NavBurger.astro`（触发钮）+ `src/components/MobileNav.astro`（面板与脚本）+ `src/styles/drawer.css`。
 
 - 断点：**< 1024px 用抽屉，≥ 1024px 用顶栏横排导航**。768 那档六个入口已经挤到贴边，所以断点放在 `lg`，不是 `md`。
-- 抽屉里有全部导航项（当前页带勾选和 `aria-current`）、五个分类（色点 + 一句话说明）、以及「全部分类 →」。
-- 面板材质是 acrylic-strong（和后台侧栏同档），遮罩固定用「深色 + 透明」，不跟主题走——浅色主题下遮罩也跟着变白，面板和页面就分不开了。
-- 两个坑写在这里：
+- 触发钮在顶栏**最左**：面板从左侧推出，按钮跟着放左边才不反直觉（Fluent 的移动端导航也是左上角汉堡）。两者拆成两个组件，脚本靠 `[data-nav-open]` 全局找按钮。
+- 面板里有全部导航项（当前页带实心卡选中态和 `aria-current`）与底部的「切换外观」。**分类不再平铺在「关于」下面**，而是「分类」这一项的子级：点右侧箭头展开（`grid-template-rows: 0fr → 1fr` 过渡，不写死高度），在分类相关页面上进来就默认展开；父项只有停在 `/categories/` 索引页时才是激活卡，进到具体分类时只高亮子项，避免两张实心卡叠在一起。
+- 视觉照后台侧栏抄，不是另设计一套：同一份 acrylic-strong（`blur(40px) saturate(1.4)` + 半透明底 + 噪点）、左上角同一束品牌光、列表 2px 间距 + `radiusLarge`、选中项是「实心卡片 + `shadow2` + 左侧 3px 品牌竖条」而不是品牌淡色块、遮罩是中性反色 26% + `blur(8px)`。改后台 `.nav` 的配方时，这里要跟着改，两边才不会被改出差异。
+- **滚动条补偿**：开抽屉时锁滚动（`html.is-drawer { overflow: hidden }`）会让经典滚动条那 15px 被收回，整页横向抖一下。所以 `open()` 里先量 `innerWidth - clientWidth`，把差值写到 `documentElement.style.paddingRight`，关闭时清掉；用 overlay 滚动条的平台差值为 0，自然不补。
+- 三个坑写在这里：
   1. 顶栏有 `backdrop-filter`，会给 `position: fixed` 的后代造一个包含块。抽屉留在 `header` 里就只会有顶栏那么高，所以脚本里第一件事是 `document.body.append(drawer)`。
   2. `.nav-burger` 的显隐用「默认 `display:none` + 媒体查询打开」，不要依赖 Tailwind 的 `md:hidden`：`drawer.css` 在 tailwind 之后加载，同权重会把隐藏覆盖掉。
-- 交互：`Esc` 关、`Tab` 在面板内循环、点遮罩 / 关闭钮 / 任意链接都关，拉到 ≥1024px 自动关，关闭后焦点还原到汉堡钮。
+  3. 收起的分类是 `overflow: hidden` 裁掉的，`offsetParent` 依然在，所以折叠时给容器上 `inert`（并让 Tab 循环跳过 `[inert]` 里的元素），否则键盘会 Tab 进看不见的链接。另外品牌副标题的类名是 `.drawer__tagline`，别叫 `.drawer__sub` —— 那是展开容器的名字，撞过一次。
+- 交互：`Esc` 关、`Tab` 在面板内循环、点遮罩 / 关闭钮 / 任意链接都关，拉到 ≥1024px 自动关，关闭后焦点还原到汉堡钮；「切换外观」借的是顶栏那颗主题按钮，主题逻辑只留一份，点完抽屉不关。
 
 ---
 
@@ -533,13 +553,13 @@ Fluent 2 默认品牌色是 `#0f6cbd` 蓝。品牌色是主题级变量，换色
 
 ### 启动
 
-双击 `start-blog.bat` 选 `1`（前台 + 后台）或 `3`（只开后台），也可以直接 `npm run admin`：
+双击 `PirrorismLauncher.exe`，选「开发站点」或「仅后台」，也可以直接 `npm run admin`：
 
 ```bash
 npm run admin
 ```
 
-只开后台时右上角「打开站点」仍然能用：后台先探 4321 / 4331，发现前台没起就问一句，然后自己拉一个 dev server（`admin/lib/dev-supervisor.mjs`），等端口可连再把标签页指过去。这个 dev server 跟着后台窗口走——关掉后台窗口，它也会被一起收掉，不会留个孤儿进程占着 4321。已经用 `start-blog.bat` 选 `1` 起过前台的话，点按钮直接开新标签，不会重复启动。
+只开后台时右上角「打开站点」仍然能用：后台先探 4321 / 4331，发现前台没起就问一句，然后自己拉一个 dev server（`admin/lib/dev-supervisor.mjs`），等端口可连再把标签页指过去。这个 dev server 跟着后台窗口走——关掉后台窗口，它也会被一起收掉，不会留个孤儿进程占着 4321。已经用启动器选「开发站点」起过前台的话，点按钮直接开新标签，不会重复启动。
 
 ### 为什么是独立服务
 
@@ -589,7 +609,13 @@ Pirrorism_Blog/
 ├── package.json
 ├── tsconfig.json             继承 astro/tsconfigs/strict，@/* → src/*
 ├── .env.example              环境变量模板（评论接口地址等）
-├── start-blog.bat            唯一入口：前台 + 后台一起启动（Node 探测 + 找空闲端口 + 开浏览器）
+├── launcher/                 WinUI 3 启动器源码（C# + XAML）
+│   ├── PirrorismLauncher.csproj
+│   ├── App.xaml / MainWindow.xaml    Mica 背景 + Fluent 2 折叠侧栏外壳
+│   ├── Views/                启动页、设置页
+│   ├── Services/             Node 探测 / 端口 / 子进程与日志
+│   └── Assets/app.ico
+├── tools/PirrorismLauncher/  启动器发布产物（双击 PirrorismLauncher.exe 即可）
 ├── data/                     评论数据（不入库）
 ├── admin/                    本地后台（不参与构建）
 │   ├── server.mjs            HTTP + 路由 + API + 静态资源

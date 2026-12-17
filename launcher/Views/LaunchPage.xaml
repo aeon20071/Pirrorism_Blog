@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="PirrorismLauncher.Views.LaunchPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="Transparent">
+
+    <Grid Padding="28,6,28,20" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 页头 + 快捷入口 -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="2">
+                <TextBlock Text="启动" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="一个窗口管起前台站点、评论后台和构建预览。"
+                           Style="{StaticResource BodyTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        VerticalAlignment="Bottom">
+                <Button Click="OnOpenCode" ToolTipService.ToolTip="用 VS Code 打开项目">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Width="18" Height="18" Source="ms-appx:///Assets/vscode.png" />
+                        <TextBlock Text="VS Code" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnOpenIdea" ToolTipService.ToolTip="用 IntelliJ IDEA 打开项目">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Width="18" Height="18" Source="ms-appx:///Assets/idea.png" />
+                        <TextBlock Text="IDEA" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnOpenFolder" ToolTipService.ToolTip="打开项目文件夹">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                        <TextBlock Text="文件夹" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- 状态卡 -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Ellipse x:Name="StatusDot"
+                                 Width="10"
+                                 Height="10"
+                                 VerticalAlignment="Center"
+                                 Fill="{ThemeResource SystemFillColorNeutralBrush}" />
+                        <TextBlock x:Name="StatusTitle"
+                                   Text="未运行"
+                                   Style="{StaticResource SubtitleTextBlockStyle}" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="StatusDetail"
+                               Text="选一个模式开始，日志会显示在下面。"
+                               Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <HyperlinkButton x:Name="FrontLink"
+                                         Content="打开前台"
+                                         Visibility="Collapsed"
+                                         Click="OnOpenSite" />
+                        <HyperlinkButton x:Name="AdminLink"
+                                         Content="打开后台"
+                                         Visibility="Collapsed"
+                                         Click="OnOpenAdmin" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                    <ProgressRing x:Name="BusyRing"
+                                  Width="20"
+                                  Height="20"
+                                  IsActive="False"
+                                  Visibility="Collapsed"
+                                  VerticalAlignment="Center" />
+                    <Button x:Name="StopButton"
+                            Content="停止全部"
+                            IsEnabled="False"
+                            Click="OnStopAll" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 三种启动模式 -->
+        <Grid Grid.Row="2" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="DevCard"
+                    Style="{StaticResource ModeCardStyle}"
+                    PointerEntered="OnCardPointerEntered"
+                    PointerExited="OnCardPointerExited">
+                <StackPanel Spacing="10">
+                    <Border Width="32"
+                            Height="32"
+                            CornerRadius="8"
+                            HorizontalAlignment="Left"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}">
+                        <FontIcon Glyph="&#xE768;"
+                                  FontSize="14"
+                                  Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                    </Border>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="开发站点" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Astro dev + 评论后台，改完即时热更新。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Style="{StaticResource ChipBorderStyle}">
+                            <TextBlock Text="4321 起" Style="{StaticResource ChipTextStyle}" />
+                        </Border>
+                        <Border Style="{StaticResource ChipBorderStyle}">
+                            <TextBlock Text="联动后台" Style="{StaticResource ChipTextStyle}" />
+                        </Border>
+                    </StackPanel>
+                    <Button Content="启动开发站点"
+                            Style="{StaticResource AccentButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Click="OnStartDev" />
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="PreviewCard"
+                    Grid.Column="1"
+                    Style="{StaticResource ModeCardStyle}"
+                    PointerEntered="OnCardPointerEntered"
+                    PointerExited="OnCardPointerExited">
+                <StackPanel Spacing="10">
+                    <Border Width="32"
+                            Height="32"
+                            CornerRadius="8"
+                            HorizontalAlignment="Left"
+                            Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}">
+                        <FontIcon Glyph="&#xE9F9;"
+                                  FontSize="14"
+                                  Foreground="{ThemeResource SystemFillColorAttentionBrush}" />
+                    </Border>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="构建并预览" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="生产构建（含 Pagefind 索引）后起预览服务。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Style="{StaticResource ChipBorderStyle}">
+                            <TextBlock Text="4331 起" Style="{StaticResource ChipTextStyle}" />
+                        </Border>
+                        <Border Style="{StaticResource ChipBorderStyle}">
+                            <TextBlock Text="含构建" Style="{StaticResource ChipTextStyle}" />
+                        </Border>
+                    </StackPanel>
+                    <Button Content="构建并预览"
+                            HorizontalAlignment="Stretch"
+                            Click="OnStartPreview" />
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="AdminCard"
+                    Grid.Column="2"
+                    Style="{StaticResource ModeCardStyle}"
+                    PointerEntered="OnCardPointerEntered"
+                    PointerExited="OnCardPointerExited">
+                <StackPanel Spacing="10">
+                    <Border Width="32"
+                            Height="32"
+                            CornerRadius="8"
+                            HorizontalAlignment="Left"
+                            Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}">
+                        <FontIcon Glyph="&#xE7EF;"
+                                  FontSize="14"
+                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                    </Border>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="仅后台" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="只起评论与文章管理后台，不占用前台端口。"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Style="{StaticResource ChipBorderStyle}">
+                            <TextBlock Text="4322 起" Style="{StaticResource ChipTextStyle}" />
+                        </Border>
+                    </StackPanel>
+                    <Button Content="启动后台"
+                            HorizontalAlignment="Stretch"
+                            Click="OnStartAdmin" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <InfoBar x:Name="Notice"
+                 Grid.Row="3"
+                 IsOpen="False"
+                 IsClosable="True"
+                 Severity="Informational" />
+
+        <!-- 日志占满剩余空间 -->
+        <Expander x:Name="LogExpander"
+                  Grid.Row="4"
+                  Header="运行日志"
+                  IsExpanded="True"
+                  VerticalAlignment="Stretch"
+                  VerticalContentAlignment="Stretch"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch">
+            <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="4"
+                    Margin="0,0,10,0">
+                <TextBox x:Name="LogBox"
+                         Style="{StaticResource LogTextBoxStyle}"
+                         VerticalAlignment="Stretch" />
+            </Border>
+        </Expander>
+    </Grid>
+</Page>

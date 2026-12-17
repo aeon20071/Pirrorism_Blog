@@ -25,5 +25,10 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# 启动器（WinUI 3）的构建产物，源码在 launcher/
+launcher/bin/
+launcher/obj/
+launcher/.vs/
+
 # 评论数据与配置（只在本机/服务器，绝不入库）
 data/
