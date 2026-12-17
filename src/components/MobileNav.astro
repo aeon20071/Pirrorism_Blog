@@ -1,12 +1,15 @@
 ---
 /**
- * 移动端导航抽屉。
+ * 移动端导航面板（抽屉）。
  *
  * 为什么不用原来那条「第二行平铺导航」：六个入口加上分类之后，390px 下必然换行，
- * 换行后再点开分类面板，面板会顶到屏幕边缘。抽屉把这些都收进一层面板里，
- * 高度可以滚动，分类还能分层展开。
+ * 换行后再点开分类面板，面板会顶到屏幕边缘。抽屉把这些都收进一层面板里。
  *
- * 材质沿用全站：遮罩是极淡的中性色 + 轻模糊，面板是 acrylic-strong（和后台侧栏同档）。
+ * 视觉对齐后台侧栏（admin/ui/admin.css 的 .nav）：同一份 acrylic-strong、
+ * 左上角同一束品牌光、2px 间距列表、选中项是实心卡 + 左侧 3px 品牌竖条。
+ *
+ * 分类不再平铺在「关于」下面：它是「分类」这一项自己的子级，点右侧箭头才展开。
+ * 触发钮在 NavBurger.astro，和面板同处左侧。
  */
 import { CATEGORIES, NAV, SITE } from '@/config';
 import { categoryUrl, url } from '@/lib/url';
@@ -19,28 +22,31 @@ const isActive = (href: string) => {
   if (href === home) return pathname === home;
   return pathname === href || pathname.startsWith(href);
 };
----
 
-<!-- 触发按钮：只在移动端出现，和搜索 / 主题在同一组里 -->
-<button
-  type="button"
-  class="nav-burger"
-  data-nav-open
-  aria-label="打开导航"
-  aria-expanded="false"
-  aria-controls="mobile-nav"
->
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-    <path d="M3.4 6h13.2M3.4 10h13.2M3.4 14h13.2" stroke-linecap="round"></path>
-  </svg>
-</button>
+/** 已经在分类相关页面上时，进来就把分类展开，省一次点击 */
+const categoriesOpen = pathname.startsWith(categoryHref);
+
+/** 导航图标：20px、描边 1.5，和后台侧栏的 icon 同规格 */
+const NAV_ICONS: Record<string, string> = {
+  首页: 'M3.4 9.2 10 3.6l6.6 5.6V16a1 1 0 0 1-1 1h-3.2v-4.4H7.6V17H4.4a1 1 0 0 1-1-1Z',
+  分类: 'M3.4 3.4h5.2v5.2H3.4zM11.4 3.4h5.2v5.2h-5.2zM3.4 11.4h5.2v5.2H3.4zM11.4 11.4h5.2v5.2h-5.2z',
+  标签: 'M10.4 3.4H4.4a1 1 0 0 0-1 1v6l6.9 6.9a1 1 0 0 0 1.4 0l5.1-5.1a1 1 0 0 0 0-1.4Zm-3.5 4a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z',
+  归档: 'M3.4 4.6h13.2v3.2H3.4zM4.6 7.8h10.8v7.2a1 1 0 0 1-1 1H5.6a1 1 0 0 1-1-1zM8.2 10.4h3.6',
+  收藏: 'M6.2 3.4h7.6a1 1 0 0 1 1 1v12.2L10 13.4l-4.8 3.2V4.4a1 1 0 0 1 1-1Z',
+  关于: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM10 9v4.4M10 6.6v.1',
+};
+---
 
 <div class="drawer" id="mobile-nav" data-drawer hidden>
   <div class="drawer__scrim" data-drawer-close aria-hidden="true"></div>
 
   <nav class="drawer__panel" aria-label="主导航（移动端）">
     <div class="drawer__head">
-      <span class="drawer__brand">{SITE.title}</span>
+      <span class="drawer__mark" aria-hidden="true"></span>
+      <div class="drawer__brand">
+        <p class="drawer__name">{SITE.title}</p>
+        <p class="drawer__tagline">{SITE.tagline}</p>
+      </div>
       <button type="button" class="drawer__close" data-drawer-close aria-label="关闭导航">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
           <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
@@ -48,49 +54,112 @@ const isActive = (href: string) => {
       </button>
     </div>
 
-    <ul class="drawer__list">
-      {
-        NAV.map((item) => (
-          <li>
-            <a
-              href={item.href}
-              class:list={['drawer__link', isActive(item.href) && 'is-active']}
-              aria-current={isActive(item.href) ? 'page' : undefined}
-            >
-              <span>{item.label}</span>
-              {isActive(item.href) && (
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M4 10.6l4 4L16.4 6" stroke-linecap="round" stroke-linejoin="round"></path>
-                </svg>
-              )}
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+    <div class="drawer__scroll">
+      <ul class="drawer__list">
+        {
+          NAV.map((item) =>
+            item.href === categoryHref ? (
+              <li class="drawer__group" data-drawer-group data-open={categoriesOpen ? 'true' : undefined}>
+                <div class="drawer__row">
+                  <a
+                    href={item.href}
+                    class:list={['drawer__link', 'drawer__link--parent', pathname === categoryHref && 'is-active']}
+                    aria-current={pathname === categoryHref ? 'page' : undefined}
+                  >
+                    <span class="drawer__icon">
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d={NAV_ICONS[item.label] ?? NAV_ICONS['关于']} />
+                      </svg>
+                    </span>
+                    <span class="drawer__text">{item.label}</span>
+                  </a>
+                  <button
+                    type="button"
+                    class="drawer__chev"
+                    data-drawer-expand
+                    aria-expanded={categoriesOpen ? 'true' : 'false'}
+                    aria-controls="drawer-categories"
+                    aria-label={categoriesOpen ? '收起分类' : '展开分类'}
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                      <path d="M5.6 7.8 10 12.2l4.4-4.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </div>
 
-    <p class="drawer__label">分类</p>
-    <ul class="drawer__cats">
-      {
-        CATEGORIES.map((cat) => (
-          <li>
-            <a
-              href={categoryUrl(cat.slug)}
-              class:list={[
-                'drawer__cat',
-                isActive(categoryUrl(cat.slug)) && 'is-active',
-              ]}
-            >
-              <span class="drawer__dot" data-accent={cat.accent} aria-hidden="true" />
-              <span class="drawer__cat-name">{cat.name}</span>
-              <span class="drawer__cat-lead">{cat.lead}</span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+                <div class="drawer__expand" id="drawer-categories" inert={!categoriesOpen}>
+                  <div class="drawer__expand-inner">
+                    <ul class="drawer__sublist">
+                      {CATEGORIES.map((cat) => (
+                        <li>
+                          <a
+                            href={categoryUrl(cat.slug)}
+                            class:list={['drawer__sublink', isActive(categoryUrl(cat.slug)) && 'is-active']}
+                            aria-current={isActive(categoryUrl(cat.slug)) ? 'page' : undefined}
+                          >
+                            <span class="drawer__dot" data-accent={cat.accent} aria-hidden="true" />
+                            <span class="drawer__sublink-name">{cat.name}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                    <a class="drawer__all" href={item.href}>
+                      <span>全部分类</span>
+                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M4 10h11M11 5.6 15.4 10 11 14.4" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </a>
+                  </div>
+                </div>
+              </li>
+            ) : (
+              <li>
+                <a
+                  href={item.href}
+                  class:list={['drawer__link', isActive(item.href) && 'is-active']}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                >
+                  <span class="drawer__icon">
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d={NAV_ICONS[item.label] ?? NAV_ICONS['关于']} />
+                    </svg>
+                  </span>
+                  <span class="drawer__text">{item.label}</span>
+                </a>
+              </li>
+            ),
+          )
+        }
+      </ul>
+    </div>
 
-    <a class="drawer__all" href={categoryHref}>全部分类 →</a>
+    <div class="drawer__foot">
+      <button type="button" class="drawer__link drawer__link--quiet" data-drawer-theme>
+        <span class="drawer__icon">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M10 3.2v1.8M10 15v1.8M3.2 10H5M15 10h1.8M5.2 5.2l1.3 1.3M13.5 13.5l1.3 1.3M14.8 5.2l-1.3 1.3M6.5 13.5l-1.3 1.3" stroke-linecap="round" />
+            <circle cx="10" cy="10" r="2.6" />
+          </svg>
+        </span>
+        <span class="drawer__text">切换外观</span>
+      </button>
+    </div>
   </nav>
 </div>
 
@@ -104,13 +173,29 @@ const isActive = (href: string) => {
     // 抽屉留在 header 里就只会有顶栏那么高。挪到 body 下再定位。
     document.body.append(drawer);
 
+    const root = document.documentElement;
     const panel = drawer.querySelector<HTMLElement>('.drawer__panel')!;
     let lastFocus: HTMLElement | null = null;
+
+    /**
+     * 锁滚动时给根元素补上滚动条的宽度。
+     * 不补的话 overflow:hidden 一上，滚动条那 15px 被收回，整页会横向抖一下。
+     */
+    const lockScroll = () => {
+      const gutter = window.innerWidth - root.clientWidth;
+      if (gutter > 0) root.style.paddingRight = `${gutter}px`;
+      root.classList.add('is-drawer');
+    };
+
+    const unlockScroll = () => {
+      root.classList.remove('is-drawer');
+      root.style.paddingRight = '';
+    };
 
     const open = () => {
       lastFocus = document.activeElement as HTMLElement | null;
       drawer.hidden = false;
-      document.documentElement.classList.add('is-drawer');
+      lockScroll();
       openBtn.setAttribute('aria-expanded', 'true');
       requestAnimationFrame(() => drawer.classList.add('is-open'));
       drawer.querySelector<HTMLAnchorElement>('.drawer__link')?.focus({ preventScroll: true });
@@ -120,14 +205,14 @@ const isActive = (href: string) => {
     const close = () => {
       if (drawer.hidden) return;
       drawer.classList.remove('is-open');
-      document.documentElement.classList.remove('is-drawer');
+      unlockScroll();
       openBtn.setAttribute('aria-expanded', 'false');
       document.removeEventListener('keydown', onKey);
       window.setTimeout(
         () => {
           drawer.hidden = true;
         },
-        reduceMotion ? 0 : 180,
+        reduceMotion ? 0 : 220,
       );
       lastFocus?.focus({ preventScroll: true });
     };
@@ -139,9 +224,9 @@ const isActive = (href: string) => {
         return;
       }
       if (event.key !== 'Tab') return;
-      // 焦点圈在面板内
       const focusables = [...panel.querySelectorAll<HTMLElement>('a, button')].filter(
-        (el) => el.offsetParent !== null,
+        // 收起的分类是 overflow:hidden 裁掉的，offsetParent 还在，得靠 inert 排除
+        (el) => el.offsetParent !== null && !el.closest('[inert]'),
       );
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -157,7 +242,27 @@ const isActive = (href: string) => {
 
     openBtn.addEventListener('click', open);
     drawer.querySelectorAll('[data-drawer-close]').forEach((el) => el.addEventListener('click', close));
+    // 只有导航链接关抽屉；展开箭头、切换外观都不该把面板关掉
     drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
+
+    drawer.querySelector('[data-drawer-theme]')?.addEventListener('click', () => {
+      document.querySelector<HTMLButtonElement>('[data-theme-toggle]')?.click();
+    });
+
+    // 分类展开：高度靠 grid-template-rows 从 0fr 到 1fr 过渡，避免写死 max-height
+    drawer.querySelectorAll('[data-drawer-group]').forEach((group) => {
+      const toggle = group.querySelector<HTMLButtonElement>('[data-drawer-expand]');
+      if (!toggle) return;
+      toggle.addEventListener('click', () => {
+        const next = !group.hasAttribute('data-open');
+        group.toggleAttribute('data-open', next);
+        toggle.setAttribute('aria-expanded', String(next));
+        toggle.setAttribute('aria-label', next ? '收起分类' : '展开分类');
+        // 收起后子项虽然被裁掉，但仍然能被 Tab 到，用 inert 一并禁掉
+        const expand = group.querySelector<HTMLElement>('.drawer__expand');
+        if (expand) expand.inert = !next;
+      });
+    });
 
     // 拉到桌面宽度时抽屉必须收掉，否则会盖住已经恢复的顶栏导航
     window.addEventListener('resize', () => {

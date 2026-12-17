@@ -1,18 +1,22 @@
 /*
  * drawer.css — 移动端导航抽屉
  *
- * 材质：面板 acrylic-strong（和后台侧栏同档），遮罩是一层很淡的中性色 + 轻模糊，
- * 目的是「后面的页面还在，但明显退到后面去了」，而不是一块纯黑。
- * 动效：面板从右滑入 240ms（--curveDecelerateMid），遮罩 180ms 淡入。
+ * 这套样式照后台侧栏（admin/ui/admin.css 的 .nav）抄，而不是「另外设计一个」：
+ *   - 材质：acrylic-strong（半透明着色 + 噪点 + 40px 模糊），左上角一束品牌光
+ *   - 列表：2px 间距、radius large、8/10 内边距，20px 图标 + 12px 间距
+ *   - 选中项：实心卡片 + 1px 描边 + shadow2 + 左侧 3px 品牌竖条（不是品牌淡色块）
+ *   - 遮罩：中性反色 26% + 8px 模糊
+ * 尺寸与颜色全部走 Fluent token，亮暗两套自动跟着走。
  */
 
 html.is-drawer {
   overflow: hidden;
 }
 
-/* 抽屉的触发钮：只在 <1024px 出现（1024 起顶栏放得下六个入口，走桌面导航）。
+/* 触发钮：只在 <1024px 出现（1024 起顶栏放得下六个入口，走桌面导航）。
    这里用「默认 display:none + 媒体查询打开」，不要依赖 Tailwind 的隐藏类 ——
-   本文件在 tailwind 之后加载，同权重会把它覆盖掉。 */
+   本文件在 tailwind 之后加载，同权重会把它覆盖掉。
+   位置在顶栏最左：面板从左侧推出，按钮跟着在左侧才不反直觉。 */
 .nav-burger {
   display: none;
 }
@@ -30,7 +34,7 @@ html.is-drawer {
   padding: 0;
   border: 1px solid var(--colorNeutralStroke2);
   border-radius: var(--borderRadiusMedium);
-  background-color: color-mix(in oklab, var(--colorNeutralBackground1) 60%, transparent);
+  background-color: color-mix(in srgb, var(--colorNeutralBackground1) 60%, transparent);
   color: var(--colorNeutralForeground2);
   cursor: pointer;
   transition:
@@ -53,6 +57,8 @@ html.is-drawer {
   outline-offset: 2px;
 }
 
+/* ============================== 抽屉外壳 ============================== */
+
 .drawer {
   position: fixed;
   inset: 0;
@@ -63,16 +69,15 @@ html.is-drawer {
   display: none;
 }
 
-/* 遮罩固定用「深色 + 透明」，不跟主题走：亮色主题下页面很白，
-   如果遮罩也跟着变白，面板和页面就分不开了 */
+/* 遮罩：和后台抽屉同一个配方 */
 .drawer__scrim {
   position: absolute;
   inset: 0;
-  background-color: color-mix(in oklab, #0b0b0d 50%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background-color: color-mix(in srgb, var(--colorNeutralBackgroundInverted) 26%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
   opacity: 0;
-  transition: opacity 180ms var(--curveEasyEase);
+  transition: opacity var(--durationNormal) var(--curveEasyEase);
 }
 
 .drawer.is-open .drawer__scrim {
@@ -81,193 +86,460 @@ html.is-drawer {
 
 .drawer__panel {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(21rem, 88vw);
+  inset: 0 auto 0 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem 0.875rem 1.5rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-left: 1px solid var(--colorNeutralStroke2);
+  gap: 6px;
+  width: min(288px, 86vw);
+  padding: 10px 8px 12px;
+  overflow: hidden;
+  background-color: var(--colorNeutralBackgroundAlpha);
+  background-image: var(--fluent-noise);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+  border-right: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 72%, transparent);
   box-shadow: var(--shadow28);
-  transform: translateX(100%);
-  transition: transform 240ms var(--curveDecelerateMid);
+  transform: translateX(-102%);
+  transition: transform var(--durationSlow) var(--curveDecelerateMid);
+}
+
+/* 左上角一点品牌光，避免整块糊成一片（后台侧栏同款） */
+.drawer__panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 220px;
+  pointer-events: none;
+  background: radial-gradient(
+    24rem 15rem at 6% 0%,
+    color-mix(in oklab, var(--colorBrandBackground) 15%, transparent),
+    transparent 72%
+  );
+  opacity: 0.95;
 }
 
 .drawer.is-open .drawer__panel {
   transform: none;
 }
 
-/* 面板自己也要 acrylic，但 .acrylic-strong 的类名在 Astro 里带 hash，
-   这里直接用同样的配方，避免跨文件依赖工具类生成 */
-.drawer__panel {
-  background-color: var(--colorNeutralBackgroundAlpha);
-  background-image: var(--fluent-noise);
-  -webkit-backdrop-filter: blur(40px) saturate(1.4);
-  backdrop-filter: blur(40px) saturate(1.4);
-}
+/* ============================== 头部 ============================== */
 
 .drawer__head {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.25rem 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 4px 12px;
+}
+
+.drawer__mark {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--colorBrandBackground) 0%, #4f9be8 100%);
+  box-shadow: var(--shadow2);
+}
+
+.drawer__mark::after {
+  content: '';
+  position: absolute;
+  inset: 9px 8px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 100% 18%, 40% 18%, 40% 42%, 88% 42%, 88% 60%, 40% 60%, 40% 100%, 0 100%);
+  opacity: 0.92;
 }
 
 .drawer__brand {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--colorNeutralForeground2);
+  flex: 1;
+  min-width: 0;
+}
+
+.drawer__name {
+  margin: 0;
+  font-size: var(--fontSizeBase400);
+  font-weight: var(--fontWeightSemibold);
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: var(--colorNeutralForeground1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawer__tagline {
+  margin: 0;
+  font-size: var(--fontSizeBase200);
+  line-height: 16px;
+  color: var(--colorNeutralForeground3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .drawer__close {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--borderRadiusMedium);
-  background-color: transparent;
-  color: var(--colorNeutralForeground2);
+  background: transparent;
+  color: var(--colorNeutralForeground3);
   cursor: pointer;
-  transition: background-color var(--durationFast) var(--curveEasyEase);
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
 }
 
 .drawer__close svg {
-  width: 1rem;
-  height: 1rem;
+  width: 16px;
+  height: 16px;
 }
 
 .drawer__close:hover {
-  background-color: var(--colorSubtleBackgroundHover);
-}
-
-.drawer__list {
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.drawer__link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5625rem 0.625rem;
-  border-radius: var(--borderRadiusMedium);
+  background: var(--colorSubtleBackgroundHover);
+  border-color: var(--colorNeutralStroke2);
   color: var(--colorNeutralForeground1);
-  font-size: 1rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition:
-    background-color var(--durationFast) var(--curveEasyEase),
-    color var(--durationFast) var(--curveEasyEase);
 }
 
-.drawer__link svg {
-  width: 1rem;
-  height: 1rem;
-  color: var(--colorBrandForeground1);
+.drawer__close:active {
+  background: var(--colorSubtleBackgroundPressed);
 }
 
-.drawer__link:hover {
-  background-color: var(--colorSubtleBackgroundHover);
-}
-
-.drawer__link:focus-visible,
-.drawer__cat:focus-visible,
-.drawer__all:focus-visible {
+.drawer__close:focus-visible,
+.drawer__link:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: 2px;
 }
 
-.drawer__link.is-active {
-  background-color: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground1);
-  font-weight: 600;
+/* ============================== 列表 ============================== */
+
+.drawer__scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
-.drawer__label {
-  margin: 1rem 0 0.25rem;
-  padding-inline: 0.625rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--colorNeutralForeground3);
-}
-
-.drawer__cats {
+.drawer__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 0 2px;
   list-style: none;
 }
 
-.drawer__cat {
-  display: grid;
-  grid-template-columns: 0.5rem minmax(0, 1fr);
+.drawer__link {
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 0.125rem 0.625rem;
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--borderRadiusMedium);
-  color: inherit;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusLarge);
+  background: transparent;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+  text-align: left;
   text-decoration: none;
-  transition: background-color var(--durationFast) var(--curveEasyEase);
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    box-shadow var(--durationNormal) var(--curveEasyEase);
 }
 
-.drawer__cat:hover {
-  background-color: var(--colorSubtleBackgroundHover);
+.drawer__link:hover {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 62%, transparent);
+  color: var(--colorNeutralForeground1);
 }
 
-.drawer__cat.is-active {
-  background-color: var(--colorSubtleBackgroundSelected);
+.drawer__link:active {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 78%, transparent);
+}
+
+/* 选中项：acrylic 之上再叠一层实心卡片，层级就出来了 */
+.drawer__link.is-active {
+  background: var(--colorNeutralBackground1);
+  border-color: color-mix(in srgb, var(--colorNeutralStroke2) 60%, transparent);
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+  box-shadow: var(--shadow2);
+}
+
+/* 左侧品牌竖条 */
+.drawer__link::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background: var(--colorBrandBackground);
+  transform: translateY(-50%) scaleY(0.2);
+  opacity: 0;
+  transition:
+    transform var(--durationNormal) var(--curveDecelerateMid),
+    opacity var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__link.is-active::before {
+  transform: translateY(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.drawer__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: currentColor;
+}
+
+.drawer__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.drawer__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============ 可展开的导航项（分类挂在「分类」这一项下面） ============ */
+
+.drawer__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* 整行仍是链接，右侧给箭头让出位置 */
+.drawer__link--parent {
+  padding-right: 40px;
+}
+
+.drawer__chev {
+  position: absolute;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  color: var(--colorNeutralForeground3);
+  cursor: pointer;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__chev svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(-90deg);
+  transition: transform var(--durationNormal) var(--curveDecelerateMid);
+}
+
+.drawer__group[data-open] .drawer__chev svg {
+  transform: rotate(0deg);
+}
+
+.drawer__chev:hover {
+  background: var(--colorSubtleBackgroundHover);
+  border-color: var(--colorNeutralStroke2);
+  color: var(--colorNeutralForeground1);
+}
+
+.drawer__chev:active {
+  background: var(--colorSubtleBackgroundPressed);
+}
+
+.drawer__chev:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+
+/* 展开容器：0fr → 1fr 过渡，不写死高度，分类增减都不用改样式 */
+.drawer__expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--durationNormal) var(--curveDecelerateMid);
+}
+
+.drawer__group[data-open] .drawer__expand {
+  grid-template-rows: 1fr;
+}
+
+.drawer__expand-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.drawer__sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0 ;
+  list-style: none;
+}
+
+/* 子项：比一级项轻一档 —— 无图标、左侧缩进、字号小一级 */
+.drawer__sublink {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 32px;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+  text-decoration: none;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__sublink:hover {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 62%, transparent);
+  color: var(--colorNeutralForeground1);
+}
+
+.drawer__sublink:active {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 78%, transparent);
+}
+
+.drawer__sublink.is-active {
+  background: var(--colorNeutralBackground1);
+  border-color: color-mix(in srgb, var(--colorNeutralStroke2) 60%, transparent);
+  color: var(--colorNeutralForeground1);
+  box-shadow: var(--shadow2);
+}
+
+.drawer__sublink.is-active::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  border-radius: 0 3px 3px 0;
+  background: var(--colorBrandBackground);
+  transform: translateY(-50%);
+}
+
+.drawer__sublink-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .drawer__dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background-color: var(--cat-solid, var(--colorBrandStroke1));
 }
 
-.drawer__cat-name {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--colorNeutralForeground1);
-}
-
-.drawer__cat.is-active .drawer__cat-name {
-  color: var(--colorBrandForeground1);
-}
-
-.drawer__cat-lead {
-  grid-column: 2;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--colorNeutralForeground3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+/* 子级里的「全部分类」：和子项同一缩进，颜色再弱一档 */
 .drawer__all {
-  margin-top: 0.75rem;
-  padding: 0.5rem 0.625rem;
-  border-top: 1px solid var(--colorNeutralStroke2);
-  color: var(--colorBrandForeground1);
-  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 6px 10px 6px 32px;
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase300);
   text-decoration: none;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__all svg {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--durationNormal) var(--curveDecelerateMid);
 }
 
 .drawer__all:hover {
-  text-decoration: underline;
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 62%, transparent);
+  color: var(--colorNeutralForeground1);
+}
+
+.drawer__all:hover svg {
+  transform: translateX(2px);
+}
+
+/* ============================== 底部 ============================== */
+
+.drawer__foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 60%, transparent);
+}
+
+/* 底部两条里有按钮（切换外观），把浏览器默认样式抹平 */
+button.drawer__link {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.drawer__link--quiet {
+  font-size: var(--fontSizeBase200);
+  color: var(--colorNeutralForeground3);
+}
+
+.drawer__link--quiet .drawer__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.drawer__link--quiet:hover {
+  color: var(--colorNeutralForeground1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -277,5 +549,10 @@ html.is-drawer {
   }
   .drawer__panel {
     transform: none;
+  }
+  .drawer__expand,
+  .drawer__chev svg,
+  .drawer__all svg {
+    transition: none;
   }
 }

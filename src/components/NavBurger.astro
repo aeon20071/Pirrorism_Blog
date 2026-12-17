@@ -1,0 +1,22 @@
+---
+/**
+ * 移动端导航的触发钮。
+ *
+ * 单独拆出来是因为它和面板不在同一边会反直觉：面板从左侧推出，
+ * 触发钮就必须待在顶栏左侧（Fluent 的移动端导航也是左上角汉堡）。
+ * 面板本身在 MobileNav.astro，脚本靠 [data-nav-open] 找到这颗按钮。
+ */
+---
+
+<button
+  type="button"
+  class="nav-burger"
+  data-nav-open
+  aria-label="打开导航"
+  aria-expanded="false"
+  aria-controls="mobile-nav"
+>
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+    <path d="M3.4 6h13.2M3.4 10h13.2M3.4 14h13.2" stroke-linecap="round"></path>
+  </svg>
+</button>
