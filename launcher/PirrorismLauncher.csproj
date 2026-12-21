@@ -32,8 +32,11 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
   </ItemGroup>
 
-  <!-- 界面里用到的品牌 logo（VS Code / IntelliJ IDEA），随程序一起复制到输出目录 -->
+  <!-- 界面里用到的图标：站点标识（标题栏）与第三方 logo（VS Code / IntelliJ IDEA），随程序一起复制到输出目录 -->
   <ItemGroup>
+    <Content Include="Assets\mark-tile.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Assets\vscode.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

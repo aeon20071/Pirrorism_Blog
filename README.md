@@ -580,6 +580,33 @@ npm pack @fluentui/tokens && tar -xzf fluentui-tokens-*.tgz
 Fluent 2 默认品牌色是 `#0f6cbd` 蓝。品牌色是主题级变量，换色要整组覆盖，
 在 `src/styles/theme.css` 末尾有注释模板。
 
+### 站点标识
+
+站点标记（`p` 连体字形）只有一份源图，所有出现位置都用同一套导出的 PNG，不各画一份：
+
+| 位置 | 用的文件 | 画法 |
+| --- | --- | --- |
+| 浏览器标签页 | `public/favicon.ico`（16–256 多尺寸）、`public/brand/icon-32.png`、`icon-192.png` | 品牌色圆角方块 + 白色标记 |
+| iOS 添加到主屏 | `public/brand/icon-180.png` | 同上 |
+| Web App Manifest | `public/site.webmanifest` 指向 `icon-192/512` | 同上 |
+| 顶栏 | `public/brand/mark-white.png` | 顶栏自带的 `size-8 rounded-lg bg-brand` 方块里放 24px 白色标记，方块始终跟主题 token 走 |
+| 本地后台 | `admin/ui/brand-mark.png` | `.brand__mark` 30px 品牌色方块 + 22px 标记（`background-size` 控制） |
+| 启动器 | `launcher/Assets/app.ico`（exe 图标）、`Assets/mark-tile.png`（标题栏 18px） | 同一张方块图 |
+
+标记按尺寸做了光学修正：16–24px 占方块 62%，25–48px 占 68%，更大尺寸占 75%，
+小尺寸留出呼吸空间才不会糊成一团。方块圆角是边长的 22.5%，与 Fluent 的 app icon 观感一致。
+
+换图或换色不用手改任何文件，跑一次导出器就会把上面全部文件重写（含 `app.ico`，
+启动器需要再 `dotnet publish` 一次才带上新图标）：
+
+```powershell
+cd X:\Coder\Java\Pirrorism_Blog
+X:\Programs\dotnet\dotnet.exe run --project scripts/brand-icons -- "D:\path\to\logo.png" "#0f6cbd"
+```
+
+源图透明底或纯白底都行（白底会用亮度反推 alpha），会自动裁到标记外框并补成正方形。
+换色时把第二个参数改成新品牌色，同时把 `--colorBrandBackground` 也改掉，两边要一致。
+
 ---
 
 ## 八、以后上线
@@ -661,15 +688,21 @@ Pirrorism_Blog/
 │   ├── App.xaml / MainWindow.xaml    Mica 背景 + Fluent 2 折叠侧栏外壳
 │   ├── Views/                启动页、设置页
 │   ├── Services/             Node 探测 / 端口 / 子进程与日志
-│   └── Assets/app.ico
+│   └── Assets/               app.ico（exe 图标）、mark-tile.png（标题栏标识）、VS Code / IDEA logo
 ├── tools/PirrorismLauncher/  启动器发布产物（双击 PirrorismLauncher.exe 即可）
+├── scripts/
+│   ├── version.mjs           版本号与 tag
+│   ├── giscus.mjs            giscus 配置生成（旧方案留档）
+│   └── brand-icons/          站点标识导出器（源图 → favicon / 后台 / 启动器图标）
 ├── data/                     评论数据（不入库）
 ├── admin/                    本地后台（不参与构建）
 │   ├── server.mjs            HTTP + 路由 + API + 静态资源
 │   ├── lib/                  env / auth / content / media / ops / stats / http
 │   └── ui/                   index.html + admin.css + admin.js（原生 ESM，无框架）
 ├── public/
-│   ├── favicon.svg
+│   ├── brand/                站点标识（favicon 各尺寸 PNG + 白色标记）
+│   ├── favicon.ico           多尺寸图标（16–256）
+│   ├── site.webmanifest      Web App Manifest
 │   └── media/                图片 / 音频 / 视频 / 附件
 └── src/
     ├── config.ts             站点信息（作者 / 头像 / 联系方式）、导航、分类体系

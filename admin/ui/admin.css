@@ -210,23 +210,18 @@ button {
   min-width: 0;
 }
 
+/* 品牌块：Fluent 品牌色纯色方块 + 站点标识（与前台顶栏、启动器同源） */
 .brand__mark {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--borderRadiusMedium);
   flex: 0 0 auto;
-  background: linear-gradient(135deg, var(--colorBrandBackground) 0%, #4f9be8 100%);
+  background-color: var(--colorBrandBackground);
+  background-image: url('brand-mark.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 22px 22px;
   box-shadow: var(--shadow2);
-  position: relative;
-}
-.brand__mark::after {
-  content: '';
-  position: absolute;
-  inset: 9px 8px;
-  border-radius: 2px;
-  background: #fff;
-  clip-path: polygon(0 0, 100% 0, 100% 18%, 40% 18%, 40% 42%, 88% 42%, 88% 60%, 40% 60%, 40% 100%, 0 100%);
-  opacity: 0.92;
 }
 
 .nav__brand {

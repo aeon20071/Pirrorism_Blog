@@ -2,6 +2,23 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.7.2] - 2026-12-21
+
+### 变更
+
+- 站点标识统一换成新的 `p` 连体字形：顶栏、后台登录卡与侧栏、启动器 exe 与标题栏，全部用同一张源图导出的图标，不再一处处手绘字块。
+- 品牌方块改为 Fluent 品牌色纯色（去掉了原来后台那层 `linear-gradient(135deg, …)` 自造渐变），圆角与标记占比按尺寸做光学修正（16–24px 62%、25–48px 68%、更大 75%）。
+
+### 新增
+
+- `public/brand/`：各尺寸 PNG 图标（16 / 32 / 48 / 180 / 192 / 512）与白色标记，`favicon.ico` 换成 16–256 多尺寸。
+- `site.webmanifest`：Web App Manifest，配合 `apple-touch-icon` 与 `theme-color`，<head> 里不再只有一枚 SVG favicon。
+- `scripts/brand-icons/`：标识导出器，一条命令把源图导出成上面全部文件（含 `app.ico`），换图换色不用手改资源。
+
+### 移除
+
+- `public/favicon.svg`（单尺寸自绘 SVG），连同后台服务里 `/favicon.svg` 的旧路由。
+
 ## [0.7.1] - 2026-12-21
 
 ### 补充

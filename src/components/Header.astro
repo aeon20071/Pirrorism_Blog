@@ -4,7 +4,7 @@
  * 搜索按钮和主题切换是独立组件，行为各自内聚。
  */
 import { NAV, SITE } from '@/config';
-import { url } from '@/lib/url';
+import { url, asset } from '@/lib/url';
 import ThemeToggle from '@/components/ThemeToggle.astro';
 import AuthorCard from '@/components/AuthorCard.astro';
 import CategoryMenu from '@/components/CategoryMenu.astro';
@@ -33,9 +33,18 @@ const isActive = (href: string) => {
       class="flex shrink-0 items-center gap-s rounded-md px-xs py-xxs text-fg1 no-underline transition-colors hover:text-fg-brand"
     >
       <span
-        class="grid size-8 place-items-center rounded-lg bg-brand text-body1 font-bold text-fg-on-brand shadow-2"
-        aria-hidden="true">P</span
+        class="grid size-8 place-items-center rounded-lg bg-brand shadow-2"
+        aria-hidden="true"
       >
+        <img
+          src={asset('/brand/mark-white.png')}
+          alt=""
+          width="24"
+          height="24"
+          class="size-6"
+          decoding="async"
+        />
+      </span>
       <span class="hidden text-subtitle2 font-semibold sm:inline">{SITE.title}</span>
     </a>
 

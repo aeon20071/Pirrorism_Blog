@@ -31,5 +31,9 @@ launcher/bin/
 launcher/obj/
 launcher/.vs/
 
+# 标识导出器的构建产物，源码在 scripts/brand-icons/
+scripts/brand-icons/bin/
+scripts/brand-icons/obj/
+
 # 评论数据与配置（只在本机/服务器，绝不入库）
 data/

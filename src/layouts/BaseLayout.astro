@@ -57,7 +57,13 @@ const abs = (path: string) => new URL(path, origin).href;
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/svg+xml" href={asset('/favicon.svg')} />
+    <link rel="icon" href={asset('/favicon.ico')} sizes="any" />
+    <link rel="icon" type="image/png" href={asset('/brand/icon-32.png')} sizes="32x32" />
+    <link rel="icon" type="image/png" href={asset('/brand/icon-192.png')} sizes="192x192" />
+    <link rel="apple-touch-icon" href={asset('/brand/icon-180.png')} />
+    <link rel="manifest" href={asset('/site.webmanifest')} />
+    <meta name="theme-color" content="#0f6cbd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#115ea3" media="(prefers-color-scheme: dark)" />
     <link
       rel="alternate"
       type="application/rss+xml"

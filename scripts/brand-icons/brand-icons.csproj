@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    站点标识导出器：把一张方形标记源图（透明底或白底都行）导出成站点与启动器要用的
+    全部 PNG / ICO。只有本机重新做标识时才跑，不参与站点构建。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>brand-icons</AssemblyName>
+    <RootNamespace>BrandIcons</RootNamespace>
+  </PropertyGroup>
+
+</Project>

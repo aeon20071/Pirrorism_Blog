@@ -143,10 +143,6 @@ const server = createServer(async (req, res) => {
       }
       return fail(res, 404, '文件不存在');
     }
-    if (path === '/favicon.svg') {
-      const file = join(paths.root, 'public', 'favicon.svg');
-      if (existsSync(file)) return sendFile(res, file);
-    }
     return fail(res, 404, '页面不存在');
   } catch (err) {
     const status = err.status || 500;
