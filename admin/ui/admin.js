@@ -168,7 +168,7 @@ async function openSite(href) {
         title: '前台没起来',
         body: `<p class="dialog__lede">${esc(site.error || '等了 90 秒还没响应')}</p>
           ${log ? `<pre class="site-log">${esc(log)}</pre>` : ''}
-          <p class="field__hint">最常见的原因是 Node 低于 22.23.4，或 4321 被别的程序占着。用 <code>start-blog.bat</code> 选 1 启动最稳。</p>`,
+          <p class="field__hint">最常见的原因是 Node 低于 22.23.4，或 4321 被别的程序占着。关掉这个窗口，用 <code>PirrorismLauncher.exe</code> 选「全部启动」最稳。</p>`,
         confirmText: '知道了',
       });
     }

@@ -6,7 +6,7 @@
  * 媒体上传、内容统计、构建与 git 提交推送。零第三方框架、零运行时依赖
  * （yaml 随 Astro 已在依赖树里）。
  *
- * 启动：npm run admin，或双击根目录 start-blog.bat（会连前台一起起）
+ * 启动：npm run admin，或双击 tools/PirrorismLauncher/PirrorismLauncher.exe 选「后台」（启动器也能连前台一起起）
  * 地址：http://127.0.0.1:4322/
  *
  * 刻意不做的事：

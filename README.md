@@ -1,16 +1,30 @@
 # Pirrorism Blog
 
-基于 **Astro + Tailwind CSS** 的个人博客，视觉遵循 [Fluent 2 Design System](https://fluent2.microsoft.design/)。
+[![CI](https://github.com/aeon20071/Pirrorism_Blog/actions/workflows/ci.yml/badge.svg)](https://github.com/aeon20071/Pirrorism_Blog/actions/workflows/ci.yml)
+[![version](https://img.shields.io/github/package-json/v/aeon20071/Pirrorism_Blog?label=version&color=0f6cbd)](CHANGELOG.md)
+[![license](https://img.shields.io/github/license/aeon20071/Pirrorism_Blog?color=0f6cbd)](LICENSE)
+[![astro](https://img.shields.io/badge/Astro-7-ff5d01?logo=astro&logoColor=white)](https://astro.build)
+[![tailwind](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Fluent 2](https://img.shields.io/badge/design-Fluent_2-0f6cbd)](https://fluent2.microsoft.design/)
+
+基于 **Astro + Tailwind CSS** 的个人博客，视觉严格对齐 [Fluent 2 Design System](https://fluent2.microsoft.design/)。
+纯静态输出，没有服务端渲染、没有数据库；评论与写作后台都是**只监听本机**的 Node 进程，跑在自己的电脑上。
 
 | 模块 | 选型 | 说明 |
 | --- | --- | --- |
 | 静态框架 | Astro 7 | Content Collections 管理 Markdown 文章 |
 | 样式 | Tailwind CSS 4 | 通过 `@tailwindcss/vite` 接入，token 映射 Fluent 2 官方变量 |
 | 站内搜索 | Pagefind 1.6 | 构建后生成纯静态索引，无后端 |
-| 音视频 | Video.js 10（`@videojs/html`） | Web Components 实现，不依赖 UI 框架 |
-| 评论 | Giscus | 基于 GitHub Discussions，不自建用户系统 |
+| 音视频 | Video.js 10（`@videojs/html`） | Web Components 实现，不依赖 UI 框架；播客用自绘播放卡片 |
+| 评论 | 自建（Node） | 与后台同一进程，验证码 + 先审后发，可自动或手动审核，不依赖第三方服务 |
+| 本地后台 | 原生 Node `http` | `admin/`：登录后改 Markdown、传媒体、看阅读量、跑构建、提交推送 |
+| 一键启动器 | WinUI 3（.NET 8 + Windows App SDK 1.7） | `tools/PirrorismLauncher/`：一个窗口起前后台，带运行日志与设置 |
 
 没有引入其他插件：RSS 用 Astro 自带 API 路由实现，代码高亮用 Astro 内置的 Shiki，目录来自 `render()` 返回的 headings。
+
+- 想跑起来：[「二、初始化步骤」](#二初始化步骤) 与 [「一键启动器」](#一键启动器winui-3)
+- 想改代码：[CONTRIBUTING.md](CONTRIBUTING.md)；改了什么见 [CHANGELOG.md](CHANGELOG.md)
+- 想报安全问题：[SECURITY.md](SECURITY.md)（请勿公开提 Issue）
 
 ---
 
@@ -37,13 +51,13 @@ git init
 
 ### 2. 写 `package.json`
 
-依赖只有 6 个，版本如下：
+依赖只有 7 个（2 个运行时 + 5 个开发期），下面这份是 v0.7 时的样子，实际以仓库里的 `package.json` 为准：
 
 ```json
 {
   "name": "pirrorism-blog",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.7.1",
   "private": true,
   "scripts": {
     "dev": "astro dev",
@@ -52,7 +66,11 @@ git init
     "index": "pagefind --site dist",
     "preview": "astro preview",
     "check": "astro check",
-    "astro": "astro"
+    "astro": "astro",
+    "version:check": "node scripts/version.mjs check",
+    "version:patch": "node scripts/version.mjs patch",
+    "version:minor": "node scripts/version.mjs minor",
+    "admin": "node admin/server.mjs"
   },
   "dependencies": {
     "@videojs/html": "^10.9.0",
@@ -636,6 +654,8 @@ Pirrorism_Blog/
 ├── package.json
 ├── tsconfig.json             继承 astro/tsconfigs/strict，@/* → src/*
 ├── .env.example              环境变量模板（评论接口地址等）
+├── README.md / CHANGELOG.md / CONTRIBUTING.md / SECURITY.md / CODE_OF_CONDUCT.md / LICENSE
+├── .github/                  CI（check + build）、Issue 表单、PR 模板
 ├── launcher/                 WinUI 3 启动器源码（C# + XAML）
 │   ├── PirrorismLauncher.csproj
 │   ├── App.xaml / MainWindow.xaml    Mica 背景 + Fluent 2 折叠侧栏外壳
@@ -704,3 +724,12 @@ Pirrorism_Blog/
         ├── lightbox.css      图片灯箱（固定深底亮字）
         └── drawer.css        移动端导航抽屉 + 汉堡钮
 ```
+
+---
+
+## 十一、许可
+
+- **代码**（`src/`、`admin/`、`launcher/`、`scripts/` 与构建配置）：[MIT](LICENSE)。可以自由使用、修改、分发，保留版权声明即可。
+- **文章正文、图片、音频**（`src/content/`、`public/media/`）：版权归作者 Allen Lau 所有，**不随代码一起授权**。转载、引用、做二次创作前请先联系；播客音频不要剪辑后另作他用。
+- **第三方依赖**各自遵循原许可：Astro（MIT）、Tailwind CSS（MIT）、Pagefind（MIT）、Video.js（Apache-2.0）、.NET 与 Windows App SDK（MIT）、Fluent 2 设计 token（MIT，取自微软公开的设计系统）。
+- 文章里引用的书目、外部图片素材，如涉及版权问题，联系 `aeolian20071@foxmail.com` 处理。

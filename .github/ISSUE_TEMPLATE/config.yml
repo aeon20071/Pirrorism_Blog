@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题（请勿公开提交）
+    url: https://github.com/aeon20071/Pirrorism_Blog/blob/main/SECURITY.md
+    about: 涉及后台鉴权、评论接口、路径穿越等问题的，按 SECURITY.md 里的方式私下反馈。
+  - name: 站点本身
+    url: https://github.com/aeon20071
+    about: 只是想说点什么，去作者的 GitHub 主页找联系方式。

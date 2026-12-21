@@ -1,0 +1,57 @@
+name: Bug 报告
+description: 页面样式错位、构建失败、播放器或评论区出问题，都走这里
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个仓库是个人博客的源码，不是通用模板。提问前请先确认问题能在最新 `main` 上复现。
+        如果你只是想改样式或加功能，走 [Pull Request](https://github.com/aeon20071/Pirrorism_Blog/pulls) 更直接。
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 出了什么问题
+      description: 一句话说清现象；如果是视觉问题，说明是哪个页面、哪个位置。
+      placeholder: 例如：390px 宽下首页分类条右边缘被切掉半个分类图标。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开页面开始的每一步，越具体越好。
+      placeholder: |
+        1. npm run dev
+        2. 打开 http://127.0.0.1:4321/
+        3. 把窗口拖到 390px 宽
+        4. 看到……
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望的表现
+    validations:
+      required: true
+
+  - type: textarea
+    id: env
+    attributes:
+      label: 运行环境
+      description: 系统、浏览器版本、Node 版本；后台相关问题请补上是否用了启动器。
+      placeholder: |
+        Windows 11 26100 / Edge 141 / Node 22.23.4 / npm 10.9.2
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或日志
+      description: 能贴截图就贴；构建失败请贴 `npm run build` 的完整输出，后台问题贴启动器里「运行日志」那一段。
+    validations:
+      required: false
