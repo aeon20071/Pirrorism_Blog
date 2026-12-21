@@ -6,6 +6,7 @@
 import { NAV, SITE } from '@/config';
 import { url } from '@/lib/url';
 import ThemeToggle from '@/components/ThemeToggle.astro';
+import AuthorCard from '@/components/AuthorCard.astro';
 import CategoryMenu from '@/components/CategoryMenu.astro';
 import MobileNav from '@/components/MobileNav.astro';
 import NavBurger from '@/components/NavBurger.astro';
@@ -87,6 +88,9 @@ const isActive = (href: string) => {
       </button>
 
       <ThemeToggle />
+
+      {/* 作者头像：鼠标移上去展开联系方式，点击也能开合 */}
+      <AuthorCard />
     </div>
   </div>
   <MobileNav />

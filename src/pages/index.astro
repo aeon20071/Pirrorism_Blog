@@ -67,49 +67,40 @@ const latestOf = (list: { data: { pubDate: Date } }[]) =>
       </div>
     </PageHero>
 
-    <section class="home-cats" aria-labelledby="cats-heading">
-      <div class="section-head">
-        <h2 id="cats-heading" class="section-head__title" data-reveal>按分类浏览</h2>
-        <a class="section-head__more" href={url('categories/')}>
-          全部分类
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="M4 10h12m0 0-5-5m5 5-5 5"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"></path>
-          </svg>
-        </a>
-      </div>
-
-      <ul class="home-cats__grid">
+    <section class="home-cats" aria-label="按分类浏览">
+      <ul class="home-cats__bar">
         {
           feed.map(({ def, posts: list }) => (
             <li data-reveal>
-              <a class="home-cat" href={url(`categories/${def.slug}/`)} data-accent={def.accent}>
+              <a
+                class="home-cat"
+                href={url(`categories/${def.slug}/`)}
+                data-accent={def.accent}
+                title={list.length ? `${def.name}：${list.length} 篇，最近更新 ${latestOf(list)}` : `${def.name}：还没写`}
+              >
                 <span class="home-cat__icon" aria-hidden="true">
                   <CategoryIcon name={def.icon} size={18} />
                 </span>
-                <span class="home-cat__body">
-                  <span class="home-cat__name">{def.name}</span>
-                  <span class="home-cat__meta">
-                    {list.length ? `${list.length} 篇 · ${latestOf(list)}` : '还没写'}
-                  </span>
-                </span>
-                <svg class="home-cat__arrow" width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path
-                    d="M4 10h12m0 0-5-5m5 5-5 5"
-                    stroke="currentColor"
-                    stroke-width="1.7"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
+                <span class="home-cat__name">{def.name}</span>
+                <span class="home-cat__count">{list.length}</span>
               </a>
             </li>
           ))
         }
+        <li data-reveal>
+          <a class="home-cat home-cat--all" href={url('categories/')} title={`全部 ${posts.length} 篇`}>
+            <span class="home-cat__icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="currentColor">
+                <rect x="2.75" y="2.75" width="6" height="6" rx="1.6"></rect>
+                <rect x="11.25" y="2.75" width="6" height="6" rx="1.6"></rect>
+                <rect x="2.75" y="11.25" width="6" height="6" rx="1.6"></rect>
+                <rect x="11.25" y="11.25" width="6" height="6" rx="1.6"></rect>
+              </svg>
+            </span>
+            <span class="home-cat__name">全部</span>
+            <span class="home-cat__count">{posts.length}</span>
+          </a>
+        </li>
       </ul>
     </section>
 

@@ -11,6 +11,10 @@ const SITE_URL = 'https://example.com';
 export default defineConfig({
   site: SITE_URL,
 
+  // 关闭开发工具条：它固定在视口底部正中，正好压住播客的悬浮播放条。
+  // 本地跑 dev 时就是拿来看页面的，不需要那排按钮。
+  devToolbar: { enabled: false },
+
   // 所有页面 URL 以 / 结尾，生成目录式 index.html。
   // 好处：纯静态托管（GitHub Pages / Nginx）不用配 rewrite，链接不会多一次 301。
   // 对应地，站内链接统一由 src/lib/url.ts 生成，别手写。

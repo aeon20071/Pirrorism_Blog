@@ -1,0 +1,474 @@
+/*
+ * podcast.css — 播客：标题下的「播放本期」药丸 + 右下角播放卡片
+ *
+ * 播放卡片按 Fluent 2 的「浮层 + Acrylic」处理：
+ *   12px 圆角（borderRadius2XLarge）、1px 中性描边、shadow28、
+ *   80% 中性底 + 30px 背景模糊（与顶栏、分类下拉窗、头像浮层同一档材质）。
+ * 动效统一用 durationGentle / curveDecelerateMid；进出场从右下角起势，
+ * 播放中只让等化器与一圈很淡的品牌呼吸光在动，别的地方保持安静。
+ */
+
+/* ───────────── 标题下的播放入口 ───────────── */
+.post-listen {
+  display: flex;
+  margin-top: 1.25rem;
+}
+
+.listen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.875rem 0 0.375rem;
+  border: var(--strokeWidthThin) solid transparent;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+  font-family: inherit;
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    box-shadow var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.listen-chip:hover {
+  background-color: color-mix(in oklab, var(--colorBrandBackground) 16%, transparent);
+  box-shadow: var(--shadow2);
+}
+
+.listen-chip:active {
+  transform: scale(0.98);
+}
+
+.listen-chip:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.listen-chip__glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+
+.listen-chip__glyph svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  /* 三角形视觉重心偏左，右移 1px 才看着居中 */
+  margin-left: 1px;
+}
+
+.listen-chip__time {
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyNumeric);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightRegular);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────── 播放卡片的位置 ─────────────
+ * 宽屏：贴在右下角那一列浮动钮（.post-fab / .to-top）的左边，底边与 .to-top 齐平。
+ *   .to-top 占 right 2–4.75rem、.post-fab 同列 → 卡片 right 5.5rem（= 4.75 + 0.75 的空隙）
+ * 窄屏：屏幕正下方居中，卡片底边贴 1rem，右侧那列按钮在它右边的空档里，互不相压。
+ *   「收起」用 translate 做位移、进出场用 transform，两个属性分开写，
+ *   居中用的 -50% 才不会被动画的 transform 覆盖掉。
+ */
+.podcast-dock {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 35;
+  width: min(15.5rem, calc(100vw - 5.5rem));
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.875rem) scale(0.94);
+  transform-origin: bottom center;
+  translate: -50% 0;
+  transition:
+    opacity var(--durationNormal) var(--curveEasyEase),
+    transform var(--durationGentle) var(--curveDecelerateMid);
+}
+
+.podcast-dock[hidden] {
+  display: none;
+}
+
+.podcast-dock.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+@media (min-width: 48rem) {
+  .podcast-dock {
+    right: 5.5rem;
+    bottom: 2rem;
+    left: auto;
+    width: min(17.5rem, calc(100vw - 2.5rem));
+    transform-origin: bottom right;
+    translate: none;
+  }
+}
+
+/* 手机上卡片就压在底部正中，评论提示条（同样底部居中）会整块盖在卡片上，
+ * 卡片在场时把提示条抬到卡片上方一格 */
+@media (max-width: 47.99rem) {
+  html.has-dock .comments__toast {
+    bottom: 10rem;
+  }
+}
+
+.podcast-dock__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  background-image: var(--fluent-noise);
+  box-shadow: var(--shadow28);
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .podcast-dock__panel {
+    background-color: var(--colorNeutralBackground1);
+  }
+}
+
+/* 播放中：一圈很淡的品牌光缓慢呼吸，卡片「活」起来但不抢戏 */
+.podcast-dock.is-playing .podcast-dock__panel {
+  animation: dock-breathe 4.2s var(--curveEasyEase) infinite;
+}
+
+@keyframes dock-breathe {
+  0%,
+  100% {
+    box-shadow: var(--shadow28);
+  }
+  50% {
+    box-shadow:
+      var(--shadow28),
+      0 0 0 3px color-mix(in oklab, var(--colorBrandBackground) 10%, transparent);
+  }
+}
+
+/* ── 头部：封面 + 期名 + 收起 ── */
+.podcast-dock__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.podcast-dock__art {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorNeutralBackground3);
+}
+
+.podcast-dock__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.podcast-dock__eq {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  padding-bottom: 0.5rem;
+  /* 只在底部压一层渐隐暗色：封面还认得出，白色等化器也立得住 */
+  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.12) 70%);
+}
+
+.podcast-dock__eq i {
+  width: 2.5px;
+  height: 0.5rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralForegroundOnBrand);
+  animation: dock-eq 900ms var(--curveEasyEase) infinite alternate;
+}
+
+.podcast-dock__eq i:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.podcast-dock__eq i:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+.podcast-dock.is-playing .podcast-dock__eq {
+  display: flex;
+}
+
+@keyframes dock-eq {
+  from {
+    height: 0.25rem;
+  }
+  to {
+    height: 0.9375rem;
+  }
+}
+
+.podcast-dock__id {
+  min-width: 0;
+  flex: 1;
+}
+
+.podcast-dock__meta {
+  margin: 0;
+  overflow: hidden;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podcast-dock__name {
+  margin: 0.125rem 0 0;
+  overflow: hidden;
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase300);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 进度 ── */
+.podcast-dock__track {
+  position: relative;
+  height: 0.875rem;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.podcast-dock__track::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralStroke2);
+  content: '';
+  transform: translateY(-50%);
+  transition: height var(--durationFaster) var(--curveEasyEase);
+}
+
+.podcast-dock__track:hover::before,
+.podcast-dock__track.is-seeking::before {
+  height: 5px;
+}
+
+.podcast-dock__fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 3px;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+  transform: translateY(-50%);
+  transition: height var(--durationFaster) var(--curveEasyEase);
+}
+
+.podcast-dock__track:hover .podcast-dock__fill,
+.podcast-dock__track.is-seeking .podcast-dock__fill {
+  height: 5px;
+}
+
+/* 播放时进度条带一点光，卡片在动但没说出口 */
+.podcast-dock.is-playing .podcast-dock__fill {
+  box-shadow: 0 0 8px color-mix(in oklab, var(--colorBrandBackground) 55%, transparent);
+}
+
+.podcast-dock__knob {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-left: -0.375rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStrokeOnBrand2);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+  box-shadow: var(--shadow2);
+  opacity: 0;
+  transform: translateY(-50%) scale(0.6);
+  transition:
+    opacity var(--durationFaster) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.podcast-dock__track:hover .podcast-dock__knob,
+.podcast-dock__track:focus-visible .podcast-dock__knob,
+.podcast-dock__track.is-seeking .podcast-dock__knob {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+
+/* ── 底部：播放钮 + 时间 + 下载 ── */
+.podcast-dock__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.podcast-dock__toggle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  cursor: pointer;
+  transition:
+    background-color var(--durationFaster) var(--curveEasyEase),
+    transform var(--durationFaster) var(--curveEasyEase);
+}
+
+.podcast-dock__toggle:hover {
+  background-color: var(--colorBrandBackgroundHover);
+}
+
+.podcast-dock__toggle:active {
+  background-color: var(--colorBrandBackgroundPressed);
+  transform: scale(0.94);
+}
+
+.podcast-dock__glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity var(--durationFast) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveDecelerateMid);
+}
+
+.podcast-dock__glyph svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.podcast-dock__glyph--pause {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.podcast-dock.is-playing .podcast-dock__glyph--play {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.podcast-dock.is-playing .podcast-dock__glyph--pause {
+  opacity: 1;
+  transform: none;
+}
+
+.podcast-dock__time {
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyNumeric);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  font-variant-numeric: tabular-nums;
+}
+
+.podcast-dock__slash {
+  margin: 0 0.125rem;
+  color: var(--colorNeutralForeground4);
+}
+
+.podcast-dock__extra,
+.podcast-dock__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--borderRadiusMedium);
+  background-color: transparent;
+  color: var(--colorNeutralForeground3);
+  cursor: pointer;
+  transition:
+    background-color var(--durationFaster) var(--curveEasyEase),
+    color var(--durationFaster) var(--curveEasyEase);
+}
+
+.podcast-dock__extra {
+  margin-inline-start: auto;
+}
+
+.podcast-dock__extra svg,
+.podcast-dock__close svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.podcast-dock__extra:hover,
+.podcast-dock__close:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+/* ───────────── 小屏 ───────────── */
+@media (max-width: 47.99rem) {
+  .podcast-dock {
+    width: min(15.5rem, calc(100vw - 5.5rem));
+  }
+
+  .podcast-dock__panel {
+    gap: 0.5rem;
+    padding: 0.625rem;
+  }
+
+  .podcast-dock__art {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .post-listen {
+    margin-top: 1rem;
+  }
+}
+
+/* 动效敏感的用户：只留状态变化，不做呼吸与滑入 */
+@media (prefers-reduced-motion: reduce) {
+  .podcast-dock,
+  .podcast-dock__glyph,
+  .podcast-dock__eq i {
+    transition-duration: 1ms;
+    animation: none;
+  }
+
+  .podcast-dock.is-playing .podcast-dock__panel {
+    animation: none;
+  }
+}

@@ -57,10 +57,14 @@ export function postKinds(post: Post): MediaKind[] {
   return [...kinds];
 }
 
-/** 第一条音频附件的时长 / 体积文案，播客列表用 */
+/** 第一条音频附件的时长文案，播客列表用 */
 export function audioLength(post: Post): string {
   const audio = post.data.attachments.find((item) => item.type === 'audio');
-  return audio?.note ?? audio?.size ?? '';
+  if (!audio) return '';
+  // note 可能是「1 分 41 秒 · 128 kbps」，也可能是「1 分 41 秒 · 未做母带处理的小样」。
+  // 列表右侧只要时长那一段，带整条 note 会把波形挤没。抠不出来就退回原文案。
+  const match = /(?:\d+\s*分)?\s*\d+\s*秒/.exec(audio.note ?? '');
+  return match?.[0]?.trim() ?? audio.note ?? audio.size ?? '';
 }
 
 /** 第一篇视频附件的封面（没有就用文章封面），视频墙用 */

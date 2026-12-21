@@ -16,11 +16,20 @@ const { posts } = Astro.props;
 
 /** 固定的伪随机波形，服务端算好，避免每帧抖动 */
 const bars = Array.from({ length: 32 }, (_, i) => Math.round(6 + Math.abs(Math.sin(i * 1.7 + 0.6)) * 16));
+
+/**
+ * 期号从标题里读（「慢半拍 12｜…」→ EP 12），读不到就是特别篇。
+ * 早先按「总期数 - 序号」倒推，插进一篇朗读小样之后，11、12 都会被顶偏。
+ */
+const episodeOf = (title: string) => {
+  const match = /慢半拍\s*(\d{1,3})/.exec(title);
+  return match ? `EP ${match[1]!.padStart(2, '0')}` : '特别篇';
+};
 ---
 
 <ol class="podcast-list">
   {
-    posts.map((post, index) => (
+    posts.map((post) => (
       <li data-reveal>
         <a class="podcast-row" href={postUrl(post.id)}>
           <span class="podcast-row__play" aria-hidden="true">
@@ -31,7 +40,7 @@ const bars = Array.from({ length: 32 }, (_, i) => Math.round(6 + Math.abs(Math.s
 
           <span class="podcast-row__text">
             <span class="podcast-row__eyebrow">
-              EP {String(posts.length - index).padStart(2, '0')}
+              {episodeOf(post.data.title)}
               <span class="podcast-row__dot" aria-hidden="true" />
               <time datetime={toISODate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
             </span>

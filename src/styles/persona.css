@@ -1,0 +1,247 @@
+/*
+ * persona.css — 顶栏作者头像与联系方式浮层
+ *
+ * 形状：36px 圆形头像（1px 描边随 hover 变成品牌色）
+ * 浮层：Acrylic + 12px 圆角 + 1px 中性描边 + shadow28，与分类下拉窗同一套材质
+ * 条目：40px 行高、4px 圆角，hover 底色走 SubtleBackgroundHover
+ */
+
+.persona {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.persona__trigger {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackground2);
+  cursor: pointer;
+  transition:
+    border-color var(--durationFast) var(--curveEasyEase),
+    box-shadow var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.persona__trigger:hover,
+.persona.is-open .persona__trigger {
+  border-color: var(--colorBrandStroke1);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--colorBrandBackground) 22%, transparent);
+}
+
+.persona__trigger:active {
+  transform: scale(0.96);
+}
+
+.persona__avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* ───────────── 浮层 ───────────── */
+.persona__panel {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  width: min(17.5rem, calc(100vw - 1.5rem));
+  padding: 0.75rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadius2XLarge);
+  /* Acrylic：80% 中性底 + 模糊 + 提饱和，和顶栏、分类下拉窗同一档材质 */
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  background-image: var(--fluent-noise);
+  box-shadow: var(--shadow28);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: top right;
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+  transition:
+    opacity var(--durationFast) var(--curveEasyEase),
+    transform var(--durationNormal) var(--curveEasyEaseMax),
+    visibility 0s linear var(--durationFast);
+}
+
+.persona__panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .persona__panel {
+    background-color: var(--colorNeutralBackground1);
+  }
+}
+
+.persona__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.75rem;
+}
+
+.persona__head-avatar {
+  width: 3rem;
+  height: 3rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusCircular);
+  object-fit: cover;
+}
+
+.persona__id {
+  min-width: 0;
+}
+
+.persona__name {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase400);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase400);
+}
+
+.persona__bio {
+  margin: 0.125rem 0 0;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+/* ───────────── 联系方式 ───────────── */
+.persona__links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.persona__link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: var(--borderRadiusMedium);
+  background-color: transparent;
+  color: var(--colorNeutralForeground1);
+  font-family: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--durationFaster) var(--curveEasyEase);
+}
+
+.persona__link:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.persona__link:active {
+  background-color: var(--colorSubtleBackgroundPressed);
+}
+
+.persona__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--colorNeutralForeground3);
+  transition: color var(--durationFaster) var(--curveEasyEase);
+}
+
+.persona__icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.persona__link:hover .persona__icon {
+  color: var(--colorBrandForeground1);
+}
+
+/* 图标后面直接跟账号，不再写「GitHub / Mail / 抖音」这类标签 */
+.persona__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.persona__arrow {
+  flex: none;
+  color: var(--colorNeutralForeground4);
+  font-size: 0.75rem;
+  line-height: 1;
+  transition: color var(--durationFaster) var(--curveEasyEase);
+}
+
+.persona__link:hover .persona__arrow {
+  color: var(--colorBrandForeground1);
+}
+
+.persona__arrow--copy {
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.persona__copy-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.persona__copied {
+  display: none;
+  color: var(--colorStatusSuccessForeground1);
+  font-size: var(--fontSizeBase200);
+  white-space: nowrap;
+}
+
+.persona__link.is-copied .persona__copy-icon {
+  display: none;
+}
+
+.persona__link.is-copied .persona__copied {
+  display: block;
+}
+
+/* ───────────── 底部入口 ───────────── */
+.persona__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.625rem 0.25rem;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+  color: var(--colorBrandForegroundLink);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightMedium);
+  line-height: var(--lineHeightBase300);
+  text-decoration: none;
+}
+
+.persona__more:hover {
+  color: var(--colorBrandForegroundLinkHover);
+}
+
+/* 移动端：浮层不贴边，避免和屏幕圆角打架 */
+@media (max-width: 480px) {
+  .persona__panel {
+    width: min(16rem, calc(100vw - 1.25rem));
+  }
+}

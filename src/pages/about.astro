@@ -15,20 +15,30 @@ import { SITE } from '@/config';
         Acrylic / Mica 材质、柔和圆角、分级阴影，以及浅色 / 深色两套主题。
       </p>
 
+      <h2>谁在写</h2>
+      <p>
+        {SITE.author}。在太原工作，白天和信息化打交道，晚上写代码、折腾硬件，
+        偶尔对着麦克风说一段话。这里放技术笔记、踩坑记录，和一些没处放的念头。
+      </p>
+
       <h2>这个博客用什么搭的</h2>
       <ul>
         <li><strong>Astro</strong> — 静态站点框架，文章用 Content Collections 管理</li>
         <li><strong>Tailwind CSS</strong> — 样式，token 直接映射 Fluent 2 官方设计变量</li>
         <li><strong>Pagefind</strong> — 站内全文搜索，构建后生成纯静态索引</li>
-        <li><strong>Vidstack</strong> — 音视频播放器</li>
-        <li><strong>Giscus</strong> — 评论，接 GitHub Discussions，不自建用户系统</li>
+        <li><strong>Video.js 10</strong> — 视频播放器；播客文章里换成了自绘的悬浮播放条</li>
+        <li><strong>自建评论服务</strong> — 本机 Node 进程，带验证码、审核与反垃圾，不用第三方账号</li>
       </ul>
 
       <h2>怎么联系</h2>
-      <p>
-        文章下方可以直接评论（需要 GitHub 账号）。也可以在
-        <a href={SITE.links.github} target="_blank" rel="noopener noreferrer">GitHub</a> 上找到我。
-      </p>
+      <ul>
+        <li>GitHub：<a href={SITE.links.github} target="_blank" rel="noopener noreferrer">aeon20071</a></li>
+        <li>邮箱：<a href={`mailto:${SITE.links.mail}`}>{SITE.links.mail}</a></li>
+        <li>抖音：{SITE.links.douyin}</li>
+        <li>订阅：<a href={SITE.links.rss}>RSS</a></li>
+      </ul>
+
+      <p>文章下面也能直接评论，填个昵称和邮箱就行，不需要注册账号。</p>
     </div>
   </div>
 </BaseLayout>

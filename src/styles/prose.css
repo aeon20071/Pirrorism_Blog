@@ -185,6 +185,19 @@
   padding-left: 1.5em;
 }
 
+/* Tailwind preflight 会把 ul/ol 的 list-style 清成 none，这里补回来 */
+.prose :where(ul) {
+  list-style: disc;
+}
+
+.prose :where(ol) {
+  list-style: decimal;
+}
+
+.prose :where(li > ul) {
+  list-style: circle;
+}
+
 .prose :where(li) {
   padding-left: 0.25em;
 }

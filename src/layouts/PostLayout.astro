@@ -19,6 +19,7 @@ import { COMMENTS, categorySlug } from '@/config';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 import TableOfContents from '@/components/TableOfContents.astro';
 import AttachmentList from '@/components/media/AttachmentList.astro';
+import PodcastDock from '@/components/media/PodcastDock.astro';
 import PostNav from '@/components/PostNav.astro';
 import PostTools from '@/components/PostTools.astro';
 import CommentSection from '@/components/CommentSection.astro';
@@ -50,7 +51,22 @@ const {
 const hasToc = toc && headings.some((h) => h.depth === 2 || h.depth === 3);
 /** 更新日期和发布同一天时不重复显示，省掉一行噪音。 */
 const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODate(pubDate);
----
+
+/**
+ * 播客文章：音频改走底部的悬浮播放条，不再内联在附件卡里。
+ * 时长从附件 note（「1 分 41 秒 · …」）里摘出来，元数据加载完再由脚本校正。
+ */
+const isPodcast = category === '播客';
+const podcastAudio = isPodcast ? attachments.find((item) => item.type === 'audio') : undefined;
+const podcastDuration = (() => {
+  const match = podcastAudio?.note?.match(/(\d+)\s*分\s*(\d+)\s*秒/);
+  if (!match) return undefined;
+  return `${match[1]}:${match[2]!.padStart(2, '0')}`;
+})();
+/** 标题里的「栏目名｜本期名」拆开，节目名给播放条当小字 */
+const [podcastMeta, podcastName] = title.includes('｜')
+  ? title.split('｜').map((part) => part.trim())
+  : [undefined, title];---
 
 <BaseLayout
   title={title}
@@ -112,6 +128,23 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
           <h1 data-pagefind-meta="title" class="post-title" data-reveal>{title}</h1>
 
           {description && <p class="post-lead" data-reveal>{description}</p>}
+
+          {/* 播客：一个小的「播放」药丸放在标题下面，别让人翻到文末才找到播放 */}
+          {
+            podcastAudio && (
+              <div class="post-listen" data-reveal>
+                <button type="button" class="listen-chip" data-podcast-play>
+                  <span class="listen-chip__glyph" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" fill="currentColor">
+                      <path d="M6.6 4.1a.9.9 0 0 1 1.36-.77l7.7 5.13a.9.9 0 0 1 0 1.5l-7.7 5.13a.9.9 0 0 1-1.36-.77V4.1Z" />
+                    </svg>
+                  </span>
+                  <span class="listen-chip__label">播放本期</span>
+                  {podcastDuration && <span class="listen-chip__time">{podcastDuration}</span>}
+                </button>
+              </div>
+            )
+          }
 
           <div class="post-hero__foot">
             {
@@ -182,7 +215,10 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
           }
         </div>
 
-        <AttachmentList attachments={attachments} />
+        <AttachmentList
+          attachments={attachments}
+          variant={isPodcast ? 'podcast' : 'default'}
+        />
       </article>
 
         <section class="post-foot mt-xxxl">
@@ -221,6 +257,19 @@ const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODat
         </section>
     </div>
   </div>
+
+  {
+    podcastAudio && (
+      <PodcastDock
+        src={podcastAudio.src}
+        title={podcastName || title}
+        cover={podcastAudio.poster ?? cover}
+        meta={podcastMeta}
+        duration={podcastDuration}
+        download={podcastAudio.src}
+      />
+    )
+  }
 </BaseLayout>
 
 <script>

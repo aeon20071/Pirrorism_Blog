@@ -308,74 +308,74 @@
   }
 }
 
-/* ───────────── 首页分类卡（五个分类入口，一行紧凑瓦片）─────────────
- * 类名和分类总览页的 .cat-card 刻意分开，避免两套卡片样式互相覆盖。
- * 只留「图标 + 名称 + 篇数/最近更新 + 箭头」，一条横带看完五类。
+/* ───────────── 首页分类条（一条分段导航，不是六张卡）─────────────
+ * 六张各自带描边、投影、箭头的小卡片并排，读起来是六件互不相干的东西，
+ * 也很难和下面的文章列表建立关系。改成一条分段控件：外层一个圆角容器，
+ * 六段共用同一张底，只靠 1px 竖细线分隔，一眼就是「同一组里的六个入口」。
+ * 顺手砍掉箭头和「4 篇 · 11/29」两段式小字——篇数改成小徽章，
+ * 最近更新日期退进 title 提示，横条不必为它留高。
+ * 类名和分类总览页的 .cat-card 仍然分开，两套样式互不覆盖。
  */
 .home-cats {
-  margin-top: 0.5rem;
+  /* hero 自己留了 4rem 下边距，这里削掉 1rem：条带离上面的按钮 3rem、
+     离下面的「全部文章」2.25rem —— 它属于下面的列表，不该贴在上面的按钮上 */
+  margin-top: -1rem;
 }
 
-.home-cats__grid {
+.home-cats__bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorNeutralCardBackground);
+  box-shadow: var(--shadow2);
   list-style: none;
 }
 
-@media (min-width: 900px) {
-  .home-cats__grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-}
-
-/* 窄屏两列时第 5 张会落单，让它整行铺开，不做成半截空格 */
-@media (max-width: 899px) {
-  .home-cats__grid > li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
+.home-cats__bar > li + li {
+  border-inline-start: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
 }
 
 .home-cat {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  height: 100%;
-  padding: 0.5625rem 0.75rem;
-  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusLarge);
-  background-color: var(--colorNeutralCardBackground);
-  box-shadow: var(--shadow2);
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: 3.25rem;
+  padding-inline: 0.75rem;
+  color: var(--colorNeutralForeground1);
   text-decoration: none;
-  transition:
-    transform var(--durationNormal) var(--curveDecelerateMid),
-    box-shadow var(--durationNormal) var(--curveEasyEase),
-    border-color var(--durationNormal) var(--curveEasyEase),
-    background-color var(--durationNormal) var(--curveEasyEase);
+  transition: background-color var(--durationFaster) var(--curveEasyEase);
 }
 
 .home-cat:hover {
-  transform: translateY(-2px);
-  border-color: var(--colorNeutralStroke1Hover, var(--colorNeutralStroke1));
-  background-color: var(--colorNeutralCardBackgroundHover);
-  box-shadow: var(--shadow8);
+  background-color: color-mix(in oklab, var(--colorBrandBackground) 7%, transparent);
 }
 
+/* 容器 overflow: hidden 会裁掉外描边，焦点环画在里侧，圆角跟着段走 */
 .home-cat:focus-visible {
-  outline: 2px solid var(--colorStrokeFocus2);
-  outline-offset: 2px;
+  border-radius: var(--borderRadiusLarge);
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: -4px;
+}
+
+/* 「全部」一项：图标走品牌色，和五个分类的强调色区分开 */
+.home-cat--all {
+  --cat-tint: var(--colorBrandBackground2);
+  --cat-ink: var(--colorBrandForeground1);
 }
 
 .home-cat__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: var(--borderRadiusMedium);
   background-color: var(--cat-tint);
   color: var(--cat-ink);
@@ -383,56 +383,69 @@
 }
 
 .home-cat:hover .home-cat__icon {
-  transform: scale(1.06);
+  transform: scale(1.08);
 }
 
-.home-cat__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.0625rem;
-  min-width: 0;
+.home-cat__icon svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 .home-cat__name {
-  color: var(--colorNeutralForeground1);
+  overflow: hidden;
   font-size: 0.875rem;
   font-weight: var(--fontWeightSemibold);
   letter-spacing: -0.005em;
   line-height: 1.25rem;
-}
-
-.home-cat__meta {
-  overflow: hidden;
-  color: var(--colorNeutralForeground4);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.home-cat__arrow {
+.home-cat__count {
   flex: none;
-  color: var(--colorNeutralForeground4);
-  transition:
-    color var(--durationFast) var(--curveEasyEase),
-    transform var(--durationFast) var(--curveEasyEase);
+  min-width: 1.25rem;
+  padding-inline: 0.3125rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyNumeric);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  text-align: center;
 }
 
-.home-cat:hover .home-cat__arrow {
-  color: var(--cat-ink);
-  transform: translateX(2px);
+.home-cat:hover .home-cat__count {
+  color: var(--colorNeutralForeground2);
 }
 
-/* 首页文章列表与上面的分类带之间留一段呼吸，别把两区块挤在一起 */
+/* 窄屏排不下就横着滚，不折行：一行才像「一组选项」，折成两行又变回卡片墙 */
+@media (max-width: 47.99rem) {
+  .home-cats__bar {
+    grid-auto-columns: auto;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .home-cats__bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home-cat {
+    height: 2.75rem;
+    padding-inline: 0.625rem;
+  }
+}
+
+/* 首页文章列表紧接在分类条下面：条带是这一段的入口，不是独立的一区 */
 .home-latest {
-  margin-top: 3.5rem;
+  margin-top: 1.75rem;
 }
 
 @media (min-width: 768px) {
   .home-latest {
-    margin-top: 4.5rem;
+    margin-top: 2.25rem;
   }
 }
 

@@ -18,9 +18,14 @@ type Attachment = CollectionEntry<'blog'>['data']['attachments'][number];
 
 interface Props {
   attachments: Attachment[];
+  /**
+   * podcast：音频不在这里内联播放（播放入口在标题下方、播放卡片在右下角），
+   * 这块只留一条文件信息 + 下载，省得同一个音频出现两个播放器。
+   */
+  variant?: 'default' | 'podcast';
 }
 
-const { attachments } = Astro.props;
+const { attachments, variant = 'default' } = Astro.props;
 
 const TYPE_LABEL: Record<Attachment['type'], string> = {
   video: '视频',
@@ -41,11 +46,18 @@ const TYPE_LABEL: Record<Attachment['type'], string> = {
         {attachments.map((item) => {
           const title = item.title ?? fileName(item.src);
           const meta = [TYPE_LABEL[item.type], item.size, item.note].filter(Boolean).join(' · ');
+          /* 播客的音频只列文件，播放交给标题下的「播放本期」与右下角播放卡片 */
+          const bare = item.type === 'audio' && variant === 'podcast';
 
           return (
             <li class="overflow-hidden rounded-xl border border-stroke1 bg-card shadow-2">
               {/* 头部：类型图标 + 标题/元信息 + 下载 */}
-              <div class="flex items-center gap-m border-b border-stroke-subtle px-l py-m">
+              <div
+                class:list={[
+                  'flex items-center gap-m px-l py-m',
+                  !bare && 'border-b border-stroke-subtle',
+                ]}
+              >
                 <span
                   class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-tint text-fg-brand"
                   aria-hidden="true"
@@ -78,20 +90,33 @@ const TYPE_LABEL: Record<Attachment['type'], string> = {
               </div>
 
               {/* 主体：按类型渲染预览 */}
-              <div class="p-l">
-                {item.type === 'video' && (
-                  <VideoPlayer src={item.src} title={title} poster={item.poster} />
-                )}
-                {item.type === 'audio' && <AudioPlayer src={item.src} title={title} />}
-                {item.type === 'image' && (
-                  <ImageFigure src={item.src} alt={title} caption={item.note} />
-                )}
-                {item.type === 'file' && (
-                  <p class="m-0 text-body1 text-fg2">
-                    该文件不提供在线预览，点击右上角「下载」保存到本地查看。
-                  </p>
-                )}
-              </div>
+              {!bare && (
+                <div class="p-l">
+                  {item.type === 'video' && (
+                    <VideoPlayer src={item.src} title={title} poster={item.poster} />
+                  )}
+                  {item.type === 'audio' && variant !== 'podcast' && (
+                    <AudioPlayer src={item.src} title={title} />
+                  )}
+                  {item.type === 'image' && (
+                    <ImageFigure src={item.src} alt={title} caption={item.note} />
+                  )}
+                  {item.type === 'file' && (
+                    <p class="m-0 text-body1 text-fg2">
+                      该文件不提供在线预览，点击右上角「下载」保存到本地查看。
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* 没有 JS 时播放卡片起不来，给一条原生播放器兜底 */}
+              {bare && (
+                <noscript>
+                  <div class="p-l">
+                    <audio controls src={asset(item.src)} class="w-full"></audio>
+                  </div>
+                </noscript>
+              )}
             </li>
           );
         })}

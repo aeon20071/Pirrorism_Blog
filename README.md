@@ -274,7 +274,7 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 | 容器 | 正文 `.content-width` 80rem（1280px）；顶栏 `.nav-width` 几乎通栏（封顶 120rem），1920 屏上不再左右各空 320px，和 Fluent 官网的「顶栏满幅、正文居中」一致 |
 | hero | `PageHero.astro`，标题 `clamp(2.5rem, 1.25rem + 4.4vw, 4.25rem)`、行高 1.06、字距 -0.025em；详情页传 `compact` 降到 32~48px |
 | 装饰 | 首页右侧三片亚克力色板（纯 CSS 渐变 + `plate-drift` 漂移），深色主题自动降透明度 |
-| 分类入口 | 首页五张 `.home-cat` 紧凑瓦片（类名刻意和分类总览页的 `.cat-card` 分开）：分类色图标 + 名称 + 「篇数 · 最近更新」+ 箭头，900px 以上一行五张，窄屏两列且最后一张整行铺开；hover 上浮 2px |
+| 分类入口 | 首页一条 `.home-cats__bar` 分段导航：外层一个圆角容器，五个分类 + 「全部」六段共用同一张底，只靠 1px 竖细线分隔；每段是分类色图标 + 名称 + 篇数小徽章，篇数够了就不摆箭头和「4 篇 · 11/29」这种两段式小字（最近更新日期退进 `title`）。≥768px 六段等分一行，窄屏横着滚、不折行。**没有再套一层「按分类浏览」标题和「全部分类」链接**——链接的活由「全部」那段干 |
 | 卡片网格 | `.post-grid` 用 `auto-fit + minmax(20rem, 1fr)`：1280 下正好 3 列，只有 2 篇时卡片自动变宽填满，不留空轨道 |
 | 分页 | 每页 9 篇（`POSTS_PER_PAGE`），第 1 页在首页，第 2 页起在 `/page/2/` |
 | 排序 | 标题右侧是 Fluent TabList：最新 `/`、热度 `/hot/`、热议 `/talk/`，各自带 `/page/N/`；卡片上显示「N 阅读 · N 评论」 |
@@ -344,6 +344,7 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - 封面要挂在 `<video-player poster>` 上；挂在 `<video poster>` 上皮肤读不到（只影响浏览器原生封面）。
 - 调试：播放器是自定义元素 + Shadow DOM，DevTools 里勾上「Show user agent shadow DOM」才能看到皮肤内部。
 - 换播放器：只改这两个文件，文章 frontmatter 的 `attachments` 结构不用动。
+- 播客文章（`category: 播客`）例外：音频不内联播放器，标题下给一颗「播放本期」药丸，播放器是右下角一张卡片，见下面「播客的播放卡片」。
 
 ### 评论（自建，不再用 giscus）
 
@@ -426,6 +427,32 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
   2. `.nav-burger` 的显隐用「默认 `display:none` + 媒体查询打开」，不要依赖 Tailwind 的 `md:hidden`：`drawer.css` 在 tailwind 之后加载，同权重会把隐藏覆盖掉。
   3. 收起的分类是 `overflow: hidden` 裁掉的，`offsetParent` 依然在，所以折叠时给容器上 `inert`（并让 Tab 循环跳过 `[inert]` 里的元素），否则键盘会 Tab 进看不见的链接。另外品牌副标题的类名是 `.drawer__tagline`，别叫 `.drawer__sub` —— 那是展开容器的名字，撞过一次。
 - 交互：`Esc` 关、`Tab` 在面板内循环、点遮罩 / 关闭钮 / 任意链接都关，拉到 ≥1024px 自动关，关闭后焦点还原到汉堡钮；「切换外观」借的是顶栏那颗主题按钮，主题逻辑只留一份，点完抽屉不关。
+
+### 顶栏的作者头像卡
+
+`src/components/AuthorCard.astro`（结构 + 定位 + 键盘）+ `src/styles/persona.css`，挂在 `Header.astro` 里主题按钮的右侧。
+
+- 内容全部来自 `src/config.ts` 的 `SITE`：`author`（署名）、`avatar`、`authorBio`、`links.github / mail / douyin`。改文案改配置，换头像只替换 `public/media/images/avatar.jpg`。
+- 三条账号行是「图标 + 账号」，**不写「GitHub / Mail / 抖音」文字标签**：图标已经说明了是什么，再挂一行标签只是占宽度，面板还得为此加宽。面板现在 `min(17.5rem, calc(100vw - 1.5rem))`（≤480px 时 `16rem` 起），长账号单行省略。
+- 顶栏导航里**没有「关于」**：头像浮层底部的「关于我」是唯一入口，页脚也有；导航再放一遍就是同一件事说两次。`/about/` 页面本身仍在，可直接访问、可被搜索收录。
+- 面板同样 `document.body.append(panel)`：顶栏的 `backdrop-filter` 会给 `position: fixed` 的后代造包含块，留在 `header` 里会被裁成一条（和移动端抽屉是同一个坑）。
+- 定位：右边缘对齐头像，顶部不低于 72px（顶栏 64 + 8px 缝），窄屏左右各留 12px，靠 `clamp()` 一次算完，窗口缩放时重算。
+- 交互：鼠标移入开、移出 160ms 关；点击 / `Enter` 开合，`↓` 聚焦第一项，`Esc` 关并把焦点还给头像；外部点击、焦点移出、窗口 resize 都会关。收起时面板加 `inert`，Tab 不会走进看不见的链接。
+- 抖音只给了号、没有稳定的主页地址，所以那一行做成「复制 ID」：复制后按钮文字变「已复制」，1.6 秒后复原。
+
+### 播客的播放卡片
+
+`src/components/media/PodcastDock.astro` + `src/styles/podcast.css`，只在 `category: 播客` 的文章页渲染（`PostLayout` 判断）。
+
+- 入口在**标题头**，不在文末：摘要下面一颗 `2.25rem` 高的品牌淡色药丸 `.listen-chip`（`1.5rem` 品牌圆底 + `0.75rem` 白色三角 + 「播放本期」+ 时长），带 `data-podcast-play`，由播放卡片里的脚本统一绑定。读者不用先滚到文末才知道这期能听，按钮也不是一个大三角。
+- 位置：宽屏贴在右下角那列浮动钮（`.post-fab` / `.to-top`，占 right 2–4.75rem）的**左边**，`right: 5.5rem`、`bottom: 2rem`（底边与 `.to-top` 齐平），与按钮留 13px 空隙；窄屏改成**屏幕正下方居中**，`left: 50%` + `translate: -50% 0`、`bottom: 1rem`，宽 `min(15.5rem, 100vw - 5.5rem)`，右边那列浮动钮落在空档里。居中用的 `translate` 和进场用的 `transform` 分开写，动画才不会把 -50% 覆盖掉。
+- 手机上卡片就压在底部正中，评论提示条（同样底部居中、`bottom: 1.5rem`）会整块盖在卡片上，所以卡片出场时给 `<html>` 挂 `has-dock`，把提示条抬到 `bottom: 10rem`。这个类**只管提示条**，不再像旧版那样推浮动钮。
+- 结构三段：`__head`（44px 封面 + 封面底部渐隐遮罩上的等化器，`linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,.12) 70%)`、条宽 2.5px）/ `__track`（fill + knob）/ `__foot`（2rem 品牌圆播放钮 + `0:02 / 1:41` + 右侧下载）。
+- 动效：进场 `translateY(.875rem) scale(.94)` + opacity，`transform-origin` 跟着停靠方向走（宽屏 `bottom right`、手机 `bottom center`），300ms `curveDecelerateMid`；收起反向走完再 `display:none`（也是 300ms，早了会「啪」一下）。播放中面板跑 4.2s 无限 `dock-breathe`（品牌色 10% 外扩 3px 呼吸光），进度条 fill 带一层品牌色外发光，等化器三根条各自的 `scaleY` 相位错开，播放/暂停两个 glyph 绝对定位叠放做 opacity + scale 交叉淡入。`prefers-reduced-motion: reduce` 关掉呼吸和过渡。
+- 附件区不再重复一个播放器：`AttachmentList` 的 `variant="podcast"` 把 `audio` 降级成一行「文件名 + 大小 + 下载」的 bare 行（不加分隔线、不渲染说明主体），另给 `<noscript>` 一条原生 `<audio controls>` 兜底。
+- 交互：空格切播、`←/→` ±5 秒、`Shift` 再 ±30 秒、`Home/End` 跳首尾；进度条可拖动，`setPointerCapture` 放在 `try/catch` 里——合成事件下它会抛错，抛了也不该把 seek 一起废掉。关掉卡片会 `pause()`，再点标题下的「播放本期」重新唤起并接着放。
+- 期号从标题正则 `慢半拍\s*(\d+)` 读，读不到就写「特别篇」；时长从前台 `note` 里的「N 分 M 秒」抠。别按列表下标倒推期号，插一篇特别篇就全偏。
+- 坑：Astro 开发工具条默认钉在底部正中，会盖住卡片还会吃掉点击，所以 `astro.config.mjs` 里关了 `devToolbar`。
 
 ---
 
@@ -625,7 +652,7 @@ Pirrorism_Blog/
 │   ├── favicon.svg
 │   └── media/                图片 / 音频 / 视频 / 附件
 └── src/
-    ├── config.ts             站点信息、导航、Giscus 配置
+    ├── config.ts             站点信息（作者 / 头像 / 联系方式）、导航、分类体系
     ├── content.config.ts     内容集合 schema
     ├── env.d.ts              自定义元素 + 环境变量类型
     ├── content/blog/         Markdown 文章
@@ -634,6 +661,7 @@ Pirrorism_Blog/
     │   └── PostLayout.astro  文章详情页排版
     ├── components/
     │   ├── Header.astro / Footer.astro / ThemeToggle.astro / MobileNav.astro
+    │   ├── AuthorCard.astro      顶栏头像 + 联系方式浮层
     │   ├── PostCard.astro / PostList.astro / PostNav.astro
     │   ├── PostTools.astro       文章页的收藏 / 分享按钮
     │   ├── Lightbox.astro        图片灯箱（正文图与封面可点开）
@@ -645,7 +673,7 @@ Pirrorism_Blog/
     │   ├── Giscus.astro         giscus iframe（自管加载 + 高度 + 主题 + metadata）
     │   ├── CommentSection.astro 评论区外壳：分层卡片 / 计数 / 分享 / 跳到评论与返回
     │   ├── category/            EssayList / TechGrid / PodcastList / DesignGallery / VideoGrid / CategoryEmpty
-    │   └── media/               VideoPlayer / AudioPlayer / ImageFigure / AttachmentList / MediaIcon
+    │   └── media/               VideoPlayer / AudioPlayer / PodcastDock / ImageFigure / AttachmentList / MediaIcon
     ├── lib/
     │   ├── posts.ts          取文章、分类聚合（getCategoryFeed）、媒体类型判定、分页、前后篇
     │   ├── url.ts            站内链接与资源路径（处理 base 和尾部斜杠）
@@ -661,7 +689,7 @@ Pirrorism_Blog/
     │   ├── 404.astro
     │   └── rss.xml.ts        RSS（无插件）
     └── styles/
-        ├── global.css        入口（按顺序 import 下面十一层）
+        ├── global.css        入口（按顺序 import 下面十三层）
         ├── fluent-tokens.css 官方 token 全量
         ├── theme.css         Tailwind 语义映射
         ├── base.css          基础样式 + Acrylic / Mica
@@ -671,6 +699,8 @@ Pirrorism_Blog/
         ├── category.css      分类下拉窗 + 五种分类页版式
         ├── comments.css      评论区外壳 / 计数徽章 / 跳到评论与返回按钮
         ├── player.css        Video.js 播放器主题
+        ├── podcast.css       播放本期药丸 + 右下角播放卡片
+        ├── persona.css       顶栏头像与联系卡片
         ├── lightbox.css      图片灯箱（固定深底亮字）
         └── drawer.css        移动端导航抽屉 + 汉堡钮
 ```

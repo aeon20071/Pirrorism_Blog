@@ -1,5 +1,5 @@
 /**
- * 站点级配置。改导航、改标题、配 Giscus 都在这里，不用翻组件。
+ * 站点级配置。改标题、作者、导航、分类都在这里，不用翻组件。
  */
 import { url } from '@/lib/url';
 
@@ -7,12 +7,20 @@ export const SITE = {
   title: 'Pirrorism Blog',
   /** 首页副标题 */
   tagline: '记录技术、折腾与一些没写完的想法',
-  description: 'Pirrorism 的个人博客 —— 基于 Astro + Tailwind CSS，视觉遵循 Fluent 2 Design System。',
-  author: 'Pirrorism',
+  description: 'Allen Lau 的个人博客 —— 基于 Astro + Tailwind CSS，视觉遵循 Fluent 2 Design System。',
+  author: 'Allen Lau',
   lang: 'zh-CN',
+  /** 顶栏头像（public 路径） */
+  avatar: '/media/images/avatar.jpg',
+  /** 头像悬浮卡上的一行自我介绍 */
+  authorBio: '在太原写代码，也写点别的。',
   /** 社交链接，填了才显示 */
   links: {
-    github: 'https://github.com/aeon20071/Pirrorism_Blog',
+    github: 'https://github.com/aeon20071',
+    repo: 'https://github.com/aeon20071/Pirrorism_Blog',
+    mail: 'aeolian20071@foxmail.com',
+    /** 抖音号：只做展示与复制，没有稳定可用的主页链接 */
+    douyin: 'AllenLau777',
     rss: '/rss.xml',
   },
 } as const;
@@ -29,7 +37,7 @@ export const NAV: NavItem[] = [
   { label: '标签', href: url('tags/') },
   { label: '归档', href: url('archive/') },
   { label: '收藏', href: url('bookmarks/') },
-  { label: '关于', href: url('about/') },
+  /* 「关于」不再进顶栏：头像浮层底部的「关于我」是唯一入口，省得两处重复 */
 ];
 
 /** 分类支持的媒体形态，决定分类页用哪套布局 */

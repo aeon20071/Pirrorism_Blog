@@ -10,7 +10,12 @@
  *   6. post.css              文章详情页外壳（页头 / 封面 / 目录 / 进度条 / 入场）
  *   7. pages.css             列表型页面（首页 / 分类 / 标签）的 hero、卡片、标签云
  *   8. category.css          分类体系：强调色、导航下拉窗、五个分类页各自的布局
- *   9. player.css            Video.js 10 播放器的 Fluent 2 主题映射
+ *   9. comments.css          评论区外壳 / 计数 / 跳到评论与返回按钮
+ *  10. player.css            Video.js 10 播放器的 Fluent 2 主题映射
+ *  11. podcast.css          播客「播放本期」药丸 + 播放卡片
+ *  12. persona.css           顶栏作者头像与联系卡片
+ *  13. lightbox.css          图片灯箱
+ *  14. drawer.css            移动端导航抽屉
  *
  * 只在 BaseLayout.astro 里 import 一次。
  */
@@ -24,5 +29,7 @@
 @import './category.css';
 @import './comments.css';
 @import './player.css';
+@import './podcast.css';
+@import './persona.css';
 @import './lightbox.css';
 @import './drawer.css';

@@ -1,0 +1,296 @@
+---
+/**
+ * 右下角播客播放卡片。
+ *
+ * 只在播客文章里出现：标题下方的「播放本期」唤起它，
+ * 之后它停在右下角浮动钮的上方，滚到哪儿都能暂停、拖动进度、看剩余时间。
+ *
+ * 为什么放右下角而不是底部横条：横条会横跨正文下沿，手机上和「评论 / 返回顶部」
+ * 两个浮动钮抢位置；一张竖排小卡片既能贴住手指范围，也不挡阅读区。
+ *
+ * 为什么不用 Video.js 的内联播放器：这里需要的是「一直跟着人走」的小控件，
+ * 自绘 UI 才能把按钮、进度条、等化器全部对上 Fluent 2 的尺寸与动效；
+ * 音频本体还是原生 <audio>，浏览器自带解码与后台播放能力。
+ *
+ * 无障碍：进度条是 role="slider"，支持 ← → ±5 秒、Home / End 跳转；
+ * 按钮带 aria-pressed，标签随播放状态切换。
+ */
+import { asset } from '@/lib/url';
+
+interface Props {
+  src: string;
+  title: string;
+  cover?: string;
+  /** 副标题，如「慢半拍 · 朗读」 */
+  meta?: string;
+  /** 静态时长文案，元数据还没加载出来时先显示它 */
+  duration?: string;
+  /** 下载地址 */
+  download?: string;
+}
+
+const { src, title, cover, meta, duration, download } = Astro.props;
+---
+
+<div class="podcast-dock" data-podcast-dock data-dock-title={title} hidden>
+  <audio data-dock-audio preload="none" src={asset(src)}></audio>
+
+  <div class="podcast-dock__panel">
+    <div class="podcast-dock__head">
+      {
+        cover && (
+          <span class="podcast-dock__art" aria-hidden="true">
+            <img src={asset(cover)} alt="" width="44" height="44" decoding="async" />
+            <span class="podcast-dock__eq">
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+        )
+      }
+
+      <div class="podcast-dock__id">
+        {meta && <p class="podcast-dock__meta">{meta}</p>}
+        <p class="podcast-dock__name" title={title}>{title}</p>
+      </div>
+
+      <button class="podcast-dock__close" type="button" data-dock-close aria-label="收起播放卡片">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="m5.5 5.5 9 9m0-9-9 9" stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div
+      class="podcast-dock__track"
+      data-dock-track
+      role="slider"
+      tabindex="0"
+      aria-label="播放进度"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+      aria-valuetext="0:00"
+    >
+      <span class="podcast-dock__fill" data-dock-fill></span>
+      <span class="podcast-dock__knob" data-dock-knob></span>
+    </div>
+
+    <div class="podcast-dock__foot">
+      <button class="podcast-dock__toggle" type="button" data-dock-toggle aria-label="播放" aria-pressed="false">
+        <span class="podcast-dock__glyph podcast-dock__glyph--play" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="currentColor">
+            <path d="M6.6 4.1a.9.9 0 0 1 1.36-.77l7.7 5.13a.9.9 0 0 1 0 1.5l-7.7 5.13a.9.9 0 0 1-1.36-.77V4.1Z"></path>
+          </svg>
+        </span>
+        <span class="podcast-dock__glyph podcast-dock__glyph--pause" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="currentColor">
+            <rect x="5.5" y="4" width="3.4" height="12" rx="1.2"></rect>
+            <rect x="11.1" y="4" width="3.4" height="12" rx="1.2"></rect>
+          </svg>
+        </span>
+      </button>
+
+      <span class="podcast-dock__time">
+        <span data-dock-time>0:00</span>
+        <span class="podcast-dock__slash" aria-hidden="true">/</span>
+        <span data-dock-duration>{duration ?? '--:--'}</span>
+      </span>
+
+      {
+        download && (
+          <a class="podcast-dock__extra" href={asset(download)} download aria-label="下载音频">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M10 3.5v9M6.2 9.3 10 13l3.8-3.7M4 16.5h12" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+        )
+      }
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-podcast-dock]');
+
+  if (root) {
+    const audio = root.querySelector<HTMLAudioElement>('[data-dock-audio]');
+    const toggle = root.querySelector<HTMLButtonElement>('[data-dock-toggle]');
+    const track = root.querySelector<HTMLElement>('[data-dock-track]');
+    const fill = root.querySelector<HTMLElement>('[data-dock-fill]');
+    const knob = root.querySelector<HTMLElement>('[data-dock-knob]');
+    const timeLabel = root.querySelector<HTMLElement>('[data-dock-time]');
+    const durationLabel = root.querySelector<HTMLElement>('[data-dock-duration]');
+    const close = root.querySelector<HTMLButtonElement>('[data-dock-close]');
+
+    const clock = (seconds: number) => {
+      if (!Number.isFinite(seconds) || seconds <= 0) return '0:00';
+      const total = Math.floor(seconds);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    };
+
+    const ratio = () => {
+      if (!audio || !audio.duration) return 0;
+      return Math.min(1, Math.max(0, audio.currentTime / audio.duration));
+    };
+
+    const paint = () => {
+      const p = ratio();
+      if (fill) fill.style.width = `${(p * 100).toFixed(3)}%`;
+      if (knob) knob.style.left = `${(p * 100).toFixed(3)}%`;
+      if (timeLabel) timeLabel.textContent = clock(audio?.currentTime ?? 0);
+      if (durationLabel && audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+        durationLabel.textContent = clock(audio.duration);
+      }
+      if (track) {
+        track.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+        track.setAttribute('aria-valuetext', clock(audio?.currentTime ?? 0));
+      }
+    };
+
+    const sync = () => {
+      const playing = Boolean(audio && !audio.paused && !audio.ended);
+      root.classList.toggle('is-playing', playing);
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', String(playing));
+        toggle.setAttribute('aria-label', playing ? '暂停' : '播放');
+      }
+      paint();
+    };
+
+    const show = () => {
+      root.hidden = false;
+      /* 只用来给评论提示条让位（手机上它和卡片都在底部正中），不推浮动钮 */
+      document.documentElement.classList.add('has-dock');
+      requestAnimationFrame(() => root.classList.add('is-visible'));
+    };
+
+    const hide = () => {
+      root.classList.remove('is-visible');
+      document.documentElement.classList.remove('has-dock');
+      audio?.pause();
+      /* 等进场动画反向走完（transform 300ms）再 display:none，否则会「啪」地消失 */
+      window.setTimeout(() => {
+        if (!root.classList.contains('is-visible')) root.hidden = true;
+      }, 300);
+    };
+
+    const play = () => {
+      show();
+      audio
+        ?.play()
+        .then(sync)
+        .catch(() => {
+          /* 自动播放被拦或文件缺失：保留控件，让用户再点一次 */
+          sync();
+        });
+    };
+
+    toggle?.addEventListener('click', () => {
+      if (!audio) return;
+      if (audio.paused || audio.ended) play();
+      else audio.pause();
+    });
+
+    /* 文章里的入口按钮：唤起播放条并开始播放 */
+    for (const button of document.querySelectorAll<HTMLElement>('[data-podcast-play]')) {
+      button.addEventListener('click', () => play());
+    }
+
+    close?.addEventListener('click', hide);
+
+    audio?.addEventListener('play', sync);
+    audio?.addEventListener('pause', sync);
+    audio?.addEventListener('ended', () => {
+      sync();
+      paint();
+    });
+    audio?.addEventListener('timeupdate', paint);
+    audio?.addEventListener('loadedmetadata', paint);
+    audio?.addEventListener('progress', paint);
+
+    /* 进度条：按下即跳转，拖动时跟手 */
+    let dragging = false;
+
+    const seekTo = (clientX: number) => {
+      if (!audio || !track) return;
+      const box = track.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+      /* duration 偶尔是 Infinity（流式响应），那就退回 seekable 的末尾 */
+      let total = audio.duration;
+      if (!Number.isFinite(total) || total <= 0) {
+        const seekable = audio.seekable;
+        total = seekable && seekable.length ? seekable.end(seekable.length - 1) : 0;
+      }
+      if (Number.isFinite(total) && total > 0) {
+        audio.currentTime = Math.min(p * total, Math.max(0, total - 0.15));
+      }
+      if (fill) fill.style.width = `${(p * 100).toFixed(3)}%`;
+      if (knob) knob.style.left = `${(p * 100).toFixed(3)}%`;
+      paint();
+    };
+
+    track?.addEventListener('pointerdown', (event) => {
+      dragging = true;
+      track.classList.add('is-seeking');
+      /* 先算位置再抓指针：个别环境（合成事件、旧内核）抓指针会抛错，
+         顺序反了会连带把 seek 一起中断 */
+      seekTo(event.clientX);
+      try {
+        track.setPointerCapture(event.pointerId);
+      } catch {
+        /* 拿不到指针捕获也不影响点击跳转 */
+      }
+    });
+
+    track?.addEventListener('pointermove', (event) => {
+      if (dragging) seekTo(event.clientX);
+    });
+
+    const endSeek = (event: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      track?.classList.remove('is-seeking');
+      try {
+        track?.releasePointerCapture(event.pointerId);
+      } catch {
+        /* 指针已经释放过，忽略 */
+      }
+    };
+
+    track?.addEventListener('pointerup', endSeek);
+    track?.addEventListener('pointercancel', endSeek);
+
+    track?.addEventListener('keydown', (event) => {
+      if (!audio) return;
+      const step = event.shiftKey ? 30 : 5;
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + step);
+        paint();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        audio.currentTime = Math.max(0, audio.currentTime - step);
+        paint();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        audio.currentTime = 0;
+        paint();
+      } else if (event.key === 'End' && Number.isFinite(audio.duration)) {
+        event.preventDefault();
+        audio.currentTime = audio.duration - 0.2;
+        paint();
+      } else if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        if (audio.paused) play();
+        else audio.pause();
+      }
+    });
+
+    /* 键盘 Space 落在进度条上时不滚动页面，直接切播放 */
+    paint();
+  }
+</script>

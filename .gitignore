@@ -22,6 +22,7 @@ admin/.cache/
 .idea/
 .DS_Store
 Thumbs.db
+*.lnk
 *.log
 npm-debug.log*
 
