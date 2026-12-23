@@ -5,6 +5,8 @@ cover: /media/images/snow-home.jpg
 coverAlt: 圣诞主题下的首页，卡片上沿积着一层薄雪
 category: 设计
 tags: [Fluent 2, 动效, 天气, canvas]
+series: fluent-redesign
+seriesOrder: 8
 pubDate: 2026-12-22
 toc: true
 ---

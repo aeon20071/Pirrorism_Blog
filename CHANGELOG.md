@@ -2,6 +2,32 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.12.0] - 2026-12-23
+
+P0 解决了「能不能被找到、被转发、被订阅」，这一版往下走一层：**让人愿意按顺序读，且读得下去** —— 系列成组、正文有图注和外链标记、搜索引擎能用键盘、断网也能翻、七个订阅源摊在明面上。
+
+### 新增
+
+- **系列 / 专栏**：frontmatter 加 `series` + `seriesOrder`，系列的中文名与说明放 `src/data/series.json`。新增 `/series/`（两张系列卡，按最近一篇更新排序）与 `/series/<slug>/`（竖向阅读路径，细轨 + 圆点编号 + 「从这里开始／最新一篇」标记）。文章页页头加空心徽标「系列 · 第 3/8 篇」，文末加整张系列卡：系列名、说明、进度条、全部篇目，当前篇高亮且不做成链接。首批归了两组 —— 八篇设计记录归入 `fluent-redesign`，三期播客归入 `slow-half-beat`。
+- **后台的系列字段**：文章编辑器多一张「系列（专栏）」卡，下拉的选项来自 `series.json` 与现有文章的聚合（`taxonomy()` 多返回一个 `series` 数组），数字框填序号。留空就不写这两行，老文章保存后 diff 仍只有一行。
+- **PWA 与离线**：`public/sw.js` 三条策略（页面 network-first、`_astro/pagefind/media` stale-while-revalidate、`/brand/*.json` 与 `/admin/` 不拦）；`/offline/` 离线页（说明 + 还能看什么 + 重新加载，监听 `online/offline`）；`PwaBoot.astro` 负责注册、更新 InfoBar 与安装入口。安装时故意不 `skipWaiting`，新版本要用户点「刷新」才接管；`userAsked` 挡住 `clients.claim()` 触发的那次 `controllerchange`。仅在 `import.meta.env.PROD` 注册。
+- **搜索补齐三件事**：`↑`/`↓` 循环选择、`Enter` 打开（输入法组合中的回车不算）、按分类过滤的 chips（出现过的分类才给，带条数，再点取消）、空态给最近五篇（构建期算好塞进 `data-suggestions`），底部一排键位提示（触摸设备自动收掉）。
+- **`/subscribe/` 订阅页**：七个源（全文 RSS、五个分类、评论）逐条给名称、说明、篇数、绝对地址与「复制地址」；页脚新增「系列」「订阅」入口，sitemap 补 `/series/`、`/subscribe/` 与每个系列页。
+- **正文阅读细节**：新增 `src/lib/rehype-prose-extras.mjs` —— 独占一段的图自动包 `<figure><figcaption>`（图注取 `title`；没写 title 但 alt ≥ 12 字时用 alt 并给 figcaption 加 `aria-hidden`，读屏器不重复朗读）；站外链接补 `target="_blank"` / `rel="noopener noreferrer"` / 小箭头（CSS 画）；GFM 脚注补皮肤。
+
+### 变更
+
+- `astro.config.mjs` 的 markdown 管线变成 `[rehypeResponsiveImages, rehypeProseExtras]`：先补 srcset，再包结构，属性跟着节点走。
+- `src/lib/posts.ts` 增加 `seriesMeta / getSeriesList / locateInSeries`，系列内排序规则 `seriesOrder` 升序、没写序号的按时间接在末尾。
+- `SeriesCard` 当前篇的底色改成 `color-mix(..., 42%, transparent)`：深色模式下纯 `Palette*Background2` 亮得像选中态。
+- `sitemap.xml` 的系列页 `lastmod` 取系列内最新一篇。
+- README 新增「系列 / 专栏」「订阅页与订阅源」「离线与可安装（PWA）」「正文的阅读细节」四节，扩写「搜索（Pagefind）」，目录结构补上新增文件。
+
+### 修复
+
+- 离线页的图标原本是一条画歪的 wifi 弧线，换成「云 + 斜杠」的描边图。
+- 系列页 CTA 条原本直接用 `--cat-tint` 实心填充，深色下过亮；改为 38% 混底，hover 58%。
+
 ## [0.11.0] - 2026-12-23
 
 这一版不动视觉，只做「上线前必须先在代码里备好」的那一层：站点地址可配置、能被搜到、能被人转发、能订阅、图片别再把 4K 原图直接塞给手机。

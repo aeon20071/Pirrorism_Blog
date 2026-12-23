@@ -5,6 +5,8 @@ cover: /media/images/podcast-mic.jpg
 coverAlt: 深夜书桌上的麦克风与耳机
 category: 播客
 tags: [播客, 设计, 随笔]
+series: slow-half-beat
+seriesOrder: 2
 pubDate: 2026-12-12
 attachments:
   - type: audio

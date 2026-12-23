@@ -5,6 +5,8 @@ cover: /media/images/river-winter.jpg
 coverAlt: 冬天傍晚的江堤，芦苇和远处亮着灯的桥
 category: 播客
 tags: [播客, 朗读, 阅读]
+series: slow-half-beat
+seriesOrder: 3
 pubDate: 2026-12-21
 attachments:
   - type: audio

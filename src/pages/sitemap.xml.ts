@@ -9,7 +9,7 @@
  */
 import type { APIRoute } from 'astro';
 import { VISIBLE_CATEGORIES, PROFILE } from '@/config';
-import { getPosts, getTags, paginate } from '@/lib/posts';
+import { getPosts, getSeriesList, getTags, paginate } from '@/lib/posts';
 import { categoryUrl, pageUrl, postUrl, tagUrl, url } from '@/lib/url';
 
 /** XML 文本转义 */
@@ -51,6 +51,8 @@ export const GET: APIRoute = async ({ site }) => {
   /* 索引页 */
   push(url('categories/'), day(now), '0.8');
   push(url('tags/'), day(now), '0.6');
+  push(url('series/'), day(now), '0.7');
+  push(url('subscribe/'), day(now), '0.5');
   if (PROFILE.pages.archive) push(url('archive/'), day(now), '0.6');
   if (PROFILE.pages.bookmarks) push(url('bookmarks/'), day(now), '0.5');
   push(url('about/'), day(now), '0.5');
@@ -58,6 +60,12 @@ export const GET: APIRoute = async ({ site }) => {
   /* 分类与标签：分类路由用 slug，不是中文名 */
   for (const def of VISIBLE_CATEGORIES) push(categoryUrl(def.slug), day(now), '0.7');
   for (const [tag] of tags) push(tagUrl(tag), day(now), '0.4');
+
+  /* 系列：lastmod 取系列内最新的一篇 */
+  for (const item of await getSeriesList()) {
+    const latest = item.posts[item.posts.length - 1]!;
+    push(url(`series/${item.slug}/`), day(latest.data.updatedDate ?? latest.data.pubDate), '0.7');
+  }
 
   /* 文章：lastmod 取「更新于」，没有就用发布时间 */
   for (const post of posts) {

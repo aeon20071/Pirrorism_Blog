@@ -99,6 +99,33 @@
 }
 
 /*
+ * 系列徽标：和分类药丸同高，但用「描边 + 系列强调色」区分开 ——
+ * 分类是实心、系列是空心，一眼能看出这是两种不同的归属。
+ */
+.post-series-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground2);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  text-decoration: none;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.post-series-chip:hover {
+  border-color: var(--cat-solid, var(--colorBrandStroke1));
+  background-color: var(--cat-tint, var(--colorBrandBackground2));
+  color: var(--cat-ink, var(--colorBrandForeground1));
+}
+
+/*
  * 标题：官网 68/92 / -0.04em 是西文尺度。中文方块字在 -0.04em 下几乎粘连，
  * 且 68px 一列只放得下 9 个字，故取 56px 上限、字距 -0.02em。
  */

@@ -1709,6 +1709,8 @@ async function viewEditor(route, root) {
         coverAlt: '',
         category: taxonomy.categories[0]?.name || '随笔',
         tags: [],
+        series: '',
+        seriesOrder: '',
         pubDate: todayISO(),
         updatedDate: '',
         draft: true,
@@ -1825,6 +1827,30 @@ async function viewEditor(route, root) {
           </label>
         </section>
 
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">系列（专栏）</h2></div>
+          <div class="stack" style="gap:12px">
+            <label class="field">
+              <span class="field__label">归到哪个系列</span>
+              <select class="select" data-field="series">
+                <option value="" ${post.frontmatter.series ? '' : 'selected'}>不属于系列</option>
+                ${taxonomy.series
+                  .map(
+                    (s) =>
+                      `<option value="${esc(s.slug)}" ${post.frontmatter.series === s.slug ? 'selected' : ''}>${esc(s.title)}（${s.count} 篇）</option>`,
+                  )
+                  .join('')}
+              </select>
+              <span class="field__hint">系列的中文名与说明写在 src/data/series.json，这里只选归属。</span>
+            </label>
+            <label class="field">
+              <span class="field__label">在系列里的序号</span>
+              <input class="input" type="number" min="1" step="1" data-field="seriesOrder" value="${esc(post.frontmatter.seriesOrder)}" />
+              <span class="field__hint">从 1 开始。留空则按发布时间接在系列末尾。</span>
+            </label>
+          </div>
+        </section>
+
         ${isNew ? '' : `<section class="card card--flat">
           <div class="row" style="justify-content:space-between">
             <button class="btn btn--subtle btn--sm" data-duplicate>${icons.copy}<span>复制一份</span></button>
@@ -1854,6 +1880,11 @@ async function viewEditor(route, root) {
       cover: $('[data-field=cover]', root).value.trim(),
       coverAlt: $('[data-field=coverAlt]', root).value.trim(),
       category: $('[data-field=category]', root).value,
+      series: $('[data-field=series]', root).value,
+      seriesOrder: (() => {
+        const raw = $('[data-field=seriesOrder]', root).value.trim();
+        return raw === '' ? '' : Number(raw);
+      })(),
       pubDate: $('[data-field=pubDate]', root).value || todayISO(),
       draft: $('[data-field=draft]', root).checked,
       toc: $('[data-field=toc]', root).checked,

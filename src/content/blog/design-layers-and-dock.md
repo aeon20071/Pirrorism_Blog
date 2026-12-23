@@ -5,6 +5,8 @@ cover: /media/images/cover-layers.jpg
 coverAlt: 浅色主题下的播客文章页，右下角悬浮播放卡片与右侧浮动钮并排
 category: 设计
 tags: [Fluent 2, 浮层, 动效, 播客]
+series: fluent-redesign
+seriesOrder: 4
 pubDate: 2026-12-21
 toc: true
 ---

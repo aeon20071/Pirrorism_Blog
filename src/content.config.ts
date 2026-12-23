@@ -42,6 +42,14 @@ const blog = defineCollection({
     category: z.string(),
     /** 标签（可多个） */
     tags: z.array(z.string()).default([]),
+    /**
+     * 系列（专栏）标识，取值见 src/data/series.json。
+     * 一个系列里的文章会串成一条阅读顺序，文章页底部给出「第 N 篇 / 共 M 篇」。
+     */
+    series: z.string().optional(),
+    /** 在系列里的位置，从 1 开始；不写就按发布时间排在后面 */
+    seriesOrder: z.number().int().positive().optional(),
+
     /** 发布日期 */
     pubDate: z.coerce.date(),
     /** 最后更新日期，可选 */

@@ -1,0 +1,316 @@
+---
+/**
+ * 订阅页。
+ *
+ * 一个纯静态站点能提供的订阅方式其实只有 RSS，问题是「有几个源、分别收什么」
+ * 从来没在页面上说清楚过。这一页把现有的七个源摊开：
+ *   - 全文 RSS（带封面与音频 enclosure）
+ *   - 五个分类源（只收这一类）
+ *   - 评论源（有人回了什么）
+ * 每条都能一键复制地址，粘进任意阅读器即可。
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHero from '@/components/PageHero.astro';
+import { VISIBLE_CATEGORIES, SITE } from '@/config';
+import { getPosts } from '@/lib/posts';
+import { asset } from '@/lib/url';
+import { formatDate } from '@/lib/format';
+
+const origin = Astro.site ?? Astro.url;
+const abs = (path: string) => new URL(path, origin).href;
+
+const posts = await getPosts();
+const latest = posts[0];
+
+type Feed = {
+  id: string;
+  name: string;
+  desc: string;
+  path: string;
+  count?: number;
+  accent?: string;
+};
+
+const feeds: Feed[] = [
+  {
+    id: 'all',
+    name: '全文 RSS',
+    desc: '所有已发布文章，带封面与播客音频附件。新文章发布当天就会进来。',
+    path: SITE.links.rss,
+    count: posts.length,
+  },
+  ...VISIBLE_CATEGORIES.map((def) => ({
+    id: def.slug,
+    name: `${def.name} · 分类源`,
+    desc: def.lead,
+    path: `/categories/${def.slug}/rss.xml`,
+    count: posts.filter((post) => post.data.category === def.name).length,
+    accent: def.accent,
+  })),
+  {
+    id: 'comments',
+    name: '评论源',
+    desc: '最近通过审核的评论（已去掉邮箱与 IP）。想跟进讨论时用这个。',
+    path: '/comments/rss.xml',
+  },
+];
+---
+
+<BaseLayout
+  title="订阅"
+  description="用任意 RSS 阅读器订阅 Pirrorism Blog：全文、分类与评论共七个源。"
+>
+  <div class="content-width page">
+    <PageHero
+      compact
+      eyebrow="Follow"
+      title="订阅"
+      lead="没有邮件列表，也没有推送打扰。这里只有 RSS —— 你想读的时候打开阅读器，文章都在。"
+    >
+      <ul class="hero__meta">
+        <li><strong>{feeds.length}</strong> 个订阅源</li>
+        <li><strong>{posts.length}</strong> 篇文章</li>
+        {latest && <li>最近更新 {formatDate(latest.data.pubDate)}</li>}
+      </ul>
+    </PageHero>
+
+    <ul class="feed-grid">
+      {
+        feeds.map((feed, index) => (
+          <li class="feed-card" data-accent={feed.accent} data-reveal style={`--i:${index}`}>
+            <div class="feed-card__head">
+              <span class="feed-card__badge" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M4.5 15.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" fill="currentColor" stroke="none" />
+                  <path d="M4.5 10.5a5 5 0 0 1 5 5" stroke-linecap="round" />
+                  <path d="M4.5 6a9.5 9.5 0 0 1 9.5 9.5" stroke-linecap="round" />
+                </svg>
+              </span>
+              <h2 class="feed-card__name">{feed.name}</h2>
+              {feed.count != null && <span class="feed-card__count">{feed.count} 篇</span>}
+            </div>
+
+            <p class="feed-card__desc">{feed.desc}</p>
+
+            <code class="feed-card__url">{abs(feed.path)}</code>
+
+            <div class="feed-card__actions">
+              <button type="button" class="feed-card__copy" data-copy={abs(feed.path)}>
+                复制地址
+              </button>
+              <a class="feed-card__open" href={asset(feed.path)} target="_blank" rel="noopener noreferrer">
+                打开 →
+              </a>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+
+    <section class="feed-note" data-reveal>
+      <h2 class="feed-note__title">用什么读</h2>
+      <div class="feed-note__grid">
+        <div>
+          <h3>桌面 / 移动阅读器</h3>
+          <p>Feedly、Inoreader、NetNewsWire、Reeder 都可以，把上面的地址粘进「添加订阅源」即可。</p>
+        </div>
+        <div>
+          <h3>浏览器直接看</h3>
+          <p>
+            不想装阅读器也行：点「打开」看到的是原始 XML，装个 RSS 预览扩展就能排版阅读。
+          </p>
+        </div>
+        <div>
+          <h3>不想订阅</h3>
+          <p>把这个站装到桌面（浏览器地址栏右侧的安装图标），断网也能翻之前读过的文章。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    const label = button.textContent;
+    button.addEventListener('click', async () => {
+      const text = button.dataset.copy || '';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        // 非 HTTPS 或没给权限时退回手选
+        const area = document.createElement('textarea');
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+      }
+      button.textContent = '已复制';
+      button.dataset.done = 'true';
+      setTimeout(() => {
+        button.textContent = label;
+        button.dataset.done = 'false';
+      }, 1600);
+    });
+  });
+</script>
+
+<style>
+  .feed-grid {
+    display: grid;
+    gap: 1rem;
+    margin: 2.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 720px) {
+    .feed-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .feed-grid > li:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .feed-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusXLarge);
+    background-color: var(--colorNeutralBackground1);
+    box-shadow: var(--shadow2);
+    transition: box-shadow var(--durationNormal) var(--curveEasyEase);
+  }
+
+  .feed-card:hover {
+    box-shadow: var(--shadow8);
+  }
+
+  .feed-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .feed-card__badge {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--cat-tint, var(--colorBrandBackground2));
+    color: var(--cat-ink, var(--colorBrandForeground1));
+  }
+
+  .feed-card__name {
+    color: var(--colorNeutralForeground1);
+    font-size: 1rem;
+    font-weight: var(--fontWeightSemibold);
+  }
+
+  .feed-card__count {
+    margin-left: auto;
+    color: var(--colorNeutralForeground4);
+    font-size: 0.75rem;
+  }
+
+  .feed-card__desc {
+    color: var(--colorNeutralForeground3);
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
+  }
+
+  .feed-card__url {
+    display: block;
+    padding: 0.4375rem 0.625rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorNeutralBackground2);
+    color: var(--colorNeutralForeground2);
+    font-family: var(--fontFamilyMonospace);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .feed-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .feed-card__copy {
+    padding: 0.25rem 0.75rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorNeutralBackground1);
+    color: var(--colorNeutralForeground1);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    cursor: pointer;
+    transition: background-color var(--durationFast) var(--curveEasyEase);
+  }
+
+  .feed-card__copy:hover {
+    background-color: var(--colorSubtleBackgroundHover);
+  }
+
+  .feed-card__copy[data-done='true'] {
+    border-color: transparent;
+    background-color: var(--colorBrandBackground2);
+    color: var(--colorBrandForeground1);
+  }
+
+  .feed-card__open {
+    color: var(--colorBrandForeground1);
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+
+  .feed-card__open:hover {
+    text-decoration: underline;
+  }
+
+  .feed-note {
+    margin-top: 3rem;
+    padding-top: 1.75rem;
+    border-top: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+  }
+
+  .feed-note__title {
+    font-size: 1.0625rem;
+    font-weight: var(--fontWeightSemibold);
+    color: var(--colorNeutralForeground1);
+  }
+
+  .feed-note__grid {
+    display: grid;
+    gap: 1.5rem;
+    margin-top: 1rem;
+  }
+
+  @media (min-width: 720px) {
+    .feed-note__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .feed-note__grid h3 {
+    font-size: 0.875rem;
+    font-weight: var(--fontWeightSemibold);
+    color: var(--colorNeutralForeground1);
+  }
+
+  .feed-note__grid p {
+    margin-top: 0.375rem;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.8125rem;
+    line-height: 1.5rem;
+  }
+</style>

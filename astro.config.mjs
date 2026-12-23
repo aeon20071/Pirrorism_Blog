@@ -4,6 +4,7 @@ import { loadEnv } from 'vite';
 import { unified } from '@astrojs/markdown-remark';
 import tailwindcss from '@tailwindcss/vite';
 import rehypeResponsiveImages from './src/lib/rehype-responsive-images.mjs';
+import rehypeProseExtras from './src/lib/rehype-prose-extras.mjs';
 
 // 站点根地址：影响 RSS、canonical、og:url、sitemap、robots。
 //
@@ -50,7 +51,7 @@ export default defineConfig({
     // 改由 processor 显式声明：这里用官方的 remark/rehype 处理器，只多挂一个插件。
     processor: unified({
       // 正文图片补 srcset / sizes / 宽高（清单由 scripts/media-optimize.mjs 生成）
-      rehypePlugins: [rehypeResponsiveImages],
+      rehypePlugins: [rehypeResponsiveImages, rehypeProseExtras],
     }),
     shikiConfig: {
       themes: { light: 'github-light', dark: 'github-dark' },

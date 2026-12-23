@@ -5,6 +5,8 @@ cover: /media/images/cover-launcher.jpg
 coverAlt: WinUI 3 启动器窗口，Mica 背景与折叠侧栏
 category: 技术
 tags: [WinUI 3, Fluent 2, 桌面应用, 构建]
+series: fluent-redesign
+seriesOrder: 6
 pubDate: 2026-12-17
 toc: true
 ---

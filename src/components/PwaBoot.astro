@@ -1,0 +1,264 @@
+---
+/**
+ * PWA 引导：注册 service worker、提示「有新版本」、以及可安装时给一个入口。
+ *
+ * 三条约束：
+ *   - 开发环境不注册（dev 下 SW 会把 HMR 搅乱），只在生产构建里干活；
+ *   - 更新提示不打断阅读：底部一条 InfoBar，不遮内容、不自动刷新，
+ *     点「刷新」才换新版本 —— 正在读文章时被刷新一次是很糟的体验；
+ *   - 安装提示只出现一次，点「稍后」记 30 天，别每次都问。
+ *
+ * 样式对齐 Fluent InfoBar：12px 圆角、Acrylic 材质、左侧状态图标、右侧文本按钮。
+ */
+---
+
+<div
+  class="pwa-bar"
+  data-pwa-bar
+  data-mode="update"
+  role="status"
+  aria-live="polite"
+  hidden
+>
+  <span class="pwa-bar__icon" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M10 3v9" stroke-linecap="round"></path>
+      <path d="M6.2 8.6 10 12.4l3.8-3.8" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path d="M3.5 15.5h13" stroke-linecap="round"></path>
+    </svg>
+  </span>
+  <p class="pwa-bar__text" data-pwa-text>有新版本可用</p>
+  <div class="pwa-bar__actions">
+    <button type="button" class="pwa-bar__btn" data-pwa-accept>刷新</button>
+    <button type="button" class="pwa-bar__btn pwa-bar__btn--ghost" data-pwa-later>稍后</button>
+  </div>
+</div>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-pwa-bar]');
+  const text = document.querySelector<HTMLElement>('[data-pwa-text]');
+  const accept = document.querySelector<HTMLButtonElement>('[data-pwa-accept]');
+  const later = document.querySelector<HTMLButtonElement>('[data-pwa-later]');
+
+  const show = (mode: 'update' | 'install') => {
+    if (!bar) return;
+    bar.dataset.mode = mode;
+    bar.hidden = false;
+    if (text) {
+      text.textContent =
+        mode === 'install' ? '把博客装到桌面，断网也能看' : '有新版本可用，刷新后生效';
+    }
+    if (accept) accept.textContent = mode === 'install' ? '安装' : '刷新';
+  };
+
+  const hide = () => {
+    if (bar) bar.hidden = true;
+  };
+
+  /* 一个按钮承载两种动作：更新时刷新、安装时弹系统面板。回调由下面的分支替换 */
+  let onAccept: (() => void) | null = null;
+
+  accept?.addEventListener('click', () => {
+    onAccept?.();
+  });
+
+  later?.addEventListener('click', hide);
+
+  /* 开发环境只有一个「不注册」的分支，tree-shaking 会把整块逻辑去掉 */
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    const swUrl = new URL('sw.js', document.baseURI).href;
+    let reloading = false;
+    /* 只有用户点了「刷新」才允许 reload —— 首次安装时 clients.claim() 也会触发
+       controllerchange，那一次不能刷人家的页面。 */
+    let userAsked = false;
+
+    const askReload = (waiting: ServiceWorker | null) => {
+      onAccept = () => {
+        userAsked = true;
+        if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+        else location.reload();
+      };
+      show('update');
+    };
+
+    window.addEventListener('load', async () => {
+      let registration: ServiceWorkerRegistration;
+      try {
+        registration = await navigator.serviceWorker.register(swUrl);
+      } catch {
+        return; // 注册失败就当没有离线能力，别影响阅读
+      }
+
+      // 已经有装好的等待者：说明上次访问时更新过了，这次一进来就能换
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        askReload(registration.waiting);
+      }
+
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            askReload(registration.waiting);
+          }
+        });
+      });
+
+      // 回到这个标签页时顺手查一下更新，长驻标签页也能拿到新版提示
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') registration.update().catch(() => {});
+      });
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading || !userAsked) return;
+        reloading = true;
+        location.reload();
+      });
+
+      /* 可安装：Chrome / Edge 会在满足条件后抛 beforeinstallprompt */
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        const prompt = event as Event & { prompt: () => Promise<void> };
+        const stamp = Number(localStorage.getItem('pwa-install-later') || 0);
+        if (Date.now() - stamp < 30 * 24 * 3600 * 1000) return;
+
+        onAccept = () => {
+          void prompt.prompt();
+          hide();
+        };
+        show('install');
+      });
+    });
+  }
+</script>
+
+<style>
+  /* Acrylic InfoBar：和搜索框、顶栏浮层同一套材质语言 */
+  .pwa-bar {
+    position: fixed;
+    z-index: 45;
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.625rem 0.75rem 0.625rem 0.875rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusXLarge);
+    background-color: var(--colorNeutralBackground1);
+    box-shadow: var(--shadow16);
+    backdrop-filter: blur(30px) saturate(125%);
+    -webkit-backdrop-filter: blur(30px) saturate(125%);
+    animation: pwa-in var(--durationNormal) var(--curveDecelerateMid) both;
+  }
+
+  .pwa-bar[hidden] {
+    display: none;
+  }
+
+  .pwa-bar__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorBrandBackground2);
+    color: var(--colorBrandForeground1);
+  }
+
+  .pwa-bar[data-mode='install'] .pwa-bar__icon {
+    background-color: var(--colorPaletteTealBackground2);
+    color: var(--colorPaletteTealForeground2);
+  }
+
+  .pwa-bar__text {
+    margin: 0;
+    color: var(--colorNeutralForeground1);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+
+  .pwa-bar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .pwa-bar__btn {
+    padding: 0.25rem 0.6875rem;
+    border: var(--strokeWidthThin) solid transparent;
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorBrandBackground);
+    color: var(--colorNeutralForegroundOnBrand);
+    font-size: 0.8125rem;
+    font-weight: var(--fontWeightSemibold);
+    cursor: pointer;
+    transition: background-color var(--durationFast) var(--curveEasyEase);
+  }
+
+  .pwa-bar__btn:hover {
+    background-color: var(--colorBrandBackgroundHover);
+  }
+
+  .pwa-bar__btn--ghost {
+    background-color: transparent;
+    color: var(--colorNeutralForeground2);
+  }
+
+  .pwa-bar__btn--ghost:hover {
+    background-color: var(--colorSubtleBackgroundHover);
+    color: var(--colorNeutralForeground1);
+  }
+
+  .pwa-bar__btn:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 1px;
+  }
+
+  @keyframes pwa-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .pwa-bar {
+      left: 1rem;
+      right: 1rem;
+      transform: none;
+      max-width: none;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+
+    @keyframes pwa-in {
+      from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .pwa-bar__text {
+      flex: 1 1 8rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pwa-bar {
+      animation: none;
+    }
+  }
+</style>

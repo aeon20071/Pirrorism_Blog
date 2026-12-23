@@ -1,0 +1,67 @@
+---
+/**
+ * 离线页。
+ *
+ * 只在两处出现：断网且这一页没被缓存过（service worker 回落），
+ * 或者用户直接访问 /offline/ 预览。
+ * 不做成「可爱的错误插画」—— 断网时人只想知道三件事：
+ * 现在发生了什么、哪些内容还能看、网回来了怎么办。
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { url } from '@/lib/url';
+
+const cachedHint = ['之前读过、且被缓存下来的文章', '首页与列表页', '关于页'];
+---
+
+<BaseLayout title="离线" description="当前没有网络连接" noindex>
+  <div class="content-width page flex flex-col items-center gap-l py-xxxl text-center">
+    <span
+      class="flex size-14 items-center justify-center rounded-2xl border border-stroke1 bg-card text-fg3 shadow-4"
+      aria-hidden="true"
+    >
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7.6 18h9.1a3.3 3.3 0 0 0 .4-6.58 4.9 4.9 0 0 0-9.18-1.2A3.4 3.4 0 0 0 7.6 18Z"></path>
+        <path d="M4 4l16 16"></path>
+      </svg>
+    </span>
+
+    <h1 class="text-title2 font-semibold text-fg1">当前没有网络连接</h1>
+    <p class="max-w-[34rem] text-body1 text-fg2">
+      这一页还没被缓存下来，所以离线时打不开。恢复网络后再刷新，或者先回首页——下面这些通常是可离线看的。
+    </p>
+
+    <ul class="flex flex-wrap justify-center gap-s text-caption1 text-fg3">
+      {cachedHint.map((item) => <li class="rounded-full border border-stroke-subtle px-m py-xxs">{item}</li>)}
+    </ul>
+
+    <div class="flex flex-wrap items-center justify-center gap-m">
+      <button
+        type="button"
+        id="offline-retry"
+        class="rounded-md bg-brand px-l py-s text-body1 font-semibold text-fg-on-brand shadow-2 transition-colors hover:bg-brand-hover"
+      >
+        重新加载
+      </button>
+      <a href={url('')} class="rounded-md border border-stroke1 px-l py-s text-body1 text-fg1 no-underline">
+        回到首页
+      </a>
+    </div>
+
+    <p id="offline-state" class="text-caption1 text-fg4" role="status" aria-live="polite"></p>
+  </div>
+</BaseLayout>
+
+<script>
+  const retry = document.querySelector<HTMLButtonElement>('#offline-retry');
+  const state = document.querySelector<HTMLElement>('#offline-state');
+
+  const paint = () => {
+    if (!state) return;
+    state.textContent = navigator.onLine ? '网络已恢复，可以重新加载了。' : '网络还没回来，稍等一下再试。';
+  };
+
+  retry?.addEventListener('click', () => location.reload());
+  window.addEventListener('online', paint);
+  window.addEventListener('offline', paint);
+  paint();
+</script>

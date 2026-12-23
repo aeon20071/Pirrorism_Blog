@@ -1,0 +1,246 @@
+---
+/**
+ * 文章底部的「本系列」卡片。
+ *
+ * 只在一篇文章属于某个系列时出现（series 字段 + src/data/series.json）。
+ * 三件事：
+ *   1. 告诉读者这篇在系列里的位置（第 N 篇 / 共 M 篇 + 一条进度条）；
+ *   2. 把整个系列的目录摊开，已经读过的自然会记住；
+ *   3. 当前这一篇高亮，但**不做成链接** —— 点自己没意义。
+ *
+ * 强调色沿用分类页那套 data-accent 变量（--cat-ink / --cat-tint），
+ * 所以卡片和站点其它地方是一个调子。
+ */
+import type { Series } from '@/lib/posts';
+import { formatDate, readingMinutes } from '@/lib/format';
+import { postUrl, url } from '@/lib/url';
+
+interface Props {
+  series: Series;
+  /** 当前文章在系列里的下标，从 0 开始 */
+  index: number;
+}
+
+const { series, index } = Astro.props;
+const total = series.posts.length;
+const percent = total > 1 ? Math.round((index / (total - 1)) * 100) : 100;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<section
+  class="series-card"
+  data-accent={series.accent}
+  aria-labelledby="series-card-title"
+>
+  <header class="series-card__head">
+    <p class="section-eyebrow">Series · 系列</p>
+    <h2 id="series-card-title" class="series-card__title">
+      <a href={url(`series/${series.slug}/`)}>{series.title}</a>
+    </h2>
+    {series.description && <p class="series-card__lead">{series.description}</p>}
+
+    <div class="series-card__meter">
+      <span class="series-card__count">
+        第 <strong>{index + 1}</strong> 篇 / 共 {total} 篇
+      </span>
+      <span class="series-card__rail" aria-hidden="true">
+        <span class="series-card__fill" style={`width:${percent}%`}></span>
+      </span>
+    </div>
+  </header>
+
+  <ol class="series-card__list">
+    {
+      series.posts.map((item, i) => {
+        const current = i === index;
+        return (
+          <li class:list={['series-card__item', current && 'is-current']}>
+            {current ? (
+              <div class="series-card__row" aria-current="true">
+                <span class="series-card__num">{pad(i + 1)}</span>
+                <span class="series-card__name">{item.data.title}</span>
+                <span class="series-card__meta">正在读</span>
+              </div>
+            ) : (
+              <a class="series-card__row" href={postUrl(item.id)}>
+                <span class="series-card__num">{pad(i + 1)}</span>
+                <span class="series-card__name">{item.data.title}</span>
+                <span class="series-card__meta">
+                  {formatDate(item.data.pubDate)} · {readingMinutes(item.body)} 分钟
+                </span>
+              </a>
+            )}
+          </li>
+        );
+      })
+    }
+  </ol>
+</section>
+
+<style>
+  /* 与 PostNav 同族材质：1px stroke + 静止 shadow2、悬浮 shadow8。
+     上下各留一段空白，避免和附件卡 / 相关阅读挤在一起。 */
+  .series-card {
+    margin-top: var(--spacingXxxl, 3.5rem);
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusXLarge);
+    background-color: var(--colorNeutralBackground1);
+    box-shadow: var(--shadow2);
+    overflow: hidden;
+  }
+
+  .series-card__head {
+    padding: 1.5rem 1.5rem 1.25rem;
+    border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+    /* 头部一层极淡的强调色，和分类页的图标砖呼应 */
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--cat-tint, var(--colorBrandBackground2)) 55%, transparent),
+      transparent
+    );
+  }
+
+  .series-card__title {
+    margin-top: 0.375rem;
+    font-size: 1.3125rem;
+    line-height: 1.75rem;
+    font-weight: var(--fontWeightSemibold);
+  }
+
+  .series-card__title a {
+    color: var(--colorNeutralForeground1);
+    text-decoration: none;
+  }
+
+  .series-card__title a:hover {
+    color: var(--cat-ink, var(--colorBrandForeground1));
+  }
+
+  .series-card__lead {
+    margin-top: 0.5rem;
+    max-width: 46rem;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.875rem;
+    line-height: 1.5rem;
+  }
+
+  .series-card__meter {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    font-size: 0.75rem;
+    color: var(--colorNeutralForeground3);
+  }
+
+  .series-card__count strong {
+    color: var(--cat-ink, var(--colorBrandForeground1));
+    font-weight: var(--fontWeightSemibold);
+  }
+
+  .series-card__rail {
+    position: relative;
+    flex: 1;
+    height: 0.25rem;
+    border-radius: 999px;
+    background-color: var(--colorNeutralBackground3);
+    overflow: hidden;
+  }
+
+  .series-card__fill {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    border-radius: 999px;
+    background-color: var(--cat-solid, var(--colorBrandStroke1));
+    transition: width var(--durationSlow) var(--curveDecelerateMid);
+  }
+
+  .series-card__list {
+    list-style: none;
+    margin: 0;
+    padding: 0.375rem;
+  }
+
+  .series-card__row {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--borderRadiusMedium);
+    text-decoration: none;
+    transition: background-color var(--durationFast) var(--curveEasyEase);
+  }
+
+  a.series-card__row:hover {
+    background-color: var(--colorSubtleBackgroundHover);
+  }
+
+  .series-card__num {
+    color: var(--colorNeutralForeground4);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+  }
+
+  .series-card__name {
+    color: var(--colorNeutralForeground1);
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+
+  .series-card__meta {
+    grid-column: 2;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+  }
+
+  /* 当前篇：左侧一条强调色，行本身加一点底色，不做成链接。
+     底色用 color-mix 兑掉一半，深色模式下纯 Palette*Background2 会亮得像选中态。 */
+  .series-card__item.is-current .series-card__row {
+    position: relative;
+    background-color: color-mix(
+      in srgb,
+      var(--cat-tint, var(--colorBrandBackground2)) 42%,
+      transparent
+    );
+  }
+
+  .series-card__item.is-current .series-card__row::before {
+    content: '';
+    position: absolute;
+    left: 0.1875rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 0.1875rem;
+    border-radius: 999px;
+    background-color: var(--cat-solid, var(--colorBrandStroke1));
+  }
+
+  .series-card__item.is-current .series-card__name {
+    font-weight: var(--fontWeightSemibold);
+  }
+
+  .series-card__item.is-current .series-card__meta {
+    color: var(--cat-ink, var(--colorBrandForeground1));
+  }
+
+  @media (min-width: 640px) {
+    .series-card__row {
+      grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .series-card__meta {
+      grid-column: 3;
+      white-space: nowrap;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .series-card__fill {
+      transition: none;
+    }
+  }
+</style>

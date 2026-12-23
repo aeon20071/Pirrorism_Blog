@@ -5,6 +5,8 @@ cover: /media/images/cover-comments.jpg
 coverAlt: 文章页评论区与写作后台仪表盘并列
 category: 技术
 tags: [评论区, 后台, Node, Fluent 2]
+series: fluent-redesign
+seriesOrder: 5
 pubDate: 2026-12-15
 toc: true
 ---

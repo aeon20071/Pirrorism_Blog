@@ -11,6 +11,7 @@ import { design } from '@/lib/design';
 import Header from '@/components/Header.astro';
 import Footer from '@/components/Footer.astro';
 import SearchDialog from '@/components/SearchDialog.astro';
+import PwaBoot from '@/components/PwaBoot.astro';
 import BackToTop from '@/components/BackToTop.astro';
 import Lightbox from '@/components/Lightbox.astro';
 import FestivalWeather from '@/components/FestivalWeather.astro';
@@ -99,6 +100,11 @@ const designId = design.id;
     <link rel="icon" type="image/png" href={asset('/brand/icon-192.png')} sizes="192x192" />
     <link rel="apple-touch-icon" href={asset('/brand/icon-180.png')} />
     <link rel="manifest" href={asset('/site.webmanifest')} />
+    <meta name="application-name" content={SITE.title} />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content={SITE.title} />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content={themeLight} media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content={themeDark} media="(prefers-color-scheme: dark)" />
     <link
@@ -347,6 +353,7 @@ const designId = design.id;
     <BackToTop />
     <Lightbox />
     <SearchDialog />
+    <PwaBoot />
     <Reveal />
   </body>
 </html>

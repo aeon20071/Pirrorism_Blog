@@ -5,6 +5,8 @@ cover: /media/images/cover-brand.jpg
 coverAlt: Pirrorism Blog 标识在不同尺寸下的形态与深色背景适配
 category: 设计
 tags: [标识, 图标, 品牌色, 导出]
+series: fluent-redesign
+seriesOrder: 7
 pubDate: 2026-12-21
 toc: true
 ---

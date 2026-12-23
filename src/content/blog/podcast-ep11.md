@@ -5,6 +5,8 @@ cover: /media/images/river-winter.jpg
 coverAlt: 冬日傍晚的汾河与远处的桥
 category: 播客
 tags: [播客, 通勤, 太原]
+series: slow-half-beat
+seriesOrder: 1
 pubDate: 2026-11-21
 attachments:
   - type: audio

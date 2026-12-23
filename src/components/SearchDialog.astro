@@ -8,11 +8,26 @@
  *
  * 注意：索引只在构建后存在。`npm run dev` 下打开搜索会看到「索引未生成」的提示，
  * 这是预期行为 —— 要测搜索请用 `npm run build && npm run preview`。
+ *
+ * 交互补齐了三件事（都在客户端，不动索引）：
+ *   - ↑ / ↓ 选择、Enter 打开、Esc 关闭；
+ *   - 按分类过滤：筛的是已取回的结果，点一下只显示那一类；
+ *   - 空态给最近文章：搜不到不等于没东西可读。
  */
-import { url } from '@/lib/url';
+import { getPosts } from '@/lib/posts';
+import { formatDate } from '@/lib/format';
+import { postUrl, url } from '@/lib/url';
 
 const pagefindEntry = url('pagefind/pagefind.js');
 const base = import.meta.env.BASE_URL;
+
+/** 空态推荐：最近五篇。构建期就算好，不额外请求 */
+const recent = (await getPosts()).slice(0, 5).map((post) => ({
+  url: postUrl(post.id),
+  title: post.data.title,
+  category: post.data.category,
+  meta: formatDate(post.data.pubDate),
+}));
 ---
 
 <dialog
@@ -20,6 +35,7 @@ const base = import.meta.env.BASE_URL;
   data-pagefind-ignore
   data-pagefind-url={pagefindEntry}
   data-base={base}
+  data-suggestions={JSON.stringify(recent)}
   aria-label="站内搜索"
   class="m-auto w-[min(44rem,calc(100vw-2rem))] max-h-[min(36rem,calc(100dvh-4rem))] overflow-hidden rounded-3xl border border-stroke1 bg-transparent p-0 text-fg1 shadow-64 backdrop:bg-overlay backdrop:backdrop-blur-xs"
 >
@@ -45,6 +61,7 @@ const base = import.meta.env.BASE_URL;
         spellcheck="false"
         placeholder="搜索文章标题与正文…"
         aria-label="搜索文章标题与正文"
+        aria-controls="search-results"
         class="w-full bg-transparent text-body2 text-fg1 outline-none placeholder:text-fg4"
       />
 
@@ -57,6 +74,14 @@ const base = import.meta.env.BASE_URL;
       </button>
     </div>
 
+    <!-- 分类过滤：有结果才出现，点在已取回的结果上筛 -->
+    <div
+      id="search-filters"
+      class="flex flex-wrap items-center gap-xs border-b border-stroke-subtle px-l py-s empty:hidden"
+      role="group"
+      aria-label="按分类过滤"
+    ></div>
+
     <!-- 状态提示 -->
     <p
       id="search-status"
@@ -68,6 +93,14 @@ const base = import.meta.env.BASE_URL;
 
     <!-- 结果列表 -->
     <ul id="search-results" class="flex-1 overflow-y-auto px-s pb-s"></ul>
+
+    <!-- 键位提示：只在有键盘的设备上出现 -->
+    <div class="search-hints flex items-center gap-m border-t border-stroke-subtle px-l py-s">
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+      <span><kbd>Enter</kbd> 打开</span>
+      <span><kbd>Esc</kbd> 关闭</span>
+      <span class="ml-auto"><kbd>Ctrl</kbd>+<kbd>K</kbd> 随时唤起</span>
+    </div>
   </div>
 </dialog>
 
@@ -76,9 +109,17 @@ const base = import.meta.env.BASE_URL;
   const input = document.querySelector<HTMLInputElement>('#search-input');
   const statusEl = document.querySelector<HTMLElement>('#search-status');
   const listEl = document.querySelector<HTMLUListElement>('#search-results');
+  const filterEl = document.querySelector<HTMLElement>('#search-filters');
 
   const PAGEFIND_URL = dialog?.dataset.pagefindUrl ?? '/pagefind/pagefind.js';
   const BASE = dialog?.dataset.base ?? '/';
+  const SUGGESTIONS: { url: string; title: string; category: string; meta: string }[] = (() => {
+    try {
+      return JSON.parse(dialog?.dataset.suggestions || '[]');
+    } catch {
+      return [];
+    }
+  })();
 
   type PagefindResult = {
     data: () => Promise<{
@@ -86,6 +127,13 @@ const base = import.meta.env.BASE_URL;
       excerpt: string;
       meta: { title?: string; category?: string };
     }>;
+  };
+  type Row = {
+    url: string;
+    title: string;
+    excerpt: string;
+    category: string;
+    meta?: string;
   };
   type Pagefind = {
     options: (opts: Record<string, unknown>) => Promise<void>;
@@ -96,6 +144,13 @@ const base = import.meta.env.BASE_URL;
   let loading: Promise<Pagefind> | null = null;
   let latestToken = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** 当前展示的行（已过滤），以及筛选前的全量结果 */
+  let rows: Row[] = [];
+  let allRows: Row[] = [];
+  let activeCategory = '';
+  /** 键盘选中的下标，-1 = 没选 */
+  let activeIndex = -1;
 
   function loadPagefind(): Promise<Pagefind> {
     if (pagefind) return Promise.resolve(pagefind);
@@ -120,31 +175,90 @@ const base = import.meta.env.BASE_URL;
     return tpl.innerHTML;
   }
 
-  function render(
-    items: { url: string; excerpt: string; meta: { title?: string; category?: string } }[],
-  ) {
+  const setStatus = (text: string) => {
+    if (statusEl) statusEl.textContent = text;
+  };
+
+  function clearFilters() {
+    activeCategory = '';
+    if (filterEl) filterEl.replaceChildren();
+  }
+
+  /** 分类筛选条：出现过的分类才给按钮，不让用户点一堆空分类 */
+  function renderFilters(list: Row[]) {
+    if (!filterEl) return;
+    const categories = [...new Set(list.map((row) => row.category).filter(Boolean))];
+    if (categories.length < 2) {
+      filterEl.replaceChildren();
+      return;
+    }
+
+    const chip = (label: string, value: string) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'search-chip';
+      button.dataset.category = value;
+      button.textContent = label;
+      if (activeCategory === value) button.dataset.active = 'true';
+      button.setAttribute('aria-pressed', String(activeCategory === value));
+      button.addEventListener('click', () => {
+        activeCategory = activeCategory === value ? '' : value;
+        applyFilter();
+      });
+      return button;
+    };
+
+    filterEl.replaceChildren(
+      chip('全部', ''),
+      ...categories.map((name) =>
+        chip(`${name} · ${list.filter((row) => row.category === name).length}`, name),
+      ),
+    );
+  }
+
+  function applyFilter() {
+    rows = activeCategory ? allRows.filter((row) => row.category === activeCategory) : allRows;
+    activeIndex = -1;
+    render(rows);
+    if (filterEl) {
+      filterEl.querySelectorAll<HTMLButtonElement>('.search-chip').forEach((button) => {
+        const on = (button.dataset.category ?? '') === activeCategory;
+        button.dataset.active = on ? 'true' : 'false';
+        button.setAttribute('aria-pressed', String(on));
+      });
+    }
+    setStatus(
+      rows.length === 0
+        ? '这个分类下没有匹配的内容'
+        : activeCategory
+          ? `「${activeCategory}」里 ${rows.length} 条`
+          : `${allRows.length} 条结果`,
+    );
+  }
+
+  function render(list: Row[]) {
     if (!listEl) return;
     listEl.replaceChildren(
-      ...items.map((item) => {
+      ...list.map((item, index) => {
         const li = document.createElement('li');
         const link = document.createElement('a');
         link.href = item.url;
-        link.className =
-          'block rounded-lg px-m py-s no-underline transition-colors hover:bg-subtle-hover';
+        link.className = 'search-row';
+        link.dataset.index = String(index);
 
-        const title = document.createElement('p');
-        title.className = 'text-body1 font-semibold text-fg1';
-        title.textContent = item.meta.title ?? item.url;
+        const head = document.createElement('p');
+        head.className = 'search-row__title';
+        head.textContent = item.title || item.url;
 
         const excerpt = document.createElement('p');
-        excerpt.className = 'mt-xxs text-caption1 leading-relaxed text-fg3';
+        excerpt.className = 'search-row__excerpt';
         excerpt.innerHTML = sanitizeExcerpt(item.excerpt);
 
-        link.append(title, excerpt);
-        if (item.meta.category) {
+        link.append(head, excerpt);
+        if (item.category || item.meta) {
           const badge = document.createElement('span');
-          badge.className = 'mt-xs inline-block text-caption2 text-fg-brand';
-          badge.textContent = item.meta.category;
+          badge.className = 'search-row__meta';
+          badge.textContent = [item.category, item.meta].filter(Boolean).join(' · ');
           link.append(badge);
         }
 
@@ -152,16 +266,73 @@ const base = import.meta.env.BASE_URL;
         return li;
       }),
     );
+    applyActive();
+  }
+
+  /** 空态：给最近文章，别让人对着一句「没有找到」发呆 */
+  function renderSuggestions(title: string) {
+    if (!listEl) return;
+    if (!SUGGESTIONS.length) {
+      listEl.replaceChildren();
+      return;
+    }
+    const head = document.createElement('li');
+    head.className = 'search-empty__head';
+    head.textContent = title;
+    listEl.replaceChildren(
+      head,
+      ...SUGGESTIONS.map((item) => {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = item.url;
+        link.className = 'search-row';
+        const name = document.createElement('p');
+        name.className = 'search-row__title';
+        name.textContent = item.title;
+        const meta = document.createElement('span');
+        meta.className = 'search-row__meta';
+        meta.textContent = `${item.category} · ${item.meta}`;
+        link.append(name, meta);
+        li.append(link);
+        return li;
+      }),
+    );
+    // 推荐项也参与键盘选择
+    rows = SUGGESTIONS.map((item) => ({ ...item, excerpt: '' }));
+    activeIndex = -1;
+    applyActive();
+  }
+
+  function applyActive() {
+    listEl?.querySelectorAll<HTMLAnchorElement>('.search-row').forEach((link, index) => {
+      const on = index === activeIndex;
+      link.dataset.active = on ? 'true' : 'false';
+      if (on) link.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function move(delta: number) {
+    const count = listEl?.querySelectorAll('.search-row').length ?? 0;
+    if (!count) return;
+    activeIndex = (activeIndex + delta + count) % count;
+    applyActive();
+  }
+
+  function openActive() {
+    const links = listEl?.querySelectorAll<HTMLAnchorElement>('.search-row') ?? [];
+    const target = links[activeIndex] ?? links[0];
+    if (target) location.href = target.href;
   }
 
   async function run(query: string) {
     const token = ++latestToken;
-    const setStatus = (text: string) => {
-      if (statusEl) statusEl.textContent = text;
-    };
 
     if (!query.trim()) {
+      allRows = [];
+      rows = [];
+      clearFilters();
       listEl?.replaceChildren();
+      renderSuggestions('最近发布');
       setStatus('');
       return;
     }
@@ -174,6 +345,7 @@ const base = import.meta.env.BASE_URL;
     } catch {
       setStatus('搜索索引还没生成。运行 npm run build && npm run preview 后再试。');
       listEl?.replaceChildren();
+      clearFilters();
       return;
     }
 
@@ -181,22 +353,41 @@ const base = import.meta.env.BASE_URL;
     if (token !== latestToken) return; // 输入已经更新，丢弃这次结果
 
     if (!res.results.length) {
-      listEl?.replaceChildren();
+      allRows = [];
+      rows = [];
+      clearFilters();
       setStatus(`没有找到与「${query}」相关的内容`);
+      renderSuggestions('没有匹配，读读这些：');
       return;
     }
 
-    const data = await Promise.all(res.results.slice(0, 12).map((r) => r.data()));
+    const data = await Promise.all(res.results.slice(0, 24).map((r) => r.data()));
     if (token !== latestToken) return;
 
-    render(data);
-    setStatus(`找到 ${res.results.length} 条结果`);
+    allRows = data.map((item) => ({
+      url: item.url,
+      title: item.meta.title ?? item.url,
+      excerpt: item.excerpt,
+      category: item.meta.category ?? '',
+    }));
+    activeCategory = '';
+    rows = allRows;
+    activeIndex = -1;
+    renderFilters(allRows);
+    render(rows);
+    setStatus(`${allRows.length} 条结果`);
   }
 
   function open() {
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
+    if (!input?.value.trim()) {
+      // 打开就给一点可读的东西，而不是一片空白
+      renderSuggestions('最近发布');
+      setStatus('');
+    }
     input?.focus();
+    input?.select();
   }
 
   function close() {
@@ -221,6 +412,22 @@ const base = import.meta.env.BASE_URL;
     }
   });
 
+  // 弹窗内的键盘导航：方向键 / Enter 交给这里，Esc 由 dialog 自己处理
+  dialog?.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      move(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      move(-1);
+    } else if (event.key === 'Enter') {
+      // 输入法组合中的回车不算
+      if (event.isComposing) return;
+      event.preventDefault();
+      openActive();
+    }
+  });
+
   input?.addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(() => void run(input.value), 180);
@@ -234,5 +441,104 @@ const base = import.meta.env.BASE_URL;
     color: var(--colorBrandForeground1);
     border-radius: var(--borderRadiusSmall);
     padding-inline: 0.15em;
+  }
+
+  /* 结果行、分类筛选、键位提示都由脚本创建，统一在这里给样式 */
+  #search-results :global(.search-row) {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--borderRadiusLarge);
+    outline: 1px solid transparent;
+    text-decoration: none;
+    transition:
+      background-color var(--durationFast) var(--curveEasyEase),
+      outline-color var(--durationFast) var(--curveEasyEase);
+  }
+
+  #search-results :global(.search-row:hover),
+  #search-results :global(.search-row[data-active='true']) {
+    background-color: var(--colorSubtleBackgroundHover);
+    outline-color: var(--colorNeutralStroke2);
+  }
+
+  #search-results :global(.search-row__title) {
+    color: var(--colorNeutralForeground1);
+    font-size: 0.9375rem;
+    font-weight: var(--fontWeightSemibold);
+    line-height: 1.375rem;
+  }
+
+  #search-results :global(.search-row__excerpt) {
+    margin-top: 0.125rem;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+
+  #search-results :global(.search-row__meta) {
+    display: inline-block;
+    margin-top: 0.25rem;
+    color: var(--colorBrandForeground1);
+    font-size: 0.6875rem;
+  }
+
+  #search-results :global(.search-empty__head) {
+    padding: 0.5rem 0.75rem 0.25rem;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+  }
+
+  #search-filters :global(.search-chip) {
+    padding: 0.125rem 0.625rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: 999px;
+    background-color: transparent;
+    color: var(--colorNeutralForeground2);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    cursor: pointer;
+    transition:
+      background-color var(--durationFast) var(--curveEasyEase),
+      color var(--durationFast) var(--curveEasyEase),
+      border-color var(--durationFast) var(--curveEasyEase);
+  }
+
+  #search-filters :global(.search-chip:hover) {
+    background-color: var(--colorSubtleBackgroundHover);
+    color: var(--colorNeutralForeground1);
+  }
+
+  #search-filters :global(.search-chip[data-active='true']) {
+    border-color: transparent;
+    background-color: var(--colorBrandBackground2);
+    color: var(--colorBrandForeground1);
+    font-weight: var(--fontWeightSemibold);
+  }
+
+  .search-hints {
+    color: var(--colorNeutralForeground4);
+    font-size: 0.6875rem;
+  }
+
+  .search-hints :global(kbd) {
+    display: inline-block;
+    min-width: 1.125rem;
+    margin-inline-end: 0.1875rem;
+    padding: 0 0.25rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusSmall);
+    background-color: var(--colorNeutralBackground2);
+    color: var(--colorNeutralForeground3);
+    font-family: inherit;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+
+  /* 触摸设备上键位提示没有意义，直接收掉 */
+  @media (hover: none) and (pointer: coarse) {
+    .search-hints {
+      display: none;
+    }
   }
 </style>

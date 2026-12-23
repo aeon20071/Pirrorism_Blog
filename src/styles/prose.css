@@ -496,3 +496,98 @@
     color: var(--colorNeutralForeground1);
   }
 }
+
+/* ───────────── 图注 ─────────────
+ * 由 rehype-prose-extras 把「独占一段的图 + title」包成 figure。
+ * 图片自己的 margin 在 figure 里要收掉，否则图注会和图贴不上。
+ */
+.prose :where(figure.figure) {
+  margin: 2.25rem 0;
+}
+
+.prose :where(figure) :where(img) {
+  margin-block: 0;
+}
+
+.prose :where(figcaption) {
+  margin-top: 0.625rem;
+  padding-inline: 0.25rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ───────────── 站外链接 ─────────────
+ * 箭头用 CSS 画：正文里的外链一眼能看出「点了会离开站内」，
+ * 而且新标签页打开，读完还能回来。
+ */
+.prose :where(a.ext-link) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--colorBrandStroke1) 45%, transparent);
+}
+
+.prose :where(a.ext-link)::after {
+  content: '↗';
+  display: inline-block;
+  margin-left: 0.15em;
+  font-size: 0.78em;
+  line-height: 1;
+  color: var(--colorNeutralForeground4);
+  transform: translateY(-0.15em);
+  transition: color var(--durationFast) var(--curveEasyEase);
+}
+
+.prose :where(a.ext-link):hover {
+  text-decoration-color: var(--colorBrandStroke1);
+}
+
+.prose :where(a.ext-link):hover::after {
+  color: var(--colorBrandForeground1);
+}
+
+/* ───────────── 脚注（GFM） ─────────────
+ * remark-gfm 已经输出 <section data-footnotes><ol><li id="…">，
+ * 这里只补皮肤：一条细分隔线、正文小一号、回跳箭头低调一点。
+ */
+.prose :where(section[data-footnotes]) {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+  font-size: 0.875rem;
+  line-height: 1.625rem;
+  color: var(--colorNeutralForeground3);
+}
+
+.prose :where(section[data-footnotes] ol) {
+  padding-left: 1.25em;
+}
+
+.prose :where(section[data-footnotes] li) {
+  margin-block: 0.375rem;
+  padding-left: 0.25em;
+}
+
+.prose :where(section[data-footnotes] li::marker) {
+  color: var(--colorNeutralForeground4);
+  font-variant-numeric: tabular-nums;
+}
+
+.prose :where(sup a[data-footnote-ref]) {
+  margin-inline: 0.1em;
+  color: var(--colorBrandForeground1);
+  font-size: 0.72em;
+  text-decoration: none;
+}
+
+.prose :where(a[data-footnote-backref]) {
+  margin-left: 0.25em;
+  color: var(--colorNeutralForeground4);
+  text-decoration: none;
+}
+
+.prose :where(a[data-footnote-backref]):hover {
+  color: var(--colorBrandForeground1);
+}

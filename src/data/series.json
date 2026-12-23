@@ -1,0 +1,12 @@
+{
+  "fluent-redesign": {
+    "title": "把博客做成 Fluent 2 的样子",
+    "description": "八篇设计记录：从设计令牌、首页骨架、浮层材质，一路到评论区、启动器外壳和标识管线。每一篇都带着被推翻的那一版。",
+    "accent": "blue"
+  },
+  "slow-half-beat": {
+    "title": "慢半拍",
+    "description": "一个人说话的播客栏目：通勤、界面，和一些到最后也没下结论的念头。",
+    "accent": "lavender"
+  }
+}

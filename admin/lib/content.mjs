@@ -80,6 +80,10 @@ export function listPosts({ includeDraft = true } = {}) {
       description: String(data.description ?? ''),
       category: String(data.category ?? '未分类'),
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+      series: data.series ? String(data.series) : '',
+      seriesOrder: Number.isFinite(Number(data.seriesOrder)) && data.seriesOrder != null
+        ? Number(data.seriesOrder)
+        : null,
       cover: data.cover ? String(data.cover) : '',
       coverAlt: data.coverAlt ? String(data.coverAlt) : '',
       pubDate: iso(data.pubDate),
@@ -110,6 +114,8 @@ export function readPost(slug) {
       coverAlt: data.coverAlt ? String(data.coverAlt) : '',
       category: String(data.category ?? ''),
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+      series: data.series ? String(data.series) : '',
+      seriesOrder: data.seriesOrder == null ? '' : Number(data.seriesOrder),
       pubDate: iso(data.pubDate),
       updatedDate: iso(data.updatedDate),
       draft: data.draft === true,
@@ -144,6 +150,13 @@ export function serialize(fm, body) {
   if (fm.coverAlt) lines.push(`coverAlt: ${quote(fm.coverAlt)}`);
   lines.push(`category: ${quote(fm.category)}`);
   lines.push(`tags: ${flowList(fm.tags || [])}`);
+  /* 系列：不填就不写这两行，保持老文章的 diff 干净 */
+  if (fm.series) {
+    lines.push(`series: ${quote(fm.series)}`);
+    if (fm.seriesOrder !== '' && fm.seriesOrder != null) {
+      lines.push(`seriesOrder: ${Number(fm.seriesOrder)}`);
+    }
+  }
   lines.push(`pubDate: ${quote(fm.pubDate || new Date().toISOString().slice(0, 10))}`);
   if (fm.updatedDate) lines.push(`updatedDate: ${quote(fm.updatedDate)}`);
   // 默认值不写：draft 默认 false、toc 默认 true、attachments 默认空。
@@ -238,9 +251,24 @@ export function categoriesFromConfig() {
   return out;
 }
 
+/**
+ * 系列标题：前台读 src/data/series.json，后台只借用里面的 title 给下拉框显示中文名。
+ * 文件缺了或写坏了都不该让后台打不开，所以一律兜底成空对象。
+ */
+function readSeriesTitles() {
+  try {
+    const file = join(paths.root, 'src', 'data', 'series.json');
+    return JSON.parse(readFileSync(file, 'utf8')) || {};
+  } catch {
+    return {};
+  }
+}
+
 export function taxonomy(posts = listPosts()) {
   const byCategory = new Map();
   const byTag = new Map();
+  const bySeries = new Map();
+  const seriesTitles = readSeriesTitles();
   for (const p of posts) {
     const c = byCategory.get(p.category) || { name: p.category, count: 0, words: 0, drafts: 0 };
     c.count += 1;
@@ -252,6 +280,20 @@ export function taxonomy(posts = listPosts()) {
       t.count += 1;
       byTag.set(tag, t);
     }
+    if (p.series) {
+      const meta = seriesTitles[p.series] || {};
+      const s = bySeries.get(p.series) || {
+        slug: p.series,
+        title: meta.title || p.series,
+        count: 0,
+      };
+      s.count += 1;
+      bySeries.set(p.series, s);
+    }
+  }
+  /* series.json 里登记过、但还没有文章的系列也列出来：先在后台选好系列写第一篇 */
+  for (const [slug, meta] of Object.entries(seriesTitles)) {
+    if (!bySeries.has(slug)) bySeries.set(slug, { slug, title: meta.title || slug, count: 0 });
   }
   return {
     categories: categoriesFromConfig().map((c) => ({
@@ -259,5 +301,8 @@ export function taxonomy(posts = listPosts()) {
       ...(byCategory.get(c.name) || { count: 0, words: 0, drafts: 0 }),
     })),
     tags: [...byTag.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    series: [...bySeries.values()].sort(
+      (a, b) => b.count - a.count || a.title.localeCompare(b.title),
+    ),
   };
 }

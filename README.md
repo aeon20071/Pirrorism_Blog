@@ -327,6 +327,45 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - **相关阅读**：文章页页尾、前后篇之下、评论区之上，三张等宽卡。算法在 `src/lib/posts.ts` 的 `getRelated`：标签重合数 ×2 + 同分类 ×1 计分，取前 3；分数不足（新站只有几篇）就用时间补满，所以不会出现空位。
 - 两块都只吃构建时数据，没有额外请求。
 
+### 系列 / 专栏
+
+分类管「这是哪一类」，系列管「这几篇要按顺序读」。两者互不替代：一篇文章有自己的分类，也可以（可选地）属于一个系列。
+
+- **写在哪**：文章 frontmatter 加两行 `series: <slug>` 与 `seriesOrder: <正整数>`；系列的标题和一句话说明写在 `src/data/series.json`。slug 没登记也不报错，标题暂时用 slug 顶上 —— 允许先写文章、后补说明。
+- **排序**：`seriesOrder` 升序，没写序号的按发布时间接在末尾（`src/lib/posts.ts` 的 `bySeriesOrder`），所以一个系列里可以先只给想排前面的几篇编号。
+- **`/series/`**：两个系列并排，每张卡给系列名、说明、前 3 篇、总篇数、合计阅读时长、最后更新时间，底部一条「从第一篇开始」。
+- **`/series/<slug>/`**：竖向阅读路径。左侧一条细轨 + 圆点编号，第一篇的圆点用系列强调色，标题行有「从这里开始」/「最新一篇」两个小标；页尾挂其它系列的快捷入口。
+- **文章页**：页头分类药丸旁边加一枚空心徽标「系列 · 第 3/8 篇」（实心是分类、空心是系列，一眼区分归属），文末给整张系列卡 —— 系列名 + 进度条 + 全部篇目，当前那一篇高亮且不是链接。
+- **强调色**：系列在 `series.json` 里挑 `blue / lavender / pink / marigold / teal`，沿用分类页那套 `data-accent` 变量，浅深主题自动翻转。当前篇的底色用 `color-mix` 兑掉一半，深色模式下不会亮成「选中态」。
+- **后台**：文章编辑器多了「系列（专栏）」一张卡，下拉选归属（选项来自 `src/data/series.json` + 现有文章的聚合）、数字框填序号；留空就不写这两行，老文章保存后 diff 仍然只有一行。
+
+### 订阅页与订阅源
+
+`/subscribe/` 是「我有哪些源、分别收什么」的说明页，纯静态：
+
+- 七个源：全文 RSS（带封面与播客音频 `enclosure`）、五个分类源、评论源。每张卡给名称、说明、篇数、绝对地址、`复制地址`（`navigator.clipboard`，非 HTTPS 时退回 `execCommand`）。
+- 地址一律用 `Astro.site` 拼绝对路径，`SITE_URL` 一改全站跟着变。
+- 页脚加「系列 / 订阅」两个入口；sitemap 里 `/series/`、`/subscribe/` 与每个系列页都在。
+- 订阅源的生成逻辑在 `src/lib/feed.ts`，这一页只是列出来，不重复实现。
+
+### 离线与可安装（PWA）
+
+- **`public/sw.js`**：三条策略分开管 —— 页面导航 network-first（联网永远拿最新 HTML，断网退回上次读过的那一页，连那页都没有才给 `/offline/`）；`_astro / pagefind / media` 与图片字体音视频走 stale-while-revalidate（文件名带 hash，不存在新旧错配）；`/brand/*.json` 与 `/admin/` 完全不拦，前者是主题色、节日、界面风格的运行时配置，必须现取。
+- **不自动刷新**：`install` 里故意不 `skipWaiting`，新版本会等着；页面底部弹一条 Fluent InfoBar「有新版本可用」，点「刷新」才发 `SKIP_WAITING` 并 reload。首次安装时 `clients.claim()` 也触发 `controllerchange`，所以代码里用 `userAsked` 挡了一下，不会刷掉正在读的页面。
+- **安装入口**：`beforeinstallprompt` 存下来复用，点「稍后」记 30 天（`localStorage.pwa-install-later`），不反复问。
+- **`/offline/`**：一句话说明 + 哪些内容通常还能看 + 「重新加载」+ 回首页，监听了 `online` / `offline` 改提示文案。`noindex`，不进 sitemap；安装时预缓存的就是这一页。
+- 只在生产构建里注册（`import.meta.env.PROD`），dev 下不注册，免得 SW 把 HMR 搅乱。
+- 换版时改 `sw.js` 顶部的 `VERSION`，`activate` 会把旧缓存一起删掉。
+
+### 正文的阅读细节（图注 / 外链 / 脚注）
+
+`src/lib/rehype-prose-extras.mjs` 一个插件管两件事，挂在 `rehype-responsive-images` 之后（srcset 先补好，再包结构）：
+
+- **图注**：一张图独占一段时才包 `<figure><figcaption>`。图注优先取 `title`（`![alt](/x.png "图注")`）；没写 title 但 alt 长到 12 字以上，就用 alt 当可见图注，并给 `figcaption` 加 `aria-hidden` —— 读屏器只读 img 的 alt，不会把同一句话说两遍。短 alt（「风景」）不配图注。
+- **外链**：`http(s)://` 开头的链接自动补 `target="_blank"`、`rel="noopener noreferrer"`、`class="ext-link"`，箭头由 CSS 画（`a.ext-link::after`），不额外加节点；站内相对链接不动。
+- **脚注**：GFM 的 `<section data-footnotes>` 补皮肤 —— 一条细分隔线、正文小一号、`li::marker` 用弱化色、回跳箭头低调。内容侧直接写 `[^1]` 即可。
+- ⚠ 改了 rehype 插件后要删 `node_modules/.astro` 再构建，否则 Astro 会拿内容集合里缓存的渲染结果，看起来像「插件没生效」。
+
 ### 分类体系（固定五类）
 
 分类不是「从文章里聚合出什么就显示什么」，而是在 `src/config.ts` 的 `CATEGORIES` 里写死五类 —— 顺序、配色、图标、版式都在这里定，空分类也照样建页，用空状态说明这类要放什么。
@@ -355,6 +394,10 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - 看索引内容：`dist/pagefind/` 下是索引文件；`dist/pagefind/pagefind-entry.json` 记录了页面数。
 - 调试 UI：`src/components/SearchDialog.astro`。快捷键 `Ctrl/Cmd + K`。
 - 中文分词：Pagefind 1.6 的 extended 版用 ICU4X 分词，索引端和浏览器端（`Intl.Segmenter`）策略对齐，中文搜索可直接用。
+- **键盘**：`↑` / `↓` 循环选择（到头绕回），`Enter` 打开选中项（没选就打开第一条），`Esc` 关闭。输入法组合中的回车不算（`isComposing`），中文输入时不会误跳。
+- **分类过滤**：结果回来后在客户端按 `meta.category` 筛，出现过的分类才给 chip，带各自的条数；再点一次同一个 chip 取消。筛的是已取回的 24 条，不会为了筛分类再多打一次索引。
+- **空态**：没输入时列最近五篇（构建期算好，塞进 `<dialog data-suggestions>`），搜不到时同一份数据换个标题再列一遍 —— 不让人对着一句「没有找到」发呆。
+- 键位提示那条只在有指针/悬停的设备上显示（`@media (hover: none)` 里收掉），手机上不占地方。
 
 ### 音视频（Video.js 10）
 
@@ -831,10 +874,12 @@ Pirrorism_Blog/
 │   ├── brand/                站点标识（favicon 各尺寸 PNG + 白色标记）+ theme.json / festival.json / announcements.json（运行时，生成物）+ festival/（六张 Fluent Emoji 3D 图案）
 │   ├── favicon.ico           多尺寸图标（16–256）
 │   ├── site.webmanifest      Web App Manifest
+│   ├── sw.js                 service worker（页面 network-first / 资源 SWR / 离线页回落）
 │   └── media/                图片 / 音频 / 视频 / 附件
 └── src/
     ├── data/site.json        站点身份数据源（站名 / 作者 / 联系方式 / 主题色 / 页面开关 / 隐藏分类）
     ├── data/festivals.json   节日开关（enabled / mode / fixed / overrides），后台「节日」页写这份
+    ├── data/series.json      系列的中文名与一句话说明（frontmatter 里只写 slug）
     ├── config.ts             从 site.json 派生站点信息、导航、可见分类
     ├── content.config.ts     内容集合 schema
     ├── env.d.ts              自定义元素 + 环境变量类型
@@ -853,6 +898,8 @@ Pirrorism_Blog/
     │   ├── CategoryIcon.astro   五类图标（描边）
     │   ├── PageHero.astro / Reveal.astro / BackToTop.astro
     │   ├── AnnouncementCard.astro 首页顶部公告卡（取 /brand/announcements.json，只显示进行中的）
+    │   ├── SeriesCard.astro     文章末的系列卡（进度条 + 全部篇目 + 当前篇高亮）
+    │   ├── PwaBoot.astro        注册 service worker、更新 InfoBar、安装入口
     │   ├── FestivalMark.astro   首页右上角的节日图案（八种，运行时点亮一个）
     │   ├── FestivalWeather.astro canvas 天气物理层（雪堆积 / 手势剥离 / 雨水花）
     │   ├── SearchDialog.astro   Pagefind 搜索弹窗
@@ -873,6 +920,7 @@ Pirrorism_Blog/
     │   ├── feed.ts           RSS 公共层：XML 转义、站内地址绝对化、正文渲染、rssDocument()
     │   ├── images.ts         组件用的 srcset 生成（读媒体清单）
     │   ├── rehype-responsive-images.mjs  正文图片补 srcset / sizes / 宽高
+    │   ├── rehype-prose-extras.mjs       图注（figure/figcaption）、站外链接、脚注皮肤
     │   ├── generated/        媒体清单（构建产物，不入库）
     │   ├── url.ts            站内链接与资源路径（处理 base 和尾部斜杠）
     │   └── format.ts         日期格式化、阅读时长估算
@@ -882,6 +930,9 @@ Pirrorism_Blog/
     │   ├── posts/[...id].astro
     │   ├── categories/       分类总览 + 单分类
     │   ├── tags/             标签总览 + 单标签
+    │   ├── series/           系列总览 + 单个系列（按 seriesOrder 串成阅读路径）
+    │   ├── subscribe/index.astro 订阅说明页（全文 / 分类 / 评论共七个源）
+    │   ├── offline.astro     离线页（service worker 回落目标，noindex）
     │   ├── bookmarks/index.astro 收藏页（列表对所有人可见，只有本人能改）
     │   ├── about.astro
     │   ├── 404.astro

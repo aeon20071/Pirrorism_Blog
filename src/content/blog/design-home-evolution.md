@@ -5,6 +5,8 @@ cover: /media/images/cover-home.jpg
 coverAlt: Pirrorism Blog 首页浅色主题整屏，含六段分类带与首批文章卡片
 category: 设计
 tags: [Fluent 2, 首页设计, 信息架构, 响应式]
+series: fluent-redesign
+seriesOrder: 3
 pubDate: 2026-12-14
 updatedDate: 2026-12-21
 toc: true

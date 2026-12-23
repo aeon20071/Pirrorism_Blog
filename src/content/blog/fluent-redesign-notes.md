@@ -5,6 +5,8 @@ cover: /media/images/design-glass.jpg
 coverAlt: 浅色背景上的半透明圆角卡片与蓝色描边
 category: 设计
 tags: [Fluent 2, 界面设计, 重设计]
+series: fluent-redesign
+seriesOrder: 1
 pubDate: 2026-12-10
 attachments:
   - type: image

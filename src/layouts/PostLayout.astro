@@ -13,7 +13,7 @@
  */
 import { render } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
-import type { Post } from '@/lib/posts';
+import { getSeriesList, locateInSeries, type Post } from '@/lib/posts';
 import { asset, categoryUrl, postUrl, tagUrl, url } from '@/lib/url';
 import { COMMENTS, categorySlug, SITE } from '@/config';
 import { blogPostingLd, breadcrumbLd } from '@/lib/seo';
@@ -24,6 +24,7 @@ import PodcastDock from '@/components/media/PodcastDock.astro';
 import PostNav from '@/components/PostNav.astro';
 import PostTools from '@/components/PostTools.astro';
 import CommentSection from '@/components/CommentSection.astro';
+import SeriesCard from '@/components/SeriesCard.astro';
 
 interface Props {
   post: Post;
@@ -42,6 +43,7 @@ const {
   coverAlt,
   category,
   tags,
+  series,
   pubDate,
   updatedDate,
   toc,
@@ -52,6 +54,12 @@ const {
 const hasToc = toc && headings.some((h) => h.depth === 2 || h.depth === 3);
 /** 更新日期和发布同一天时不重复显示，省掉一行噪音。 */
 const showUpdated = Boolean(updatedDate) && toISODate(updatedDate!) !== toISODate(pubDate);
+
+/**
+ * 系列：frontmatter 里写了 series 才查（大多数文章不属于任何系列，
+ * 不该为一篇散篇去聚合全站）。查到就同时给页头的徽标和文末的系列卡用。
+ */
+const inSeries = series ? locateInSeries(await getSeriesList(), post) : undefined;
 
 /**
  * 播客文章：音频改走底部的悬浮播放条，不再内联在附件卡里。
@@ -122,6 +130,17 @@ const ld = [
               data-pagefind-meta="category"
               class="post-category">{category}</a
             >
+            {
+              inSeries && (
+                <a
+                  href={url(`series/${inSeries.series.slug}/`)}
+                  class="post-series-chip"
+                  data-accent={inSeries.series.accent}
+                >
+                  系列 · 第 {inSeries.index + 1}/{inSeries.series.posts.length} 篇
+                </a>
+              )
+            }
             <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
             <span class="post-meta__sep" aria-hidden="true">·</span>
             <span>{readingMinutes(post.body)} 分钟阅读</span>
@@ -247,6 +266,8 @@ const ld = [
       </article>
 
         <section class="post-foot mt-xxxl">
+          {inSeries && <SeriesCard series={inSeries.series} index={inSeries.index} />}
+
           <PostNav newer={newer} older={older} />
 
           {

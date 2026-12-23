@@ -6,8 +6,9 @@
  */
 import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
-import { VISIBLE_CATEGORIES, type CategoryDef, type MediaKind } from '@/config';
+import { VISIBLE_CATEGORIES, type Accent, type CategoryDef, type MediaKind } from '@/config';
 import { getHeat } from './heat';
+import seriesData from '@/data/series.json';
 
 export type Post = CollectionEntry<'blog'>;
 
@@ -168,4 +169,88 @@ export function groupByYear(posts: Post[]): { year: number; posts: Post[] }[] {
   return [...map.entries()]
     .sort((a, b) => b[0] - a[0])
     .map(([year, list]) => ({ year, posts: list }));
+}
+
+/* ─────────────────────────── 系列 / 专栏 ─────────────────────────── */
+
+/**
+ * 系列的展示信息。
+ *
+ * 标题和说明写在 src/data/series.json 里（一个系列只描述一次），
+ * 文章上只记 `series: <slug>`。slug 在 JSON 里没登记时不报错：
+ * 直接用 slug 当标题，页面照样渲染 —— 先写文章、后补说明是被允许的。
+ */
+export interface SeriesMeta {
+  slug: string;
+  title: string;
+  description: string;
+  accent: Accent;
+}
+
+export interface Series extends SeriesMeta {
+  /** 系列内的文章，按 seriesOrder 升序；没写的按发布时间接在后面 */
+  posts: Post[];
+}
+
+const SERIES_MAP = seriesData as Record<
+  string,
+  { title?: string; description?: string; accent?: Accent }
+>;
+
+export function seriesMeta(slug: string): SeriesMeta {
+  const raw = SERIES_MAP[slug];
+  return {
+    slug,
+    title: raw?.title || slug,
+    description: raw?.description || '',
+    accent: raw?.accent ?? 'blue',
+  };
+}
+
+/** 系列内排序：先按 seriesOrder，同一序号（或都没写）再按发布时间 */
+const bySeriesOrder = (a: Post, b: Post) => {
+  const orderA = a.data.seriesOrder ?? Number.POSITIVE_INFINITY;
+  const orderB = b.data.seriesOrder ?? Number.POSITIVE_INFINITY;
+  if (orderA !== orderB) return orderA - orderB;
+  return a.data.pubDate.valueOf() - b.data.pubDate.valueOf();
+};
+
+/**
+ * 全部系列，按「最近一篇更新的时间」倒序 —— 系列页的第一张卡永远是最新在写的那个。
+ * 只有一篇文章的系列不隐藏：作者可能就是想把单篇归到某个栏目下。
+ */
+export async function getSeriesList(): Promise<Series[]> {
+  const posts = await getPosts();
+  const map = new Map<string, Post[]>();
+  for (const post of posts) {
+    const slug = post.data.series;
+    if (!slug) continue;
+    const list = map.get(slug) ?? [];
+    list.push(post);
+    map.set(slug, list);
+  }
+  return [...map.entries()]
+    .map(([slug, list]) => ({ ...seriesMeta(slug), posts: [...list].sort(bySeriesOrder) }))
+    .sort(
+      (a, b) =>
+        b.posts[b.posts.length - 1]!.data.pubDate.valueOf() -
+        a.posts[a.posts.length - 1]!.data.pubDate.valueOf(),
+    );
+}
+
+/**
+ * 这篇文章属于哪个系列、排在系列里第几篇。
+ * 返回的 index 从 0 开始，页面显示时 +1。
+ */
+export function locateInSeries(
+  list: Series[],
+  post: Post,
+): { series: Series; index: number } | undefined {
+  const slug = post.data.series;
+  if (!slug) return undefined;
+  const series = list.find((item) => item.slug === slug);
+  if (!series) return undefined;
+  const index = series.posts.findIndex((item) => item.id === post.id);
+  if (index < 0) return undefined;
+  return { series, index };
 }
