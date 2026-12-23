@@ -166,6 +166,8 @@
   position: relative;
   overflow: hidden;
   margin: 2.5rem 0 0;
+  aspect-ratio: 16 / 9;
+  max-height: 32rem;
   border: 1px solid var(--colorNeutralStrokeSubtle);
   border-radius: var(--borderRadiusXLarge);
   background-color: var(--colorNeutralBackground3);
@@ -175,9 +177,19 @@
 .post-cover__img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
   transform: translate3d(0, 0, 0) scale(1.02);
   will-change: transform;
+}
+
+@media (max-width: 767px) {
+  .post-cover {
+    aspect-ratio: 4 / 3;
+    max-height: none;
+    margin-top: 1.75rem;
+  }
 }
 
 /* ───────────── 正文栅格 ───────────── */
@@ -628,3 +640,301 @@
     justify-content: center;
   }
 }
+
+/* ---------- 收藏说明卡（访客点「收藏」时弹） ---------- */
+
+.bm-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  max-width: none;
+  /* 全局 reset 把 margin 归零了，原生 dialog 的居中靠的正是 margin:auto */
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusXLarge);
+  background: transparent;
+  color: var(--colorNeutralForeground1);
+  box-shadow: var(--shadow64);
+  overflow: hidden;
+}
+
+.bm-dialog::backdrop {
+  background: var(--colorBackgroundOverlay);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.bm-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1.25rem;
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  background-image: var(--fluent-noise);
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+}
+
+.bm-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.bm-dialog__icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.bm-dialog__icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.bm-dialog__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.bm-dialog__text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--colorNeutralForeground2);
+}
+
+.bm-dialog__text kbd {
+  display: inline-block;
+  min-width: 1.375rem;
+  padding: 0 0.3125rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-bottom-width: 2px;
+  border-radius: var(--borderRadiusSmall);
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground1);
+  font-family: var(--fontFamilyNumeric);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 快捷键整组不折行，别让 Ctrl 和 D 分到两行 */
+.bm-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  white-space: nowrap;
+  margin: 0 0.125rem;
+}
+
+.bm-dialog__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--colorNeutralForeground3);
+}
+
+.bm-dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.bm-dialog__btn {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.bm-dialog__btn:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.bm-dialog__btn--primary {
+  border-color: transparent;
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand, #fff);
+}
+
+.bm-dialog__btn--primary:hover {
+  border-color: transparent;
+  background-color: var(--colorBrandBackgroundHover);
+}
+
+.bm-dialog__btn:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  /* 手机上两个按钮并排等宽：竖着堆会让「关闭」压住「系统分享」，
+     而这两件事是同级的（一个是原生面板，一个是关掉这个面板） */
+  .bm-dialog__foot {
+    gap: 0.375rem;
+  }
+  .bm-dialog__btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* ---------- 分享面板 ---------- */
+
+/* 比收藏说明卡宽一点：六个平台一行放得下，二维码出来也不挤 */
+.share-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+}
+
+.share-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.share-item:hover {
+  border-color: var(--colorNeutralStroke2);
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.share-item:active {
+  background-color: var(--colorSubtleBackgroundPressed);
+}
+
+.share-item:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+/* 平台色块：统一 2.5rem 圆角方块，里面只放一笔白图标 —— 和 Fluent 的
+   「品牌按钮」同一套做法：有底色、有内边距、字标另起一行小字 */
+.share-item__tile {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  color: #fff;
+  transition: transform var(--durationNormal) var(--curveDecelerateMid);
+}
+
+.share-item:hover .share-item__tile {
+  transform: translateY(-1px);
+}
+
+.share-item__tile svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.share-item__tile--wechat {
+  background-color: #07c160;
+}
+
+.share-item__tile--weibo {
+  background-color: #e6162d;
+}
+
+.share-item__tile--x {
+  background-color: #14171a;
+}
+
+.share-item__tile--telegram {
+  background-color: #2aabee;
+}
+
+.share-item__tile--douban {
+  background-color: #2e963d;
+}
+
+/* 复制不是哪个平台，用中性色，别和品牌色抢 */
+.share-item__tile--copy {
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+}
+
+.share-item__label {
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  color: var(--colorNeutralForeground2);
+  white-space: nowrap;
+}
+
+/* 二维码区：底色固定白，深色模式下也要能扫出来 */
+.share-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorNeutralBackground2);
+}
+
+.share-qr[hidden] {
+  display: none;
+}
+
+.share-qr__code {
+  width: 9.5rem;
+  height: 9.5rem;
+  padding: 0.5rem;
+  border-radius: var(--borderRadiusMedium);
+  background-color: #fff;
+}
+
+.share-qr__code svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.share-qr__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--colorNeutralForeground3);
+}
+
+@media (max-width: 520px) {
+  .share-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+}
+

@@ -1,0 +1,893 @@
+---
+/*
+  节日天气层：全站只有这一块画布。
+  雪 / 雨都在这里算：下落 → 撞到卡片上沿 → 堆成高度曲线 / 溅成水花，
+  上手横拖卡片会把接触区那一截雪按手势速度剥离成粒子（慢拖只有雪屑，快拖才是雪雾）。
+  画布 pointer-events: none，手势是从卡片本身接的。
+*/
+---
+<canvas class="festival-canvas" data-festival-canvas aria-hidden="true" hidden></canvas>
+
+<script>
+  interface Flake {
+    kind: 'flake';
+    x: number;
+    y: number;
+    vy: number;
+    r: number;
+    a: number;
+    sway: number;
+    drift: number;
+    phase: number;
+  }
+
+  interface Drop {
+    kind: 'drop';
+    x: number;
+    y: number;
+    vy: number;
+    len: number;
+    a: number;
+  }
+
+  /** 碎雪 / 雪雾 / 水珠 / 水花环：前三种受重力与空气阻力，水花环原地摊开 */
+  interface Debris {
+    kind: 'crumb' | 'mist' | 'water' | 'ripple';
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    g: number;
+    drag: number;
+    r: number;
+    a: number;
+    life: number;
+  }
+
+  type Particle = Flake | Drop | Debris;
+
+  interface Glint {
+    x: number;
+    t: number;
+  }
+
+  /** 一张卡片：profile 是按宽度分档的积雪高度（px），wet 是积水程度 */
+  interface Surface {
+    el: HTMLElement;
+    bucket: number;
+    profile: Float32Array;
+    wet: number;
+    glints: Glint[];
+    /** 卡片上圆角半径：雪只堆在两条圆角之间的直边上 */
+    radius: number;
+    rect?: { left: number; top: number; right: number; width: number };
+  }
+
+  interface DragState {
+    el: HTMLElement;
+    s: Surface;
+    id: number;
+    x0: number;
+    y0: number;
+    x: number;
+    t: number;
+    moved: boolean;
+    off: number;
+  }
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-festival-canvas]');
+  const ctx = canvas ? canvas.getContext('2d') : null;
+
+  if (canvas && ctx) {
+    const root = document.documentElement;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const rand = (a: number, b: number) => a + Math.random() * (b - a);
+    const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+
+    let W = 0;
+    let H = 0;
+    let dpr = 1;
+    let effect: 'snow' | 'rain' | null = null;
+    let raf = 0;
+    let prev = 0;
+    let clock = 0;
+
+    /* ───────────── 风：每几秒换一次方向与强度，雨丝角度、雪片横飘、雨量都跟着它 ───────────── */
+
+    const wind = { x: 0, target: 0, strength: 0.4, next: 2.5 };
+
+    /* 滚轮带起来的风蚀强度：滚得越快越大，之后几帧内衰减 */
+    let erode = 0;
+
+    /* ───────────── 粒子 ───────────── */
+
+    const parts: Particle[] = [];
+    const MAX_PARTS = 320;
+
+    const push = (p: Particle) => {
+      if (parts.length < MAX_PARTS) parts.push(p);
+    };
+
+    /* ───────────── 卡片表面：积雪曲线与积水 ───────────── */
+
+    const BUCKET = 6;
+    const SNOW_MAX = 9;
+    const RIPPLE_LIFE = 0.62;
+    const surfaces: Surface[] = [];
+
+    /* 读卡片的上圆角：雪只堆在两条圆角之间的直边上，圆角保持干净 */
+    const readRadius = (el: HTMLElement) => {
+      const raw = getComputedStyle(el).borderTopLeftRadius || '0px';
+      const value = parseFloat(raw);
+      if (!Number.isFinite(value)) return 0;
+      if (raw.trim().endsWith('%')) return (value / 100) * el.getBoundingClientRect().width;
+      return value;
+    };
+
+    const refreshSurfaces = () => {
+      const els = Array.from(document.querySelectorAll<HTMLElement>('[data-snow-surface]'));
+      for (let i = surfaces.length - 1; i >= 0; i -= 1) {
+        if (!els.includes(surfaces[i].el)) surfaces.splice(i, 1);
+      }
+      els.forEach((el) => {
+        let s = surfaces.find((x) => x.el === el);
+        const box = el.getBoundingClientRect();
+        const bucket = Math.max(6, Math.ceil(box.width / BUCKET));
+        if (!s) {
+          s = { el, bucket, profile: new Float32Array(bucket), wet: 0, glints: [], radius: readRadius(el) };
+          surfaces.push(s);
+        }
+        /* 卡宽变了（窗口缩放 / 断点切换）就按比例重采样，雪不会飞出去 */
+        if (s.bucket !== bucket) {
+          const next = new Float32Array(bucket);
+          const ratio = bucket / s.bucket;
+          for (let i = 0; i < bucket; i += 1) {
+            next[i] = s.profile[Math.min(s.bucket - 1, Math.floor(i / ratio))] ?? 0;
+          }
+          s.bucket = bucket;
+          s.profile = next;
+        }
+        s.rect = { left: box.left, top: box.top, right: box.right, width: box.width };
+      });
+    };
+
+    const snowTotal = (s: Surface) => {
+      let total = 0;
+      for (let i = 0; i < s.bucket; i += 1) total += s.profile[i];
+      return total;
+    };
+
+    /* 雪片撞上边线：以落点为中心按余弦权重铺开一小段，堆出来才是坡不是钉子 */
+    const deposit = (s: Surface, x: number) => {
+      const r = s.rect;
+      if (!r) return;
+      /* 手正在这张卡上刮雪时，新雪不再往同一段堆：不然刚刮完就被补平，看不出剥离 */
+      if (drag && drag.s === s && drag.moved) return;
+      const local = clamp(x - r.left, 0, r.width - 1);
+      /* 圆角上不积雪：落在圆角段的雪片直接滑掉 */
+      const rad = Math.min(Math.max(s.radius, 0), r.width * 0.22);
+      if (local < rad || local > r.width - rad) return;
+      const center = Math.round((local / r.width) * s.bucket);
+      const gain = rand(2.8, 4.2);
+      const radius = 5;
+      for (let k = -radius; k <= radius; k += 1) {
+        const i = center + k;
+        if (i < 0 || i >= s.bucket) continue;
+        const w = Math.cos((k / (radius + 1)) * (Math.PI / 2)) ** 2;
+        s.profile[i] = Math.min(SNOW_MAX, s.profile[i] + gain * w);
+      }
+    };
+
+    /* 雨打在边线上：溅几粒水珠，并在边上留一片湿痕 */
+    const splash = (s: Surface, x: number) => {
+      if (!s.rect) return;
+      const bursts = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < bursts; i += 1) {
+        push({
+          kind: 'water',
+          x: x + rand(-3, 3),
+          y: s.rect.top + rand(-1, 1),
+          vx: rand(-90, 90),
+          vy: -rand(50, 150),
+          g: 780,
+          drag: 1.1,
+          r: rand(0.7, 1.5),
+          a: rand(0.3, 0.55),
+          life: rand(0.35, 0.7),
+        });
+      }
+      s.wet = Math.min(1, s.wet + 0.55);
+      /* 水花环：贴着一层薄水膜摊开的一圈涟漪，比单纯几粒水珠更像「砸出来的」。
+         只给一部分落点配涟漪，否则边线上会规律地排一串同心圈，像画上去的。 */
+      if (Math.random() < 0.55) {
+        push({
+          kind: 'ripple',
+          x: x + rand(-1, 1),
+          y: s.rect.top + 0.4,
+          vx: 0,
+          vy: 0,
+          g: 0,
+          drag: 0,
+          r: rand(0.8, 1.3),
+          a: rand(0.2, 0.34),
+          life: RIPPLE_LIFE * rand(0.75, 1),
+        });
+      }
+      s.glints.push({ x, t: clock });
+      if (s.glints.length > 12) s.glints.shift();
+    };
+
+    const hitSurface = (x: number, yPrev: number, yNow: number) => {
+      for (let i = 0; i < surfaces.length; i += 1) {
+        const s = surfaces[i];
+        const r = s.rect;
+        if (!r || s.el.offsetParent === null) continue;
+        if (x < r.left + 1 || x > r.right - 1) continue;
+        if (yPrev <= r.top && yNow >= r.top) return s;
+      }
+      return null;
+    };
+
+    /* ───────────── 生成粒子 ───────────── */
+
+    const spawnFlake = (initial: boolean) => {
+      const depth = Math.random();
+      push({
+        kind: 'flake',
+        x: rand(-40, W + 40),
+        y: initial ? rand(-H, H) : rand(-70, -8),
+        vy: 52 + depth * 66 + wind.strength * 26,
+        sway: rand(6, 15),
+        drift: rand(0.5, 1.5),
+        phase: rand(0, Math.PI * 2),
+        r: 1.1 + depth * 2.3,
+        a: 0.32 + depth * 0.5,
+      });
+    };
+
+    const spawnDrop = (initial: boolean) => {
+      push({
+        kind: 'drop',
+        x: rand(-80, W + 80),
+        y: initial ? rand(-H, H) : rand(-140, -20),
+        vy: rand(540, 780),
+        len: rand(12, 26),
+        a: rand(0.16, 0.36),
+      });
+    };
+
+    /* ───────────── 横拖卡片：按手势速度剥雪 ───────────── */
+
+    let drag: DragState | null = null;
+
+    /* 接触区那一截雪 → 粒子；数量与初速都由手势速度决定 */
+    const strip = (s: Surface, clientX: number, vx: number, swept: number) => {
+      const r = s.rect;
+      if (!r) return;
+      const speed = clamp(Math.abs(vx) / 900, 0, 1);
+      const xLocal = clamp(clientX - r.left, 0, r.width);
+      const band = Math.max(11, swept * 0.8 + 9);
+      const from = xLocal - band;
+      const to = xLocal + band;
+      const stepX = r.width / s.bucket;
+      let removed = 0;
+      for (let i = 0; i < s.bucket; i += 1) {
+        const cx = (i + 0.5) * stepX;
+        if (cx < from || cx > to) continue;
+        const take = Math.min(s.profile[i], (0.5 + speed * 5.2) * (stepX / BUCKET));
+        s.profile[i] -= take;
+        removed += take;
+      }
+      if (removed < 0.04) return;
+
+      const crumbs = Math.round(clamp(removed * (0.6 + speed * 1.6), 1, 9));
+      for (let i = 0; i < crumbs; i += 1) {
+        push({
+          kind: 'crumb',
+          x: r.left + rand(Math.max(0, from), Math.min(r.width, to)),
+          y: r.top - rand(0, 3),
+          vx: vx * rand(0.05, 0.18) + rand(-34, 34),
+          vy: -rand(18, 60 + speed * 170),
+          g: rand(190, 340),
+          drag: rand(0.5, 1.5),
+          r: rand(0.7, 1.8),
+          a: 0.6,
+          life: rand(0.9, 1.9),
+        });
+      }
+      /* 快滑才有雪雾：慢拖只掉几粒雪屑，不然一动就糊一片 */
+      if (speed > 0.42) {
+        const mist = Math.round(clamp(removed * speed * 1.8, 1, 13));
+        for (let i = 0; i < mist; i += 1) {
+          push({
+            kind: 'mist',
+            x: r.left + rand(Math.max(0, from), Math.min(r.width, to)),
+            y: r.top - rand(0, 6),
+            vx: vx * rand(0.08, 0.24),
+            vy: -rand(8, 42),
+            g: 40,
+            drag: rand(1.6, 2.8),
+            r: rand(1.6, 3.8),
+            a: rand(0.14, 0.32),
+            life: rand(0.5, 1.1),
+          });
+        }
+      }
+    };
+
+    const onDown = (event: PointerEvent) => {
+      if (effect !== 'snow' || reduce.matches || event.button !== 0 || drag) return;
+      const el = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-snow-surface]') : null;
+      if (!el) return;
+      const s = surfaces.find((x) => x.el === el);
+      if (!s || !s.rect) return;
+      drag = {
+        el,
+        s,
+        id: event.pointerId,
+        x0: event.clientX,
+        y0: event.clientY,
+        x: event.clientX,
+        t: performance.now(),
+        moved: false,
+        off: 0,
+      };
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x0;
+      const dy = event.clientY - drag.y0;
+      if (!drag.moved) {
+        /* 先判方向：竖着划就留给页面滚动，别抢手势 */
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        drag.moved = true;
+        drag.el.style.transition = 'none';
+        drag.el.classList.add('is-skimming');
+      }
+      const now = performance.now();
+      const dt = Math.max(8, now - drag.t) / 1000;
+      const vx = (event.clientX - drag.x) / dt;
+      const swept = Math.abs(event.clientX - drag.x);
+      drag.x = event.clientX;
+      drag.t = now;
+
+      /* 卡片的橡皮筋位移：最多 22px，手指走 3px 才挪 1px */
+      drag.off = clamp(dx * 0.34, -22, 22);
+      drag.el.style.transform = `translate3d(${drag.off.toFixed(1)}px, 0, 0)`;
+
+      /* 只有手贴着雪脊（上沿 90px 内）才剥得掉雪；在卡片中段横划只是把它拖着晃 */
+      if (Math.abs(event.clientY - drag.s.rect!.top) < 90) {
+        strip(drag.s, event.clientX - drag.off, vx, swept);
+      }
+    };
+
+    const onUp = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const el = drag.el;
+      const moved = drag.moved;
+      el.classList.remove('is-skimming');
+      el.style.transition = 'transform 340ms cubic-bezier(0.2, 0.9, 0.2, 1)';
+      el.style.transform = '';
+      window.setTimeout(() => {
+        el.style.transition = '';
+      }, 360);
+      if (moved) {
+        /* 拖动结束时别顺带把文章点开 */
+        const swallow = (clickEvent: MouseEvent) => {
+          clickEvent.preventDefault();
+          clickEvent.stopPropagation();
+        };
+        el.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => el.removeEventListener('click', swallow, true), 420);
+      }
+      drag = null;
+    };
+
+    /* 天上要一直有货：落掉的、飘出屏幕的粒子每帧补回来，雪才会持续积 */
+    let snowTarget = 0;
+    let rainBase = 0;
+
+    const maintain = () => {
+      let flakes = 0;
+      let drops = 0;
+      for (const p of parts) {
+        if (p.kind === 'flake') flakes += 1;
+        else if (p.kind === 'drop') drops += 1;
+      }
+      if (effect === 'snow' && flakes < snowTarget) {
+        for (let i = 0; i < Math.min(5, snowTarget - flakes); i += 1) spawnFlake(false);
+      } else if (effect === 'rain') {
+        const target = Math.round(rainBase * (0.8 + wind.strength * 0.45));
+        if (drops < target) {
+          for (let i = 0; i < Math.min(6, target - drops); i += 1) spawnDrop(false);
+        }
+      }
+    };
+
+    /* ───────────── 每帧推进 ───────────── */
+
+    const step = (dt: number) => {
+      clock += dt;
+
+      if (clock > wind.next) {
+        wind.next = clock + rand(3.5, 7);
+        wind.target = rand(-1, 1);
+        wind.strength = rand(0.25, 1);
+      }
+      const windMax = effect === 'rain' ? 170 : 16;
+      wind.x += (wind.target * windMax * wind.strength - wind.x) * Math.min(1, dt * 1.4);
+
+      erode = Math.max(0, erode * Math.max(0, 1 - dt * 3.4));
+      const melt = dt * 0.05 + erode * dt * 3.2;
+
+      for (const s of surfaces) {
+        /* 雪没人再往上堆就慢慢塌下去；滚轮一快，整卡积雪按风蚀速度变薄 */
+        for (let i = 0; i < s.bucket; i += 1) {
+          if (s.profile[i] > 0) s.profile[i] = Math.max(0, s.profile[i] - melt);
+        }
+        s.wet = Math.max(0, s.wet - dt * 0.22);
+        while (s.glints.length && clock - s.glints[0].t > 1.1) s.glints.shift();
+      }
+
+      /* 滚轮翻页时雪被风卷走：从边线上抖落一层碎雪，读起来是「雪被吹散」而不是「被抹掉」 */
+      if (effect === 'snow' && erode > 0.3) {
+        const seen = surfaces.filter((s) => s.rect && s.rect.top > -80 && s.rect.top < H + 80 && snowTotal(s) > 1);
+        if (seen.length && Math.random() < Math.min(0.85, erode * dt * 10)) {
+          const s = seen[Math.floor(Math.random() * seen.length)];
+          const r = s.rect!;
+          const rad = Math.min(s.radius, r.width * 0.22);
+          push({
+            kind: 'crumb',
+            x: rand(r.left + rad + 2, r.right - rad - 2),
+            y: r.top - rand(0, 7),
+            vx: wind.x * rand(0.4, 1.4) + rand(-26, 26),
+            vy: -rand(4, 30),
+            g: rand(180, 300),
+            drag: rand(0.6, 1.4),
+            r: rand(0.6, 1.5),
+            a: 0.55,
+            life: rand(0.5, 1.2),
+          });
+        }
+      }
+
+      for (let i = parts.length - 1; i >= 0; i -= 1) {
+        const p = parts[i];
+        if (p.kind === 'flake') {
+          const prevY = p.y;
+          p.x += (wind.x + Math.sin(clock * p.drift + p.phase) * p.sway) * dt;
+          p.y += p.vy * dt;
+          const hit = hitSurface(p.x, prevY, p.y);
+          if (hit) {
+            deposit(hit, p.x);
+            parts.splice(i, 1);
+            continue;
+          }
+          if (p.y > H + 24 || p.x < -120 || p.x > W + 120) parts.splice(i, 1);
+        } else if (p.kind === 'drop') {
+          const prevY = p.y;
+          p.x += wind.x * dt;
+          p.y += p.vy * dt;
+          const hit = hitSurface(p.x, prevY, p.y);
+          if (hit) {
+            splash(hit, p.x);
+            parts.splice(i, 1);
+            continue;
+          }
+          if (p.y > H + 40 || p.x < -160 || p.x > W + 160) parts.splice(i, 1);
+        } else {
+          p.vy += p.g * dt;
+          p.vx *= Math.max(0, 1 - p.drag * dt);
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0 || p.y > H + 30) parts.splice(i, 1);
+        }
+      }
+    };
+
+    /* ───────────── 画 ───────────── */
+
+    const flakeSprite = (() => {
+      const size = 32;
+      const sprite = document.createElement('canvas');
+      sprite.width = size;
+      sprite.height = size;
+      const c = sprite.getContext('2d');
+      if (c) {
+        const g = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.5, 'rgba(255,255,255,0.92)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, size, size);
+      }
+      return sprite;
+    })();
+
+    /* 雪雾用一张软的径向贴图，比实心圆更像「一排雪沫飞起来」 */
+    const mistSprite = (r: number, g: number, b: number) => {
+      const size = 64;
+      const sprite = document.createElement('canvas');
+      sprite.width = size;
+      sprite.height = size;
+      const c = sprite.getContext('2d');
+      if (c) {
+        const grad = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, `rgba(${r},${g},${b},0.92)`);
+        grad.addColorStop(0.55, `rgba(${r},${g},${b},0.42)`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        c.fillStyle = grad;
+        c.fillRect(0, 0, size, size);
+      }
+      return sprite;
+    };
+    const mistDark = mistSprite(255, 255, 255);
+    const mistLight = mistSprite(186, 206, 226);
+
+    const drawSnowCap = (s: Surface, dark: boolean) => {
+      const r = s.rect;
+      if (!r || r.width < 60 || snowTotal(s) < 0.15) return;
+
+      /* 卡片是圆角矩形，雪只能堆在两条圆角之间那段直边上：
+         起点和终点都从圆角内侧算起，两端各用 10px 收成零高，绝不往圆角上包 */
+      const rad = Math.min(Math.max(s.radius, 0), r.width * 0.22);
+      const left = r.left + rad;
+      const right = r.right - rad;
+      if (right - left < 28) return;
+      const seed = (r.left + r.width) * 0.017;
+      const over = 4.2;
+
+      /* 按 x 在 profile 上线性取样（桶宽 6px），绘制步长与桶对齐 */
+      const sample = (xLocal: number) => {
+        const f = (xLocal / r.width) * s.bucket - 0.5;
+        const i = Math.floor(f);
+        const a = s.profile[clamp(i, 0, s.bucket - 1)];
+        const b = s.profile[clamp(i + 1, 0, s.bucket - 1)];
+        return a + (b - a) * (f - i);
+      };
+      const heightAt = (x: number) => {
+        const taper = Math.min(1, (x - left) / 10, (right - x) / 10);
+        if (taper <= 0) return 0;
+        const h = Math.min(SNOW_MAX, sample(x - r.left));
+        if (h <= 0.05) return 0;
+        const lump = 1 + 0.12 * Math.sin((x - left) * 0.13 + seed) + 0.05 * Math.sin((x - left) * 0.34 + seed * 2.3);
+        return Math.max(0.3, h * lump * taper);
+      };
+
+      /* 雪脊：只画上面那条起伏的脊线，两端落回边线，底部不描边 */
+      const crest = new Path2D();
+      crest.moveTo(left, r.top + over);
+      let px = left;
+      let py = r.top + over;
+      for (let x = left + 6; x <= right + 0.01; x += 6) {
+        const ny = r.top - heightAt(x);
+        crest.quadraticCurveTo(px, py, (px + x) / 2, (py + ny) / 2);
+        px = x;
+        py = ny;
+      }
+      crest.quadraticCurveTo(px, py, right, r.top + over);
+
+      /* 雪体：脊线 + 底部一条横线闭合 */
+      const body = new Path2D(crest);
+      body.lineTo(right, r.top + over + 1.2);
+      body.lineTo(left, r.top + over + 1.2);
+      body.closePath();
+
+      const grad = ctx.createLinearGradient(0, r.top - SNOW_MAX, 0, r.top + over);
+      if (dark) {
+        grad.addColorStop(0, 'rgba(246,251,255,0.98)');
+        grad.addColorStop(0.55, 'rgba(232,242,252,0.96)');
+        grad.addColorStop(0.86, 'rgba(198,216,236,0.9)');
+        grad.addColorStop(1, 'rgba(168,190,214,0.6)');
+      } else {
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(0.55, 'rgba(252,254,255,0.99)');
+        grad.addColorStop(0.86, 'rgba(226,236,248,0.98)');
+        grad.addColorStop(1, 'rgba(150,172,198,0.9)');
+      }
+      ctx.save();
+      ctx.shadowColor = dark ? 'rgba(0,0,0,0.55)' : 'rgba(26,44,68,0.42)';
+      ctx.shadowBlur = 4.2;
+      ctx.shadowOffsetY = 3;
+      ctx.fillStyle = grad;
+      ctx.fill(body);
+      ctx.restore();
+
+      /* 雪粒质感：剪进雪体里点一层细颗粒，静止时也能看出这是雪不是色块 */
+      ctx.save();
+      ctx.clip(body);
+      for (let k = 0; k < 24; k += 1) {
+        const gx = left + ((k * 71.7 + seed * 37) % Math.max(1, right - left));
+        const gy = r.top - ((k * 43.3 + seed * 19) % SNOW_MAX) * 0.86;
+        ctx.globalAlpha = dark ? 0.2 : 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(gx, gy, 0.5 + ((k * 13) % 3) * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      /* 脊线那道极淡的冷色边：白卡面上的雪靠它读出轮廓 */
+      ctx.save();
+      ctx.strokeStyle = dark ? 'rgba(176,202,228,0.55)' : 'rgba(104,132,164,0.42)';
+      ctx.lineWidth = 1;
+      ctx.stroke(crest);
+      ctx.restore();
+
+      /* 脊线内侧的高光：把坡度读成「有厚度的雪」而不是一条线 */
+      ctx.save();
+      ctx.translate(0, 1.7);
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke(crest);
+      ctx.restore();
+
+      /* 贴边的一层薄霜：同样只铺在直边上，圆角处留干净 */
+      const frost = ctx.createLinearGradient(0, r.top, 0, r.top + 12);
+      frost.addColorStop(0, dark ? 'rgba(226,238,250,0.34)' : 'rgba(255,255,255,0.55)');
+      frost.addColorStop(0.55, dark ? 'rgba(226,238,250,0.12)' : 'rgba(255,255,255,0.16)');
+      frost.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = frost;
+      ctx.fillRect(left, r.top, right - left, 12);
+    };
+
+    const drawWet = (s: Surface, dark: boolean) => {
+      const r = s.rect;
+      if (!r || s.wet < 0.02) return;
+      const wet = Math.min(1, s.wet);
+      const alpha = Math.min(0.42, wet * 0.36);
+
+      /* 积水膜：贴着上边线一层薄水，越积越厚，下缘化开 */
+      const film = 0.9 + wet * 2.6;
+      const grad = ctx.createLinearGradient(0, r.top, 0, r.top + film);
+      if (dark) {
+        grad.addColorStop(0, `rgba(208,228,255,${alpha * 0.95})`);
+        grad.addColorStop(0.55, `rgba(170,200,236,${alpha * 0.4})`);
+        grad.addColorStop(1, 'rgba(170,200,236,0)');
+      } else {
+        grad.addColorStop(0, `rgba(88,120,158,${alpha * 0.55})`);
+        grad.addColorStop(0.55, `rgba(120,150,186,${alpha * 0.28})`);
+        grad.addColorStop(1, 'rgba(120,150,186,0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(r.left + 1, r.top, r.width - 2, film);
+
+      /* 水面的一线高光：让它读成「有水」而不是「压了一条灰边」 */
+      ctx.strokeStyle = dark ? `rgba(232,244,255,${Math.min(0.62, wet * 0.6)})` : `rgba(255,255,255,${Math.min(0.8, wet * 0.7)})`;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(r.left + 2, r.top + 0.5);
+      ctx.lineTo(r.right - 2, r.top + 0.5);
+      ctx.stroke();
+
+      /* 反光：边线上的一段白光，位置跟着最近的水花走 */
+      s.glints.forEach((g) => {
+        const age = clamp((clock - g.t) / 1.1, 0, 1);
+        const a = (1 - age) * 0.5;
+        if (a <= 0.01) return;
+        const rad = 6 + age * 10;
+        const grad = ctx.createRadialGradient(g.x, r.top - 0.5, 0, g.x, r.top - 0.5, rad);
+        grad.addColorStop(0, `rgba(255,255,255,${a})`);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(g.x, r.top - 0.5, rad, rad * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+
+    const draw = () => {
+      const dark = root.classList.contains('dark');
+      ctx.clearRect(0, 0, W, H);
+
+      if (effect === 'snow') surfaces.forEach((s) => drawSnowCap(s, dark));
+      if (effect === 'rain') surfaces.forEach((s) => drawWet(s, dark));
+
+      for (const p of parts) {
+        if (p.kind === 'flake') {
+          const size = p.r * 4;
+          ctx.globalAlpha = p.a;
+          ctx.drawImage(flakeSprite, p.x - size / 2, p.y - size / 2, size, size);
+        } else if (p.kind === 'drop') {
+          ctx.globalAlpha = p.a;
+          ctx.strokeStyle = dark ? '#dfeaff' : '#3a5068';
+          ctx.lineWidth = p.len > 19 ? 1.15 : 0.8;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - wind.x * 0.028, p.y - p.len);
+          ctx.stroke();
+        } else if (p.kind === 'ripple') {
+          /* 水花环：一圈压扁的薄环往外摊开，越摊越淡 */
+          const grow = 1 - p.life / RIPPLE_LIFE;
+          const rx = 1.6 + grow * 4.2;
+          ctx.globalAlpha = (1 - grow) * p.a;
+          ctx.strokeStyle = dark ? '#e6f0ff' : '#4a6480';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, rx, rx * 0.34, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.kind === 'mist') {
+          const fade = clamp(p.life * 2.4, 0, 1);
+          const size = p.r * 7;
+          ctx.globalAlpha = Math.min(0.6, p.a * fade * 1.6);
+          ctx.drawImage(dark ? mistDark : mistLight, p.x - size / 2, p.y - size / 2, size, size);
+        } else {
+          const fade = clamp(p.life * 2.4, 0, 1);
+          ctx.globalAlpha = p.a * fade;
+          ctx.fillStyle = p.kind === 'water' ? (dark ? '#d9e6f7' : '#5a7288') : '#ffffff';
+          /* 白色碎雪在浅色卡面上会消失，用一点投影把它托出来 */
+          if (p.kind !== 'water') {
+            ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(72,102,132,0.45)';
+            ctx.shadowBlur = 2;
+            ctx.shadowOffsetY = 0.6;
+          }
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const frame = (time: number) => {
+      raf = requestAnimationFrame(frame);
+      if (!prev) prev = time;
+      const dt = Math.min(0.05, (time - prev) / 1000);
+      prev = time;
+      if (dt <= 0) return;
+      refreshSurfaces();
+      maintain();
+      step(dt);
+      draw();
+    };
+
+    const start = () => {
+      if (raf) return;
+      prev = 0;
+      raf = requestAnimationFrame(frame);
+    };
+
+    const stop = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      ctx.clearRect(0, 0, W, H);
+    };
+
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    /* 密度：窄屏减半；下雨时风力越大越密 */
+    const populate = () => {
+      parts.length = 0;
+      const wide = W < 640;
+      snowTarget = wide ? 50 : W < 1100 ? 84 : 116;
+      rainBase = wide ? 40 : W < 1100 ? 70 : 96;
+      if (effect === 'snow') {
+        for (let i = 0; i < snowTarget; i += 1) spawnFlake(true);
+      } else if (effect === 'rain') {
+        const n = Math.round(rainBase * (0.8 + wind.strength * 0.45));
+        for (let i = 0; i < n; i += 1) spawnDrop(true);
+      }
+    };
+
+    const setEffect = (next: string | null) => {
+      effect = next === 'snow' || next === 'rain' ? next : null;
+      if (!effect) {
+        erode = 0;
+        surfaces.forEach((s) => {
+          s.profile.fill(0);
+          s.wet = 0;
+          s.glints.length = 0;
+        });
+        stop();
+        canvas.hidden = true;
+        return;
+      }
+      if (reduce.matches) {
+        stop();
+        canvas.hidden = true;
+        return;
+      }
+      canvas.hidden = false;
+      resize();
+      refreshSurfaces();
+      populate();
+      start();
+    };
+
+    /* ───────────── 接线 ───────────── */
+
+    window.addEventListener('festival:weather', (event) => {
+      const detail = (event as CustomEvent<{ effect?: string | null }>).detail;
+      setEffect(detail?.effect ?? null);
+    });
+
+    /* 剥雪途中不许浏览器接管成「拖图片/拖链接」，否则手势会以 pointercancel 中断 */
+    window.addEventListener(
+      'dragstart',
+      (event) => {
+        if (drag) event.preventDefault();
+      },
+      true,
+    );
+
+    /*
+     * 滚轮翻页带起来的风：按「滚动速度」而不是「滚了多少」算风蚀——
+     * 慢慢滚（每秒不到 700px）一点雪都不掉，快速甩动才把整卡积雪吹散。
+     */
+    let wheelAt = 0;
+    window.addEventListener(
+      'wheel',
+      (event) => {
+        if (effect !== 'snow') return;
+        const now = performance.now();
+        const gap = Math.max(8, now - wheelAt);
+        wheelAt = now;
+        const speed = Math.min(6000, (Math.abs(event.deltaY) / gap) * 1000);
+        if (speed <= 550) return;
+        erode = Math.min(7, erode + Math.min(2.6, ((speed - 550) / 900) * 1.05));
+      },
+      { passive: true },
+    );
+
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+
+    window.addEventListener('resize', () => {
+      if (!effect) return;
+      resize();
+      refreshSurfaces();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!effect) return;
+      if (document.hidden) stop();
+      else start();
+    });
+
+    reduce.addEventListener('change', () => {
+      if (!effect) return;
+      if (reduce.matches) {
+        stop();
+        canvas.hidden = true;
+      } else {
+        canvas.hidden = false;
+        populate();
+        start();
+      }
+    });
+
+    /* 父脚本可能比本脚本更晚确定今天下什么，先按 dataset 兜一次 */
+    if (root.dataset.festivalEffect) setEffect(root.dataset.festivalEffect);
+
+    /* 调特效时用：?fx=debug 才挂，平时不占全局 */
+    if (new URLSearchParams(location.search).has('fx')) {
+      (window as unknown as Record<string, unknown>).__fx = {
+        surfaces,
+        parts,
+        get effect() {
+          return effect;
+        },
+        get snowTops() {
+          return surfaces.map((s) => [...s.profile].reduce((a, b) => a + b, 0));
+        },
+        get erode() {
+          return erode;
+        },
+      };
+    }
+  }
+</script>

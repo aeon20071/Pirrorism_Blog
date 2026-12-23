@@ -6,21 +6,26 @@
  * 再往下是「分区标题 + 卡片网格」。数据都来自 lib/posts，页面只负责摆。
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { CATEGORIES, SITE } from '@/config';
+import { VISIBLE_CATEGORIES, SITE } from '@/config';
 import { getPosts, getCategoryFeed, getTags, paginate } from '@/lib/posts';
 import { getHeat } from '@/lib/heat';
 import { url } from '@/lib/url';
 import PostList from '@/components/PostList.astro';
 import Pagination from '@/components/Pagination.astro';
 import PageHero from '@/components/PageHero.astro';
+import FestivalMark from '@/components/FestivalMark.astro';
 import CategoryIcon from '@/components/CategoryIcon.astro';
 import SortTabs from '@/components/SortTabs.astro';
+import AnnouncementCard from '@/components/AnnouncementCard.astro';
+import { personLd, websiteLd } from '@/lib/seo';
 
 const posts = await getPosts();
 const [first] = paginate(posts);
 const tags = await getTags();
 const feed = await getCategoryFeed();
 const heat = getHeat();
+/** 首页是站点身份的唯一入口：WebSite + Person 两份结构化数据 */
+const ld = [websiteLd(Astro.site ?? Astro.url), personLd(Astro.site ?? Astro.url)];
 
 /** 分类卡上的「最近更新」，空分类给一句占位 */
 const latestOf = (list: { data: { pubDate: Date } }[]) =>
@@ -32,12 +37,12 @@ const latestOf = (list: { data: { pubDate: Date } }[]) =>
     : '';
 ---
 
-<BaseLayout>
+<BaseLayout jsonLd={ld}>
   <div class="content-width page">
     <PageHero eyebrow="Welcome to" title={SITE.title} lead={SITE.tagline} plates>
       <ul class="hero__meta">
         <li><strong>{posts.length}</strong> 篇文章</li>
-        <li><strong>{CATEGORIES.length}</strong> 个分类</li>
+        <li><strong>{VISIBLE_CATEGORIES.length}</strong> 个分类</li>
         <li><strong>{tags.length}</strong> 个标签</li>
       </ul>
 
@@ -65,7 +70,11 @@ const latestOf = (list: { data: { pubDate: Date } }[]) =>
           搜索文章
         </button>
       </div>
+      <FestivalMark slot="ornament" />
     </PageHero>
+
+    {/* 置顶公告：写在后台「公告」里，时间一到自动撤下 */}
+    <AnnouncementCard />
 
     <section class="home-cats" aria-label="按分类浏览">
       <ul class="home-cats__bar">

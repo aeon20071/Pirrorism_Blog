@@ -241,6 +241,8 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
     device: Device;
     likes?: number;
     liked?: boolean;
+    /** 只有博主能置顶；公开接口已经按置顶排好序 */
+    pinned?: boolean;
     replies: CommentItem[];
   };
 
@@ -271,6 +273,26 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
     let total = 0;
     let challengeToken = '';
     let replyTarget: CommentItem | null = null;
+
+    /* ── 博主身份 ─────────────────────────────────────────────────────
+       Cookie 不按端口隔离：后台（4322）登录过，这里（4321）就带着同一个
+       会话。所以先问一次 /api/session，拿到 token 才渲染「置顶 / 删除」。
+       没登录就什么都不显示，访客看到的评论区和以前一样。 */
+    let ownerToken = '';
+    const ownerReady = fetch(`${api}/api/session`, {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const token = data && typeof data.token === 'string' ? data.token : '';
+        if (token) {
+          ownerToken = token;
+          root.dataset.owner = 'true';
+        }
+        return Boolean(ownerToken);
+      })
+      .catch(() => false);
 
     /* ── 本地记住身份，下次不用重填（只存在这台浏览器） ───────────────── */
     const IDENTITY_KEY = 'pir-comment-identity';
@@ -433,11 +455,28 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
       const showTag = c.isAdmin && c.name !== '博主';
 
       return `<div class="comment-meta">
-        <span class="comment-name">${escape(c.name)}${showTag ? '<span class="comment-tag">博主</span>' : ''}</span>
+        <span class="comment-name">${escape(c.name)}${showTag ? '<span class="comment-tag">博主</span>' : ''}${
+          c.pinned ? '<span class="comment-pin">置顶</span>' : ''
+        }</span>
         ${bits}
         <time class="comment-time" datetime="${escape(c.createdAt)}" title="${escape(fullTime(c.createdAt))}">${escape(relTime(c.createdAt))}</time>
       </div>`;
     };
+
+    /* 博主专属的两个动作：置顶只给顶层楼层，删除每层都能用（含楼中楼） */
+    const renderOwnerActions = (c: CommentItem, isReply: boolean) => `
+      ${
+        isReply
+          ? ''
+          : `<button
+              type="button"
+              class="comment-action comment-action--owner${c.pinned ? ' is-on' : ''}"
+              data-pin="${c.id}"
+              data-pinned="${c.pinned ? '1' : '0'}"
+              aria-pressed="${c.pinned ? 'true' : 'false'}"
+            >${c.pinned ? '取消置顶' : '置顶'}</button>`
+      }
+      <button type="button" class="comment-action comment-action--owner comment-action--danger" data-del="${c.id}">删除</button>`;
 
     const renderActions = (c: CommentItem, isReply: boolean) => `
       <div class="comment-actions">
@@ -457,10 +496,11 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
         <button type="button" class="comment-action" data-copy="${c.id}">复制链接</button>
         <button type="button" class="comment-action comment-action--report" data-report="${c.id}">举报</button>
         ${c.site ? `<a class="comment-action" href="${escape(c.site)}" target="_blank" rel="nofollow noopener noreferrer noopener">主页</a>` : ''}
+        ${ownerToken ? renderOwnerActions(c, isReply) : ''}
       </div>`;
 
     const renderComment = (c: CommentItem, isReply = false): string => `
-      <li class="comment${isReply ? ' comment--reply' : ''}" id="comment-${c.id}" data-comment-id="${c.id}">
+      <li class="comment${isReply ? ' comment--reply' : ''}${c.pinned ? ' is-pinned' : ''}" id="comment-${c.id}" data-comment-id="${c.id}">
         <div class="comment__main">
           ${avatarHtml(c.name, c.isAdmin)}
           <div class="comment__body">
@@ -516,6 +556,7 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
     const load = async (target = 1, { append = false } = {}) => {
       if (loading) return;
       loading = true;
+      await ownerReady;
       try {
         const res = await fetch(
           `${api}/api/comments?slug=${encodeURIComponent(slug)}&page=${target}&size=10`,
@@ -808,6 +849,92 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
           flash('网络不通，回复没发出去', 'error');
         } finally {
           submitReply.removeAttribute('disabled');
+        }
+        return;
+      }
+
+      /* ── 博主：置顶 / 删除 ───────────────────────────────────────────
+         都走 /api/owner/comments/:id，带凭据 cookie 和 X-Admin-Token。
+         没拿到 token 的访客根本看不到这两个按钮。 */
+      const pinBtn = target.closest<HTMLElement>('[data-pin]');
+      if (pinBtn) {
+        if (!ownerToken || pinBtn.dataset.busy) return;
+        const id = pinBtn.dataset.pin!;
+        const next = pinBtn.dataset.pinned !== '1';
+        pinBtn.dataset.busy = '1';
+        try {
+          const res = await fetch(`${api}/api/owner/comments/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json', 'x-admin-token': ownerToken },
+            body: JSON.stringify({ pinned: next }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || '置顶没成功');
+          flash(next ? '已置顶，排到最前面' : '已取消置顶');
+          await load(1);
+        } catch (err) {
+          flash((err as Error).message || '置顶没成功，稍后再试', 'error');
+        } finally {
+          delete pinBtn.dataset.busy;
+        }
+        return;
+      }
+
+      /* 删除：第一下只是「上膛」，按钮变红并倒数 3 秒；
+         3 秒内再点才真删，超时就自己复位 —— 手滑不会误删一条好评论。 */
+      const delBtn = target.closest<HTMLElement>('[data-del]');
+      if (delBtn) {
+        if (!ownerToken || delBtn.dataset.busy) return;
+        const id = delBtn.dataset.del!;
+        const replies =
+          delBtn.closest('.comment')?.querySelectorAll(':scope > .comment__replies > .comment').length ?? 0;
+        const label = replies ? `确认删除 · 含 ${replies} 条回复` : '确认删除';
+
+        if (delBtn.dataset.armed !== '1') {
+          delBtn.dataset.armed = '1';
+          delBtn.classList.add('is-armed');
+          let left = 3;
+          delBtn.textContent = `${label} · ${left}s`;
+          delBtn.dataset.interval = String(
+            window.setInterval(() => {
+              left -= 1;
+              if (left <= 0) return;
+              delBtn.textContent = `${label} · ${left}s`;
+            }, 1000),
+          );
+          delBtn.dataset.timer = String(
+            window.setTimeout(() => {
+              window.clearInterval(Number(delBtn.dataset.interval || 0));
+              delete delBtn.dataset.armed;
+              delBtn.classList.remove('is-armed');
+              delBtn.textContent = '删除';
+            }, 3000),
+          );
+          return;
+        }
+
+        window.clearTimeout(Number(delBtn.dataset.timer || 0));
+        window.clearInterval(Number(delBtn.dataset.interval || 0));
+        delete delBtn.dataset.armed;
+        delBtn.dataset.busy = '1';
+        delBtn.textContent = '删除中…';
+        try {
+          const res = await fetch(`${api}/api/owner/comments/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            credentials: 'include',
+            headers: { 'x-admin-token': ownerToken },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || '删除没成功');
+          flash(data.removed > 1 ? `已删除，连同 ${data.removed - 1} 条回复` : '已删除');
+          await load(1);
+        } catch (err) {
+          delBtn.classList.remove('is-armed');
+          delBtn.textContent = '删除';
+          flash((err as Error).message || '删除没成功，稍后再试', 'error');
+        } finally {
+          delete delBtn.dataset.busy;
         }
         return;
       }

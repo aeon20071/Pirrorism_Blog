@@ -12,7 +12,7 @@
  * 但那是一个 meta refresh 跳转页，不渲染内容，旧书签和外部链接不会 404。
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { CATEGORIES, MEDIA_LABEL, type CategoryDef } from '@/config';
+import { VISIBLE_CATEGORIES, MEDIA_LABEL, type CategoryDef } from '@/config';
 import type { Post } from '@/lib/posts';
 import { getCategoryFeed } from '@/lib/posts';
 import { categoryUrl, url } from '@/lib/url';
@@ -106,7 +106,7 @@ const href = categoryUrl(def.slug);
         )}
 
         <p class="cat-footnote">
-          共 {CATEGORIES.length} 个分类 · <a href={url('categories/')}>看看其他分类</a>
+          共 {VISIBLE_CATEGORIES.length} 个分类 · <a href={url('categories/')}>看看其他分类</a>
         </p>
       </div>
     </BaseLayout>

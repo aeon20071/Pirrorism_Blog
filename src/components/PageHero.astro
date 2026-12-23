@@ -52,4 +52,7 @@ const { eyebrow, title, lead, compact = false, plates = false, icon } = Astro.pr
       </div>
     )
   }
+
+  {/* 节日图案：命中节日时由运行时脚本点亮，平时整个容器 hidden */}
+  <slot name="ornament" />
 </section>

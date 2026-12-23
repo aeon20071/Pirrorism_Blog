@@ -1,0 +1,190 @@
+/**
+ * 节日主题的三种「会动的东西」：
+ *   1. 首页右上角的节日图案（.festival-mark）—— 微软 Fluent Emoji 3D 素材
+ *   2. 全站的雪 / 雨粒子层（.festival-fx）
+ *   3. 雪落在卡片上沿的积雪（.fx-snow-lip）与雨打出来的水花（.fx-splash）
+ *
+ * 只做接管，不做判断：今天是不是节日、下不下雪，全由 BaseLayout 里的运行时
+ * 脚本读完 /brand/festival.json 后决定，这里只负责长得像 Fluent 2。
+ * 动效都挂在 prefers-reduced-motion: no-preference 下，减弱动态时只有配色和图案。
+ * 所有粒子都在 pointer-events: none 的图层里，不挡点击、不压文字对比度。
+ */
+
+/* ───────────── 首页右上角图案 ───────────── */
+
+.festival-mark {
+  position: absolute;
+  z-index: 0;
+  top: clamp(0.75rem, 2.2vw, 1.75rem);
+  right: clamp(0.5rem, 2.4vw, 2.75rem);
+  width: clamp(8.5rem, 12vw, 11.5rem);
+  aspect-ratio: 1;
+  place-items: center;
+  display: none;
+  pointer-events: none;
+}
+
+/* 有节日才出场；没有就维持原来的三片亚克力板 */
+html[data-festival] .festival-mark {
+  display: grid;
+}
+
+.festival-mark[hidden] {
+  display: none;
+}
+
+/* 物件背后的一层品牌色光晕：把悬空的 3D 图标「坐」在画面里，不显得贴上去 */
+.festival-mark__glow {
+  position: absolute;
+  inset: 6%;
+  border-radius: var(--borderRadiusCircular);
+  background-image: radial-gradient(
+    circle at 50% 48%,
+    color-mix(in oklab, var(--colorBrandBackground) 22%, transparent),
+    color-mix(in oklab, var(--colorBrandBackground) 8%, transparent) 52%,
+    transparent 72%
+  );
+  filter: blur(26px);
+  opacity: 0.6;
+}
+
+.festival-mark__art {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* 两层投影：一层品牌色的环境光，一层中性的接地影，才像微软官方壁纸里那种悬浮物件 */
+  filter: drop-shadow(
+      0 22px 32px color-mix(in oklab, var(--colorBrandBackground) 30%, transparent)
+    )
+    drop-shadow(0 6px 12px rgb(0 0 0 / 0.16));
+}
+
+/* 原来那三片色板让位给节日图案，避免右上角两套装饰打架 */
+html[data-festival] .hero__plate {
+  opacity: 0;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .festival-mark {
+    animation: festival-mark-in 640ms var(--curveDecelerateMid) both;
+  }
+
+  .festival-mark__art {
+    animation: festival-mark-float 12s var(--curveEasyEase) infinite alternate;
+  }
+
+  .festival-mark__glow {
+    animation: festival-mark-breathe 9s var(--curveEasyEase) infinite alternate;
+  }
+}
+
+@keyframes festival-mark-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: var(--mark-opacity, 1);
+    transform: none;
+  }
+}
+
+@keyframes festival-mark-float {
+  from {
+    transform: translate3d(0, -6px, 0) rotate(-3deg);
+  }
+  to {
+    transform: translate3d(0, 6px, 0) rotate(3deg);
+  }
+}
+
+@keyframes festival-mark-breathe {
+  from {
+    opacity: 0.62;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* 平板：让一点位置给标题 */
+@media (max-width: 1179px) {
+  .festival-mark {
+    top: 0.75rem;
+    right: 0.5rem;
+    width: clamp(7.25rem, 16vw, 9.75rem);
+  }
+}
+
+/* 窄屏：物件缩小、贴右上，标题区本来就留了右侧空白，不压字 */
+@media (max-width: 767px) {
+  .festival-mark {
+    --mark-opacity: 0.94;
+    top: 0.5rem;
+    right: 0.25rem;
+    width: 7.25rem;
+  }
+
+  .festival-mark__glow {
+    filter: blur(16px);
+  }
+}
+
+@media (max-width: 380px) {
+  .festival-mark {
+    top: 0.375rem;
+    width: 6.5rem;
+  }
+}
+
+/* ───────────── 雪 / 雨：一块画布，粒子与积雪都在里面算 ───────────── */
+
+.festival-canvas {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.festival-canvas[hidden] {
+  display: none;
+}
+
+/*
+ * 横拖卡片才能剥雪，所以下雪时卡片只接管竖向滚动：
+ * 竖向仍走页面滚动，横向手势交给我们——慢拖是雪屑，快拖才是雪雾。
+ */
+html[data-festival-effect='snow'] [data-snow-surface] {
+  touch-action: pan-y;
+}
+
+[data-snow-surface].is-skimming {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/*
+ * 卡片里全是封面图，浏览器原生的「拖图片」会在按下移动后把指针事件抢走
+ * （pointercancel），剥雪刚起手就断。下雪时把这些图的原生拖拽关掉。
+ */
+html[data-festival-effect='snow'] [data-snow-surface] img,
+html[data-festival-effect='snow'] [data-snow-surface] a {
+  -webkit-user-drag: none;
+}
+
+html[data-festival-effect='snow'] [data-snow-surface] img {
+  user-drag: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festival-canvas {
+    display: none;
+  }
+}

@@ -1,29 +1,52 @@
 /**
  * 站点级配置。改标题、作者、导航、分类都在这里，不用翻组件。
+ *
+ * 会变的部分（站点名、作者、头像、联系方式、主题色、导航页面开关、
+ * 隐藏分类）存在 `src/data/site.json` 里，后台「个人」和「设置」页直接写那个
+ * 文件；这份 TS 只负责把它拼成组件要的形状，并守住类型。
+ * 这样后台不用拿正则去改源码，前台也不用多一层运行时请求。
  */
 import { url } from '@/lib/url';
+import siteData from './data/site.json';
+
+interface SiteProfile {
+  site: { title: string; tagline: string; description: string };
+  author: { name: string; avatar: string; bio: string; location: string };
+  contacts: { github: string; mail: string; douyin: string };
+  themeColor: string;
+  pages: { archive: boolean; bookmarks: boolean };
+  hiddenCategories: string[];
+}
+
+export const PROFILE = siteData as SiteProfile;
 
 export const SITE = {
-  title: 'Pirrorism Blog',
+  title: PROFILE.site.title,
   /** 首页副标题 */
-  tagline: '记录技术、折腾与一些没写完的想法',
-  description: 'Allen Lau 的个人博客 —— 基于 Astro + Tailwind CSS，视觉遵循 Fluent 2 Design System。',
-  author: 'Allen Lau',
+  tagline: PROFILE.site.tagline,
+  description: PROFILE.site.description,
+  author: PROFILE.author.name,
   lang: 'zh-CN',
+  /** 作者所在地，关于页与作者卡用 */
+  location: PROFILE.author.location,
   /** 顶栏头像（public 路径） */
-  avatar: '/media/images/avatar.jpg',
+  avatar: PROFILE.author.avatar,
   /** 头像悬浮卡上的一行自我介绍 */
-  authorBio: '在太原写代码，也写点别的。',
+  authorBio: PROFILE.author.bio,
+  /** 主题色：Fluent 品牌色阶由 src/lib/brand.ts 从这里推导 */
+  themeColor: PROFILE.themeColor,
   /** 社交链接，填了才显示 */
   links: {
-    github: 'https://github.com/aeon20071',
+    github: `https://github.com/${PROFILE.contacts.github.replace(/^@/, '')}`,
+    /** 头像卡上显示的是账号名，不是整条 URL */
+    githubHandle: PROFILE.contacts.github.replace(/^@/, ''),
     repo: 'https://github.com/aeon20071/Pirrorism_Blog',
-    mail: 'aeolian20071@foxmail.com',
+    mail: PROFILE.contacts.mail,
     /** 抖音号：只做展示与复制，没有稳定可用的主页链接 */
-    douyin: 'AllenLau777',
+    douyin: PROFILE.contacts.douyin,
     rss: '/rss.xml',
   },
-} as const;
+};
 
 export interface NavItem {
   label: string;
@@ -35,8 +58,8 @@ export const NAV: NavItem[] = [
   { label: '首页', href: url('') },
   { label: '分类', href: url('categories/') },
   { label: '标签', href: url('tags/') },
-  { label: '归档', href: url('archive/') },
-  { label: '收藏', href: url('bookmarks/') },
+  ...(PROFILE.pages.archive ? [{ label: '归档', href: url('archive/') }] : []),
+  ...(PROFILE.pages.bookmarks ? [{ label: '收藏', href: url('bookmarks/') }] : []),
   /* 「关于」不再进顶栏：头像浮层底部的「关于我」是唯一入口，省得两处重复 */
 ];
 
@@ -127,6 +150,16 @@ export const CATEGORIES: CategoryDef[] = [
     emptyNote: '这里放视频作品：封面取视频的 poster，点进去就能播放。',
   },
 ];
+
+/** 后台「分类」页可以隐藏某个分类：只是从前台导航/总览/列表里撤掉，文章还在 */
+export const HIDDEN_CATEGORIES: string[] = PROFILE.hiddenCategories;
+
+/** 前台可见的分类（顺序不变）。隐藏分类的文章仍会出现在首页、标签和归档里 */
+export const VISIBLE_CATEGORIES: CategoryDef[] = CATEGORIES.filter(
+  (item) => !HIDDEN_CATEGORIES.includes(item.name),
+);
+
+export const isHiddenCategory = (name: string): boolean => HIDDEN_CATEGORIES.includes(name);
 
 /** 按名字取分类定义 */
 export function getCategory(name: string): CategoryDef | undefined {

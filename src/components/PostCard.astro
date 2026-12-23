@@ -14,6 +14,7 @@ import { formatCount } from '@/lib/heat';
 import { categorySlug, MEDIA_LABEL } from '@/config';
 import { asset, categoryUrl, postUrl, tagUrl } from '@/lib/url';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
+import { responsiveImage } from '@/lib/images';
 
 interface Props {
   post: Post;
@@ -26,91 +27,98 @@ const { title, description, cover, coverAlt, category, tags, pubDate } = post.da
 const href = postUrl(post.id);
 /** 文章里夹带的音频 / 视频 / 图片，卡片右上角挂角标 */
 const mediaKinds = postKinds(post).filter((kind) => kind !== 'article');
+/** 封面按卡片实际占宽挑档：手机上满宽，三列时约三分之一 */
+const coverSet = responsiveImage(cover, '(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 32vw');
 ---
 
 <article
   data-reveal
-  class="group relative flex flex-col overflow-hidden rounded-2xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,transform,background-color] duration-200 ease-fluent hover:-translate-y-[3px] hover:bg-card-hover hover:shadow-8"
+  data-snow-surface
+  class="group relative flex flex-col rounded-2xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,transform,background-color] duration-200 ease-fluent hover:-translate-y-[3px] hover:bg-card-hover hover:shadow-8"
 >
-  {
-    cover && (
-      <div class="relative aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
-        <img
-          src={asset(cover)}
-          alt={coverAlt ?? ''}
-          loading="lazy"
-          decoding="async"
-          class="size-full object-cover transition-transform duration-300 ease-fluent group-hover:scale-[1.03]"
-        />
+  <div class="card-clip flex flex-1 flex-col overflow-hidden rounded-[inherit]">
+    {
+      cover && (
+        <div class="relative aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
+          <img
+            src={asset(cover)}
+            srcset={coverSet?.srcset}
+            sizes={coverSet?.sizes}
+            alt={coverAlt ?? ''}
+            loading="lazy"
+            decoding="async"
+            class="size-full object-cover transition-transform duration-300 ease-fluent group-hover:scale-[1.03]"
+          />
 
-        {mediaKinds.length > 0 && (
-          <ul class="card-badges">
-            {mediaKinds.map((kind) => (
-              <li class="card-badge">{MEDIA_LABEL[kind]}</li>
+          {mediaKinds.length > 0 && (
+            <ul class="card-badges">
+              {mediaKinds.map((kind) => (
+                <li class="card-badge">{MEDIA_LABEL[kind]}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )
+    }
+
+    <div class="flex flex-1 flex-col gap-s p-l">
+      <!-- 分类 + 日期 -->
+      <div class="flex flex-wrap items-center gap-s text-caption1 text-fg3">
+        <a
+          href={categoryUrl(categorySlug(category))}
+          class="relative z-10 rounded-md bg-brand-tint px-s py-xxs font-medium text-fg-brand no-underline transition-colors hover:bg-brand-tint-hover"
+        >
+          {category}
+        </a>
+        <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
+        <span aria-hidden="true">·</span>
+        <span>{readingMinutes(post.body)} 分钟阅读</span>
+        {
+          heat && heat.views > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span class="post-card__heat">{formatCount(heat.views)} 阅读</span>
+            </>
+          )
+        }
+        {
+          heat && heat.comments > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span class="post-card__heat">{heat.comments} 评论</span>
+            </>
+          )
+        }
+      </div>
+
+      <!-- 标题：拉伸链接 -->
+      <h3 class="text-title3 font-semibold text-fg1">
+        <a
+          href={href}
+          class="text-fg1 no-underline transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-fg-brand"
+        >
+          {title}
+        </a>
+      </h3>
+
+      <p class="line-clamp-2 text-body2 leading-relaxed text-fg2">{description}</p>
+
+      {
+        tags.length > 0 && (
+          <ul class="mt-auto flex flex-wrap gap-xs pt-s">
+            {tags.map((tag) => (
+              <li>
+                <a
+                  href={tagUrl(tag)}
+                  class="relative z-10 inline-block rounded-md border border-stroke-subtle px-s py-xxs text-caption1 text-fg3 no-underline transition-colors hover:border-stroke-brand hover:text-fg-brand"
+                >
+                  #{tag}
+                </a>
+              </li>
             ))}
           </ul>
-        )}
-      </div>
-    )
-  }
-
-  <div class="flex flex-1 flex-col gap-s p-l">
-    <!-- 分类 + 日期 -->
-    <div class="flex flex-wrap items-center gap-s text-caption1 text-fg3">
-      <a
-        href={categoryUrl(categorySlug(category))}
-        class="relative z-10 rounded-md bg-brand-tint px-s py-xxs font-medium text-fg-brand no-underline transition-colors hover:bg-brand-tint-hover"
-      >
-        {category}
-      </a>
-      <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
-      <span aria-hidden="true">·</span>
-      <span>{readingMinutes(post.body)} 分钟阅读</span>
-      {
-        heat && heat.views > 0 && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span class="post-card__heat">{formatCount(heat.views)} 阅读</span>
-          </>
-        )
-      }
-      {
-        heat && heat.comments > 0 && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span class="post-card__heat">{heat.comments} 评论</span>
-          </>
         )
       }
     </div>
-
-    <!-- 标题：拉伸链接 -->
-    <h3 class="text-title3 font-semibold text-fg1">
-      <a
-        href={href}
-        class="text-fg1 no-underline transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-fg-brand"
-      >
-        {title}
-      </a>
-    </h3>
-
-    <p class="line-clamp-2 text-body2 leading-relaxed text-fg2">{description}</p>
-
-    {
-      tags.length > 0 && (
-        <ul class="mt-auto flex flex-wrap gap-xs pt-s">
-          {tags.map((tag) => (
-            <li>
-              <a
-                href={tagUrl(tag)}
-                class="relative z-10 inline-block rounded-md border border-stroke-subtle px-s py-xxs text-caption1 text-fg3 no-underline transition-colors hover:border-stroke-brand hover:text-fg-brand"
-              >
-                #{tag}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )
-    }
   </div>
 </article>

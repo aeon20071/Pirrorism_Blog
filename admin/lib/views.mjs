@@ -151,8 +151,126 @@ export function dailyTotals(days = 30) {
   return out;
 }
 
+/* ------------------------------ 趋势 ------------------------------ */
+
+const DAY_MS = 86400000;
+const todayMs = () => new Date(`${dayKey()}T00:00:00Z`).getTime();
+const shiftDay = (ms, n) => dayKey(ms + n * DAY_MS);
+
+/** 全部文章的每日合计，只建一次给各个窗口复用 */
+function dayMap() {
+  const map = new Map();
+  for (const entry of Object.values(readViews().posts)) {
+    for (const [date, count] of Object.entries(entry.days)) {
+      map.set(date, (map.get(date) || 0) + count);
+    }
+  }
+  return map;
+}
+
+/** [from, to] 闭区间求和 */
+function sumRange(map, from, to) {
+  let sum = 0;
+  for (const [date, count] of map) if (date >= from && date <= to) sum += count;
+  return sum;
+}
+
+const RANGES = {
+  '30d': { label: '近 30 天', short: '30 天', days: 30, unit: 'day', prev: '前 30 天' },
+  quarter: { label: '近 90 天', short: '本季度', days: 90, unit: 'week', prev: '前 90 天' },
+  year: { label: '近 12 个月', short: '近一年', days: 365, unit: 'month', prev: '前一年' },
+};
+
+/**
+ * 趋势数据：按天 / 按周 / 按月分桶，并把「环比」「同比」一起算出来。
+ *
+ * 环比 = 紧挨着的上一个等长窗口；同比 = 去年同一段日期。
+ * 去年同期本来就没建站的话，`yoy` 是 0 而不是负增长 —— 前端据此显示「无记录」，
+ * 不硬算一个 -100%。
+ */
+export function trendReport(range = '30d') {
+  const conf = RANGES[range] || RANGES['30d'];
+  const map = dayMap();
+  const end = todayMs();
+  const points = [];
+  let currentFrom;
+  let prevFrom;
+
+  if (conf.unit === 'month') {
+    const now = new Date(end);
+    const firstOfMonth = (offset) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
+    const months = Array.from({ length: 12 }, (_, i) => firstOfMonth(i - 11));
+    for (const start of months) {
+      const key = start.toISOString().slice(0, 7);
+      const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+      const from = start.toISOString().slice(0, 10);
+      const to = dayKey(next.getTime() - DAY_MS);
+      points.push({
+        key,
+        label: `${start.getUTCMonth() + 1}月`,
+        full: key,
+        count: sumRange(map, from, to),
+      });
+    }
+    currentFrom = months[0].toISOString().slice(0, 10);
+    prevFrom = firstOfMonth(-23).toISOString().slice(0, 10);
+  } else {
+    const length = conf.days;
+    const step = conf.unit === 'week' ? 7 : 1;
+    for (let offset = length - step; offset >= 0; offset -= step) {
+      const fromMs = end - offset * DAY_MS;
+      const toMs = Math.min(end, fromMs + (step - 1) * DAY_MS);
+      const from = dayKey(fromMs);
+      const to = dayKey(toMs);
+      points.push({
+        key: from,
+        label: from.slice(5).replace('-', '/'),
+        full: step === 1 ? from : `${from} ~ ${to}`,
+        count: sumRange(map, from, to),
+      });
+    }
+    currentFrom = dayKey(end - (length - 1) * DAY_MS);
+    prevFrom = dayKey(end - (length * 2 - 1) * DAY_MS);
+  }
+
+  const prevTo = dayKey(new Date(`${currentFrom}T00:00:00Z`).getTime() - DAY_MS);
+  const current = sumRange(map, currentFrom, dayKey(end));
+  const prev = sumRange(map, prevFrom, prevTo);
+
+  // 同比：同一天往后退一年；2 月 29 日会落到 3 月 1 日，窗口长度基本不变
+  const lastYear = (date) => {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCFullYear(d.getUTCFullYear() - 1);
+    return dayKey(d.getTime());
+  };
+  const yoyFrom = lastYear(currentFrom);
+  const yoyTo = lastYear(dayKey(end));
+  const yoy = sumRange(map, yoyFrom, yoyTo);
+
+  const pct = (now, before) => (before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : null);
+
+  return {
+    range: RANGES[range] ? range : '30d',
+    label: conf.label,
+    unit: conf.unit,
+    days: conf.days,
+    points,
+    sums: {
+      current,
+      prev,
+      prevLabel: conf.prev,
+      yoy,
+      yoyLabel: '去年同期',
+      delta: pct(current, prev),
+      deltaYoy: pct(current, yoy),
+    },
+    spans: { from: currentFrom, to: dayKey(end), prevFrom, prevTo, yoyFrom, yoyTo },
+  };
+}
+
 /** 后台「数据」页要的全部指标 */
-export function viewsReport({ days = 30 } = {}) {
+export function viewsReport({ days = 30, range = '30d' } = {}) {
   const store = readViews();
   const daily = dailyTotals(days);
   const today = dayKey();
@@ -179,6 +297,7 @@ export function viewsReport({ days = 30 } = {}) {
       posts: posts.length,
       avg: posts.length ? Math.round(total / posts.length) : 0,
     },
+    trend: trendReport(range),
     daily,
     posts,
   };

@@ -1,5 +1,10 @@
 ---
-/** 列表分页导航。第 1 页回到列表首页，第 2 页起在 <base>/page/N/。 */
+/**
+ * 列表分页导航。第 1 页回到列表首页，第 2 页起在 <base>/page/N/。
+ *
+ * 右边那组「跳至 __ / 共 N 页」是渐进增强：没有 JS 时表单提交会变成
+ * 带 ?page=N 的 GET，跳不动，所以它默认隐藏、由组件脚本点亮。
+ */
 import { pageUrl } from '@/lib/url';
 
 interface Props {
@@ -11,55 +16,112 @@ interface Props {
 
 const { page, total, base = '' } = Astro.props;
 const pages = Array.from({ length: total }, (_, i) => i + 1);
+/** 留给脚本拼地址用：'/' 或 '/仓库名/'，和 url() 用的是同一个值 */
+const siteBase = import.meta.env.BASE_URL;
 ---
 
 {
   total > 1 && (
-    <nav aria-label="分页导航" class="mt-xxl flex items-center justify-center gap-xs">
-      {page > 1 ? (
-        <a
-          href={pageUrl(page - 1, base)}
-          class="rounded-md border border-stroke2 px-m py-xs text-body1 text-fg1 no-underline transition-colors hover:bg-subtle-hover"
-        >
-          上一页
-        </a>
-      ) : (
-        <span class="cursor-not-allowed rounded-md border border-stroke-subtle px-m py-xs text-body1 text-fg4">
-          上一页
-        </span>
-      )}
+    <nav aria-label="分页导航" class="pagination">
+      <div class="pagination__pages">
+        {page > 1 ? (
+          <a class="pagination__btn" href={pageUrl(page - 1, base)} rel="prev">
+            上一页
+          </a>
+        ) : (
+          <span class="pagination__btn is-disabled" aria-disabled="true">
+            上一页
+          </span>
+        )}
 
-      <ul class="flex items-center gap-xxs">
-        {pages.map((p) => (
-          <li>
-            <a
-              href={pageUrl(p, base)}
-              aria-current={p === page ? 'page' : undefined}
-              class:list={[
-                'grid size-9 place-items-center rounded-md text-body1 no-underline transition-colors',
-                p === page
-                  ? 'bg-brand font-semibold text-fg-on-brand'
-                  : 'text-fg2 hover:bg-subtle-hover',
-              ]}
-            >
-              {p}
-            </a>
-          </li>
-        ))}
-      </ul>
+        <ul class="pagination__nums">
+          {pages.map((p) => (
+            <li>
+              <a
+                class:list={['pagination__num', p === page && 'is-current']}
+                href={pageUrl(p, base)}
+                aria-current={p === page ? 'page' : undefined}
+                aria-label={`第 ${p} 页`}
+              >
+                {p}
+              </a>
+            </li>
+          ))}
+        </ul>
 
-      {page < total ? (
-        <a
-          href={pageUrl(page + 1, base)}
-          class="rounded-md border border-stroke2 px-m py-xs text-body1 text-fg1 no-underline transition-colors hover:bg-subtle-hover"
-        >
-          下一页
-        </a>
-      ) : (
-        <span class="cursor-not-allowed rounded-md border border-stroke-subtle px-m py-xs text-body1 text-fg4">
-          下一页
-        </span>
-      )}
+        {page < total ? (
+          <a class="pagination__btn" href={pageUrl(page + 1, base)} rel="next">
+            下一页
+          </a>
+        ) : (
+          <span class="pagination__btn is-disabled" aria-disabled="true">
+            下一页
+          </span>
+        )}
+      </div>
+
+      <form
+        class="pagination__jump"
+        data-page-jump
+        data-site-base={siteBase}
+        data-base={base}
+        data-total={total}
+        hidden
+      >
+        <label class="pagination__jump-label" for="page-jump">
+          跳至
+        </label>
+        <input
+          class="pagination__input"
+          id="page-jump"
+          name="page"
+          type="number"
+          min="1"
+          max={total}
+          step="1"
+          value={page}
+          inputmode="numeric"
+          autocomplete="off"
+          aria-label={`输入页码跳转，共 ${total} 页`}
+        />
+        <span class="pagination__unit">/ {total}</span>
+        <button class="pagination__go" type="submit">
+          跳转
+        </button>
+      </form>
     </nav>
   )
 }
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-page-jump]')) {
+    form.hidden = false;
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = form.querySelector<HTMLInputElement>('input[name="page"]');
+      if (!input) return;
+
+      const total = Number(form.dataset.total) || 1;
+      const wanted = Number.parseInt(input.value, 10);
+      if (!Number.isFinite(wanted)) {
+        input.focus();
+        input.select();
+        return;
+      }
+
+      // 越界不报错，直接收到两端 —— 分页控件不需要弹提示
+      const target = Math.min(Math.max(wanted, 1), total);
+      input.value = String(target);
+
+      // 和 src/lib/url.ts 的 pageUrl() 同一套规则
+      const rawBase = form.dataset.siteBase || '/';
+      const prefix = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+      const listBase = (form.dataset.base || '').replace(/^\/+|\/+$/g, '');
+      const root = listBase ? `${listBase}/` : '';
+      const href = target <= 1 ? `${prefix}${root}` : `${prefix}${root}page/${target}/`;
+
+      if (href !== `${location.pathname}`) location.assign(href);
+    });
+  }
+</script>

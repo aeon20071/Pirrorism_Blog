@@ -17,6 +17,9 @@
 const S = (paths, extra = '') =>
   `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${paths}</svg>`;
 
+/** 实心品牌标记（GitHub 这类图形是填充路径，描边版会糊成一团） */
+const SF = (paths, extra = '') => `<svg viewBox="0 0 20 20" fill="currentColor" stroke="none" ${extra}>${paths}</svg>`;
+
 const icons = {
   dashboard: S('<rect x="2.5" y="2.5" width="6" height="6" rx="1.4"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.4"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.4"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.4"/>'),
   post: S('<path d="M5 2.5h6.5L16 7v10.5H5z"/><path d="M11.5 2.5V7H16"/><path d="M7.5 10.5h6M7.5 13.5h4"/>'),
@@ -38,6 +41,7 @@ const icons = {
   trash: S('<path d="M4 6h12"/><path d="M7.4 6V4.4A1.4 1.4 0 0 1 8.8 3h2.4a1.4 1.4 0 0 1 1.4 1.4V6"/><path d="M5.6 6l.8 9.2A1.4 1.4 0 0 0 7.8 16.5h4.4a1.4 1.4 0 0 0 1.4-1.3L14.4 6"/>'),
   copy: S('<rect x="7" y="7" width="9.4" height="9.4" rx="1.4"/><path d="M12.6 7V4.8a1.4 1.4 0 0 0-1.4-1.4H4.8a1.4 1.4 0 0 0-1.4 1.4v6.4a1.4 1.4 0 0 0 1.4 1.4H7"/>'),
   eye: S('<path d="M2 10s3-5.4 8-5.4S18 10 18 10s-3 5.4-8 5.4S2 10 2 10z"/><circle cx="10" cy="10" r="2.2"/>'),
+  eyeOff: S('<path d="M6.8 5.4A9.4 9.4 0 0 1 10 4.6c5 0 8 5.4 8 5.4a15 15 0 0 1-2.5 3.2"/><path d="M4.8 6.8A14.4 14.4 0 0 0 2 10s3 5.4 8 5.4c1.2 0 2.3-.3 3.3-.8"/><path d="M8.4 8.4a2.2 2.2 0 0 0 3.1 3.1"/><path d="M3.4 3.4l13.2 13.2"/>'),
   save: S('<path d="M4.4 3.4h8.2l3 3v10.2H4.4z"/><path d="M7.2 3.4v4.4h5V3.4M7.4 16.6v-4.2h5.2v4.2"/>'),
   upload: S('<path d="M10 12.6V4"/><path d="M6.6 7.4L10 4l3.4 3.4"/><path d="M3.6 13.4v2A1.2 1.2 0 0 0 4.8 16.6h10.4a1.2 1.2 0 0 0 1.2-1.2v-2"/>'),
   download: S('<path d="M10 3.4v8.6"/><path d="M6.6 8.6L10 12l3.4-3.4"/><path d="M3.6 13.4v2A1.2 1.2 0 0 0 4.8 16.6h10.4a1.2 1.2 0 0 0 1.2-1.2v-2"/>'),
@@ -48,12 +52,19 @@ const icons = {
   folder: S('<path d="M2.8 5.2A1.2 1.2 0 0 1 4 4h3.4l1.4 1.8h7.2A1.2 1.2 0 0 1 17.2 7v7.8A1.2 1.2 0 0 1 16 16H4a1.2 1.2 0 0 1-1.2-1.2z"/>'),
   git: S('<circle cx="6" cy="5.4" r="1.9"/><circle cx="6" cy="14.6" r="1.9"/><circle cx="14" cy="9" r="1.9"/><path d="M6 7.3v5.4"/><path d="M6 8.6c0 2.6 8 1.4 8-2.4"/>'),
   play: S('<path d="M6.6 4.4l9 5.6-9 5.6z"/>'),
+  ghMark: SF('<g transform="scale(0.8333)"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></g>', 'aria-hidden="true"'),
+  mailBox: S('<rect x="2.6" y="4.8" width="14.8" height="10.4" rx="1.6"/><path d="M3.4 5.8L10 10.6l6.6-4.8"/>'),
+  douyinMark: S('<path d="M12.2 3v8.2a2.5 2.5 0 1 1-2.1-2.5"/><path d="M12.2 4.4c.7 1.5 1.9 2.3 3.5 2.5"/>'),
   file: S('<path d="M5 2.6h6.4L15.8 7v10.4H5z"/><path d="M11.4 2.6V7h4.4"/>'),
   chevron: S('<path d="M12.4 4.6L7 10l5.4 5.4"/>'),
   comment: S('<path d="M10 16.4c3.7 0 6.7-2.8 6.7-6.2S13.7 4 10 4 3.3 6.8 3.3 10.2c0 1.3.4 2.6 1.2 3.6l-.8 2.6 2.7-.7c1 .4 2.1.7 3.4.7z"/>'),
   reply: S('<path d="M7.8 5.4L3.4 9.4l4.4 4"/><path d="M3.8 9.4h7.4c2.8 0 4.8 2 4.8 4.4"/>'),
   shield: S('<path d="M10 3.2l6 2.2v4.4c0 3.3-2.4 5.8-6 7-3.6-1.2-6-3.7-6-7V5.4z"/><path d="M7.4 10l1.9 1.9 3.4-3.6"/>'),
   spinner: S('<path d="M10 3.2a6.8 6.8 0 1 0 6.8 6.8"/>'),
+  person: S('<circle cx="10" cy="6.4" r="3.1"/><path d="M3.9 16.4c.6-3.2 3-4.9 6.1-4.9s5.5 1.7 6.1 4.9"/>'),
+  sparkle: S('<path d="M8.6 2.6l1.5 3.9 3.9 1.5-3.9 1.5-1.5 3.9L7.1 9.5 3.2 8l3.9-1.5z"/><path d="M14.6 12.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
+  bell: S('<path d="M10 3.2a4.5 4.5 0 0 1 4.5 4.5c0 3.1 1.1 4.1 1.1 4.1H4.4s1.1-1 1.1-4.1A4.5 4.5 0 0 1 10 3.2z"/><path d="M8.4 15.1a1.7 1.7 0 0 0 3.2 0"/>'),
+
 };
 
 /* ============================== 工具 ============================== */
@@ -286,6 +297,73 @@ function confirmDialog({ title, body, confirmText = '确定', danger = false }) 
   });
 }
 
+/**
+ * 危险操作确认：确认按钮上有倒计时，倒计时走完才可点。
+ *
+ * confirmDialog 谁都能一秒点掉，删文章、删评论、批量删媒体都不该那么顺手。
+ * facts 是「将要删掉什么」的清单，写清楚对象名，别让人靠记忆确认。
+ */
+function dangerDialog({ title, body = '', facts = [], confirmText = '删除', seconds = 3 }) {
+  return new Promise((resolve) => {
+    const host = $('#dialog');
+    const list = facts.length
+      ? `<ul class="danger-list">${facts.slice(0, 8).map((f) => `<li>${esc(f)}</li>`).join('')}${
+          facts.length > 8 ? `<li class="danger-list__more">还有 ${facts.length - 8} 项</li>` : ''
+        }</ul>`
+      : '';
+    host.innerHTML = `<div class="dialog dialog--danger" role="dialog" aria-modal="true">
+      <div class="danger-banner">
+        <span class="danger-banner__icon">${icons.trash}</span>
+        <div>
+          <p class="danger-banner__title">${esc(title)}</p>
+          <p class="danger-banner__note">删除后无法撤销，也不会进回收站。</p>
+        </div>
+      </div>
+      ${body ? `<div class="dialog__body">${body}</div>` : ''}
+      ${list}
+      <div class="dialog__actions">
+        <button class="btn btn--secondary" data-act="cancel">取消</button>
+        <button class="btn btn--danger" data-act="ok" disabled>
+          <span data-ok-label>${esc(confirmText)}（${seconds}）</span>
+        </button>
+      </div>
+    </div>`;
+    host.hidden = false;
+    requestAnimationFrame(() => host.classList.add('is-open'));
+
+    const ok = $('[data-act="ok"]', host);
+    const label = $('[data-ok-label]', host);
+    let left = seconds;
+    const timer = setInterval(() => {
+      left -= 1;
+      if (left > 0) {
+        label.textContent = `${confirmText}（${left}）`;
+        return;
+      }
+      clearInterval(timer);
+      ok.disabled = false;
+      label.textContent = confirmText;
+      ok.focus();
+    }, 1000);
+
+    const close = (value) => {
+      clearInterval(timer);
+      host.classList.remove('is-open');
+      setTimeout(() => {
+        host.hidden = true;
+        host.innerHTML = '';
+      }, 200);
+      resolve(value);
+    };
+    host.onclick = (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'ok' && !ok.disabled) close(true);
+      else if (act === 'cancel' || e.target === host) close(false);
+    };
+    setTimeout(() => $('[data-act="cancel"]', host)?.focus(), 60);
+  });
+}
+
 function openDrawer({ title, body, foot = '' }) {
   const scrim = $('#scrim');
   const drawer = $('#drawer');
@@ -399,12 +477,15 @@ $('#login-form')?.addEventListener('submit', async (e) => {
 
 const NAV = [
   { id: 'dashboard', label: '仪表盘', icon: 'dashboard', href: '#/dashboard' },
+  { id: 'profile', label: '个人', icon: 'person', href: '#/profile' },
   { id: 'analytics', label: '数据', icon: 'eye', href: '#/analytics' },
   { id: 'posts', label: '文章', icon: 'post', href: '#/posts', badge: 'posts' },
   { id: 'comments', label: '评论', icon: 'comment', href: '#/comments', badge: 'comments' },
   { id: 'categories', label: '分类', icon: 'category', href: '#/categories' },
   { id: 'tags', label: '标签', icon: 'tag', href: '#/tags' },
   { id: 'media', label: '媒体库', icon: 'media', href: '#/media' },
+  { id: 'announcements', label: '公告', icon: 'bell', href: '#/announcements' },
+  { id: 'festivals', label: '节日', icon: 'sparkle', href: '#/festivals' },
   { id: 'publish', label: '构建与发布', icon: 'publish', href: '#/publish' },
   { id: 'settings', label: '设置', icon: 'settings', href: '#/settings' },
 ];
@@ -521,6 +602,7 @@ function setCrumbs(parts) {
 
 const routes = {
   dashboard: viewDashboard,
+  profile: viewProfile,
   analytics: viewAnalytics,
   posts: viewPosts,
   editor: viewEditor,
@@ -528,6 +610,8 @@ const routes = {
   comments: viewComments,
   tags: viewTags,
   media: viewMedia,
+  announcements: viewAnnouncements,
+  festivals: viewFestivals,
   publish: viewPublish,
   settings: viewSettings,
 };
@@ -627,8 +711,9 @@ async function loadTaxonomy(force = false) {
   if (!state.cache.taxonomy || force) {
     const res = await api.get('/api/taxonomy');
     state.cache.taxonomy = res.taxonomy;
+    state.cache.hiddenCategories = res.hiddenCategories || [];
   }
-  return state.cache.taxonomy;
+  return { ...state.cache.taxonomy, hiddenCategories: state.cache.hiddenCategories || [] };
 }
 
 /* ============================== 仪表盘 ============================== */
@@ -647,39 +732,36 @@ async function viewDashboard(route, root) {
       </div>
     </div>
     <div class="grid grid--4" id="stat-grid">${[0, 1, 2, 3].map(() => '<div class="card skeleton" style="height:104px"></div>').join('')}</div>
-    <div class="grid grid--sidebar">
-      <div class="stack">
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title">写作节奏</h2>
-            <span class="card__meta">按发布日期，最近 28 周</span>
-          </div>
-          <div id="heatmap"></div>
-        </section>
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title">最近编辑</h2>
-            <a class="btn btn--subtle btn--sm" href="#/posts">全部文章</a>
-          </div>
-          <div id="recent"></div>
-        </section>
-      </div>
-      <div class="stack">
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title">分类分布</h2>
-            <a class="btn btn--subtle btn--sm" href="#/categories">管理</a>
-          </div>
-          <div class="bars" id="cat-bars"></div>
-        </section>
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title">内容体检</h2>
-            <span class="card__meta" id="check-count"></span>
-          </div>
-          <div class="checks" id="checks"></div>
-        </section>
-      </div>
+    <div class="dash-grid">
+      <section class="card card--fill">
+        <div class="card__head">
+          <h2 class="card__title">写作节奏</h2>
+          <span class="card__meta">按发布日期，最近 28 周</span>
+        </div>
+        <div id="heatmap"></div>
+      </section>
+      <section class="card card--fill">
+        <div class="card__head">
+          <h2 class="card__title">分类分布</h2>
+          <a class="btn btn--subtle btn--sm" href="#/categories">管理</a>
+        </div>
+        <div class="bars bars--fill" id="cat-bars"></div>
+        <p class="card__foot" id="cat-foot"></p>
+      </section>
+      <section class="card card--fill">
+        <div class="card__head">
+          <h2 class="card__title">最近编辑</h2>
+          <a class="btn btn--subtle btn--sm" href="#/posts">全部文章</a>
+        </div>
+        <div id="recent"></div>
+      </section>
+      <section class="card card--fill">
+        <div class="card__head">
+          <h2 class="card__title">内容体检</h2>
+          <span class="card__meta" id="check-count"></span>
+        </div>
+        <div class="checks" id="checks"></div>
+      </section>
     </div>
   </div>`;
 
@@ -756,6 +838,13 @@ async function viewDashboard(route, root) {
     )
     .join('');
 
+  // 底部那行把等高多出来的空间用掉，顺带给一句能读的结论
+  const catTotal = stats.categories.reduce((n, c) => n + c.count, 0);
+  const topCat = [...stats.categories].sort((a, b) => b.count - a.count)[0];
+  $('#cat-foot').textContent = topCat
+    ? `共 ${catTotal} 篇 · 最多的是「${topCat.name}」${topCat.count} 篇 · 平均每类 ${Math.round(catTotal / stats.categories.length)} 篇`
+    : '还没有文章';
+
   $('#check-count').textContent = stats.checks.length ? `${stats.checks.length} 条待处理` : '没有发现问题';
   $('#checks').innerHTML =
     stats.checks
@@ -778,26 +867,315 @@ async function viewDashboard(route, root) {
   $('[data-build-quick]', root).addEventListener('click', () => (location.hash = '#/publish'));
 }
 
+/* ============================== 个人 ============================== */
+
+/**
+ * 「个人」页：改的是前台那张作者卡与头像。
+ *
+ * 头像、称呼、简介、联系方式都进 src/data/site.json，顶栏 AuthorCard、
+ * 关于页、页脚和 RSS 的作者字段共用同一份；这里不做影子副本，保存即落盘。
+ * 归档 / 收藏两个页面是本地生成的静态页，没有后端数据，所以这里只给开关
+ * 和真实统计，不假装能"管理收藏记录"（收藏是访客浏览器里的 localStorage）。
+ */
+async function viewProfile(route, root) {
+  setCrumbs(['后台', '个人']);
+  const [infoRes, stats, posts] = await Promise.all([
+    api.get('/api/info'),
+    loadStats(true),
+    loadPosts(true),
+  ]);
+  const profile = infoRes.profile;
+  const media = await loadMedia(true);
+  const images = media.items.filter((m) => m.kind === 'image');
+
+  const draft = {
+    name: profile.author.name,
+    bio: profile.author.bio,
+    location: profile.author.location,
+    avatar: profile.author.avatar,
+    github: profile.contacts.github,
+    mail: profile.contacts.mail,
+    douyin: profile.contacts.douyin,
+    pages: { ...profile.pages },
+  };
+
+  /* 归档统计：按发布年份分组，前台 /archive/ 就是按这个顺序排的 */
+  const byYear = new Map();
+  for (const p of posts) {
+    const year = String(p.pubDate || '').slice(0, 4) || '—';
+    byYear.set(year, (byYear.get(year) || 0) + 1);
+  }
+  const years = [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  const maxYear = Math.max(1, ...years.map(([, n]) => n));
+
+  const githubUrl = (handle) => `https://github.com/${String(handle || '').replace(/^@/, '')}`;
+
+  root.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">个人</h1>
+        <p class="page-lead">顶栏头像卡的来源。改完保存，前台构建一次就生效。</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--primary" id="pf-save">${icons.save}<span>保存</span></button>
+      </div>
+    </div>
+
+    <div class="grid grid--sidebar">
+      <div class="stack">
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">头像</h2><span class="card__meta">public/media</span></div>
+          <div class="pf-avatar">
+            <span class="pf-avatar__frame">
+              <img id="pf-avatar-img" src="${esc(draft.avatar)}" alt="当前头像" />
+            </span>
+            <div class="pf-avatar__body">
+              <p class="pf-avatar__path"><code id="pf-avatar-path">${esc(draft.avatar)}</code></p>
+              <div class="row" style="gap:8px">
+                <button class="btn btn--secondary btn--sm" id="pf-pick">${icons.media}<span>从媒体库选</span></button>
+                <button class="btn btn--subtle btn--sm" id="pf-upload">${icons.upload}<span>上传新图</span></button>
+              </div>
+              <p class="field__hint" style="margin-top:8px">建议正方形，256–512px。顶栏按 36px 显示，卡片里按 72px。</p>
+            </div>
+          </div>
+          <input type="file" accept="image/*" hidden id="pf-file" />
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">介绍</h2><span class="card__meta">author</span></div>
+          <label class="field">
+            <span class="field__label">称呼</span>
+            <input class="input" id="pf-name" maxlength="40" value="${esc(draft.name)}" />
+          </label>
+          <label class="field">
+            <span class="field__label">一句话简介</span>
+            <input class="input" id="pf-bio" maxlength="120" value="${esc(draft.bio)}" />
+            <span class="field__hint">头像卡名字下面那行，最多 120 字。</span>
+          </label>
+          <label class="field">
+            <span class="field__label">所在地</span>
+            <input class="input" id="pf-location" maxlength="20" value="${esc(draft.location)}" style="max-width:200px" />
+          </label>
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">联系方式</h2><span class="card__meta">头像浮层里的三行</span></div>
+          <label class="field">
+            <span class="field__label">GitHub</span>
+            <input class="input" id="pf-github" maxlength="120" value="${esc(draft.github)}" placeholder="账号或主页地址" />
+            <span class="field__hint">可以贴 <code>https://github.com/用户名</code>，只存用户名。</span>
+          </label>
+          <label class="field">
+            <span class="field__label">邮箱</span>
+            <input class="input" id="pf-mail" type="email" maxlength="120" value="${esc(draft.mail)}" />
+          </label>
+          <label class="field">
+            <span class="field__label">抖音</span>
+            <input class="input" id="pf-douyin" maxlength="40" value="${esc(draft.douyin)}" />
+            <span class="field__hint">只做展示和复制，不跳到站外。</span>
+          </label>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">前台风头像卡</h2><span class="card__meta">实时预览</span></div>
+          <div class="pf-preview">
+            <div class="pf-preview__head">
+              <img id="pf-preview-avatar" src="${esc(draft.avatar)}" alt="" />
+              <div>
+                <p class="pf-preview__name" id="pf-preview-name">${esc(draft.name)}</p>
+                <p class="pf-preview__bio" id="pf-preview-bio">${esc(draft.bio)}</p>
+              </div>
+            </div>
+            <ul class="pf-preview__links">
+              <li><span class="pf-preview__icon">${icons.ghMark}</span><span id="pf-preview-github">${esc(draft.github)}</span></li>
+              <li><span class="pf-preview__icon">${icons.mailBox}</span><span id="pf-preview-mail">${esc(draft.mail)}</span></li>
+              <li><span class="pf-preview__icon">${icons.douyinMark}</span><span id="pf-preview-douyin">${esc(draft.douyin)}</span></li>
+            </ul>
+            <p class="pf-preview__more">关于我 <span aria-hidden="true">→</span></p>
+          </div>
+          <p class="field__hint" style="margin-top:10px">图标后面直接跟账号，不加「GitHub：」这类标签 —— 图标本身就是标签。</p>
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">站点页面</h2><span class="card__meta">导航里的入口</span></div>
+          <label class="switch">
+            <input type="checkbox" id="pf-page-archive" ${draft.pages.archive ? 'checked' : ''} />
+            <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+            <span class="switch__text"><b>归档</b><span>/archive/ · 按年份列出全部文章</span></span>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="pf-page-bookmarks" ${draft.pages.bookmarks ? 'checked' : ''} />
+            <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+            <span class="switch__text"><b>收藏</b><span>/bookmarks/ · 访客自己存在浏览器里的清单</span></span>
+          </label>
+          <p class="field__hint" style="margin-top:10px">关掉只是把入口从顶栏和抽屉里撤下，页面本身还在，旧链接不会 404。</p>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2 class="card__title">归档</h2>
+            <a class="btn btn--subtle btn--sm" href="/archive/" target="_blank" rel="noreferrer">${icons.external}<span>看归档页</span></a>
+          </div>
+          <div class="bars">
+            ${
+              years.length
+                ? years
+                    .map(
+                      ([year, n]) => `<div class="bar">
+                <span class="bar__name">${esc(year)}</span>
+                <span class="bar__track"><span class="bar__fill" data-w="${(n / maxYear).toFixed(3)}"></span></span>
+                <span class="bar__value">${n}</span>
+              </div>`,
+                    )
+                    .join('')
+                : '<div class="empty">还没有文章</div>'
+            }
+          </div>
+          <p class="field__hint" style="margin-top:10px">归档页由构建时生成，新增文章后重新构建即可；共 ${fmtNum(posts.length)} 篇。</p>
+        </section>
+      </div>
+    </div>`;
+
+  requestAnimationFrame(() => {
+    $$('.bar__fill', root).forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`));
+  });
+
+  /* ---------------- 预览同步 ---------------- */
+  const syncPreview = () => {
+    draft.name = $('#pf-name').value.trim();
+    draft.bio = $('#pf-bio').value.trim();
+    draft.github = $('#pf-github').value.trim();
+    draft.mail = $('#pf-mail').value.trim();
+    draft.douyin = $('#pf-douyin').value.trim();
+    $('#pf-preview-name').textContent = draft.name || '未命名';
+    $('#pf-preview-bio').textContent = draft.bio || '还没有简介';
+    $('#pf-preview-github').textContent = draft.github || '未填写';
+    $('#pf-preview-mail').textContent = draft.mail || '未填写';
+    $('#pf-preview-douyin').textContent = draft.douyin || '未填写';
+  };
+
+  ['#pf-name', '#pf-bio', '#pf-github', '#pf-mail', '#pf-douyin'].forEach((sel) =>
+    $(sel).addEventListener('input', syncPreview),
+  );
+
+  const setAvatar = (path) => {
+    draft.avatar = path;
+    $('#pf-avatar-img').src = path;
+    $('#pf-preview-avatar').src = path;
+    $('#pf-avatar-path').textContent = path;
+  };
+
+  /* ---------------- 从媒体库选 ---------------- */
+  $('#pf-pick').addEventListener('click', () => {
+    const drawer = openDrawer({
+      title: '选一张头像',
+      body: `<p class="page-lead" style="margin-bottom:12px">媒体库里 ${images.length} 张图片，点一张就用它。</p>
+        <div class="pf-picker">
+          ${
+            images.length
+              ? images
+                  .map(
+                    (m) => `<button type="button" class="pf-picker__item${m.path === draft.avatar ? ' is-active' : ''}" data-pick-avatar="${esc(m.path)}">
+                      <img src="${esc(m.path)}" alt="" loading="lazy" />
+                      <span>${esc(m.name)}</span>
+                    </button>`,
+                  )
+                  .join('')
+              : '<div class="empty">媒体库里还没有图片，先用「上传新图」。</div>'
+          }
+        </div>`,
+    });
+    drawer.el.querySelectorAll('[data-pick-avatar]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        setAvatar(btn.dataset.pickAvatar);
+        drawer.close();
+        toast('头像已选中，记得保存');
+      }),
+    );
+  });
+
+  /* ---------------- 上传新头像 ---------------- */
+  $('#pf-upload').addEventListener('click', () => $('#pf-file').click());
+  $('#pf-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    try {
+      const res = await api.upload([file]);
+      const saved = res.uploaded[0];
+      if (saved) {
+        setAvatar(saved.path);
+        state.cache.media = null;
+        toast('已上传，记得保存');
+      }
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  /* ---------------- 保存 ---------------- */
+  $('#pf-save').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    syncPreview();
+    btn.disabled = true;
+    try {
+      await api.put('/api/profile', {
+        author: {
+          name: draft.name,
+          bio: draft.bio,
+          location: $('#pf-location').value.trim(),
+          avatar: draft.avatar,
+        },
+        contacts: { github: draft.github, mail: draft.mail, douyin: draft.douyin },
+        pages: {
+          archive: $('#pf-page-archive').checked,
+          bookmarks: $('#pf-page-bookmarks').checked,
+        },
+      });
+      toast('已保存，重新构建后前台生效');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // 归档年份条要等布局完成才能量到宽度，这里补一帧
+  requestAnimationFrame(() => {
+    $$('.bar__fill', root).forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`));
+  });
+}
+
 /* ============================== 数据（阅读量） ============================== */
 
 /** 近 30 天曲线：手写 SVG，不引图表库 */
-function trendSvg(daily) {
-  const W = 720;
-  const H = 200;
-  const padL = 10;
-  const padR = 10;
-  const padT = 16;
-  const padB = 28;
-  const rawMax = Math.max(1, ...daily.map((d) => d.count));
-  // 5 条水平网格线，所以上界取 4 的倍数，刻度才都是整数（4/3/2/1/0）
+/* ============================== 数据（阅读量） ============================== */
+
+/**
+ * 折线：手写 SVG，不引图表库。
+ *
+ * points: [{ label, full, count }]，label 画在 X 轴（日 / 周 / 月三种粒度都吃得下），
+ * full 只进 <title>，鼠标悬停看完整日期。
+ */
+function trendSvg(points, { title = '阅读趋势' } = {}) {
+  const W = 760;
+  const H = 208;
+  const padL = 12;
+  const padR = 12;
+  const padT = 18;
+  const padB = 30;
+  const rawMax = Math.max(1, ...points.map((d) => d.count));
+  // 5 条水平网格线，所以上界取 4 的倍数，刻度才都是整数
   const max = Math.max(4, Math.ceil(rawMax / 4) * 4);
-  const step = daily.length > 1 ? (W - padL - padR) / (daily.length - 1) : 0;
+  const step = points.length > 1 ? (W - padL - padR) / (points.length - 1) : 0;
   const x = (i) => padL + i * step;
   const y = (v) => H - padB - (v / max) * (H - padT - padB);
 
-  const pts = daily.map((d, i) => [x(i), y(d.count)]);
+  const pts = points.map((d, i) => [x(i), y(d.count)]);
   const line = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
-  const area = `${line} L${x(daily.length - 1).toFixed(1)},${H - padB} L${padL},${H - padB} Z`;
+  const area = `${line} L${x(points.length - 1).toFixed(1)},${H - padB} L${padL},${H - padB} Z`;
 
   const grid = [0, 0.25, 0.5, 0.75, 1]
     .map((r) => {
@@ -808,18 +1186,24 @@ function trendSvg(daily) {
     })
     .join('');
 
-  const labelEvery = Math.max(1, Math.floor(daily.length / 5));
-  const labels = daily
-    .map((d, i) => (i % labelEvery === 0 || i === daily.length - 1
-      ? `<text class="trend__tick trend__tick--x" x="${x(i).toFixed(1)}" y="${H - 8}">${d.date.slice(5)}</text>`
-      : ''))
+  /* 标签密度：最多留 7 个，避免「季/年」视图挤成一团 */
+  const every = Math.max(1, Math.ceil(points.length / 7));
+  const labels = points
+    .map((d, i) =>
+      i % every === 0 || i === points.length - 1
+        ? `<text class="trend__tick trend__tick--x" x="${x(i).toFixed(1)}" y="${H - 9}">${esc(d.label)}</text>`
+        : '',
+    )
     .join('');
 
   const dots = pts
-    .map(([px, py], i) => `<circle class="trend__dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.4"><title>${daily[i].date} · ${daily[i].count}</title></circle>`)
+    .map(
+      ([px, py], i) =>
+        `<circle class="trend__dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.4"><title>${esc(points[i].full || points[i].label)} · ${points[i].count}</title></circle>`,
+    )
     .join('');
 
-  return `<svg class="trend__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="近 ${daily.length} 天阅读趋势">
+  return `<svg class="trend__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
     <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" style="stop-color:var(--colorBrandBackground);stop-opacity:.24" />
       <stop offset="100%" style="stop-color:var(--colorBrandBackground);stop-opacity:0" />
@@ -834,6 +1218,8 @@ function trendSvg(daily) {
 
 async function viewAnalytics(route, root) {
   setCrumbs(['后台', '数据']);
+  let range = route.params.get('range') || '30d';
+
   root.innerHTML = `<div class="stack">
     <div class="page-head">
       <div>
@@ -846,13 +1232,24 @@ async function viewAnalytics(route, root) {
       </div>
     </div>
     <div class="grid grid--4" id="an-grid">${[0, 1, 2, 3].map(() => '<div class="card skeleton" style="height:104px"></div>').join('')}</div>
+
     <section class="card">
       <div class="card__head">
-        <h2 class="card__title">近 30 天阅读</h2>
-        <span class="card__meta" id="an-trend-meta"></span>
+        <div>
+          <h2 class="card__title">阅读趋势</h2>
+          <span class="card__meta" id="an-trend-meta"></span>
+        </div>
+        <div class="seg" id="an-range" role="tablist" aria-label="时间范围">
+          <button type="button" class="seg__btn" data-range="30d" role="tab">30 天</button>
+          <button type="button" class="seg__btn" data-range="quarter" role="tab">季度</button>
+          <button type="button" class="seg__btn" data-range="year" role="tab">一年</button>
+        </div>
       </div>
+      <div class="trend-metrics" id="an-trend-metrics"></div>
       <div id="an-trend"></div>
+      <p class="trend-span" id="an-trend-span"></p>
     </section>
+
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">阅读排行</h2>
@@ -862,29 +1259,83 @@ async function viewAnalytics(route, root) {
     </section>
   </div>`;
 
+  /** 环比 / 同比：null 表示上一窗口没有记录，只写「—」，不编 -100% 这种假涨跌 */
+  const rate = (value) => {
+    if (value === null) return '—';
+    if (value === 0) return '持平';
+    return `${value > 0 ? '↑' : '↓'} ${Math.abs(value)}%`;
+  };
+  const rateClass = (value) =>
+    value === null ? 'is-none' : value > 0 ? 'is-up' : value < 0 ? 'is-down' : 'is-flat';
+
+  const fmtRange = (from, to) => {
+    const f = (s) => s.replace(/-/g, '/');
+    return from === to ? f(from) : `${f(from)} – ${f(to)}`;
+  };
+
   const paint = (data) => {
     const t = data.totals;
+    const trend = data.trend;
+    const s = trend.sums;
     const cards = [
       { label: '总阅读', value: t.views, foot: `平均 ${fmtNum(t.avg)} 次 / 篇`, ratio: Math.min(1, t.views / 1000) },
       { label: '今日', value: t.today, foot: '按 UTC+8 自然日', ratio: Math.min(1, t.today / 30) },
       { label: '近 7 天', value: t.last7, foot: `日均 ${Math.round(t.last7 / 7)}`, ratio: Math.min(1, t.last7 / 200) },
-      { label: '近 30 天', value: t.last30, foot: `${t.posts} 篇有记录`, ratio: Math.min(1, t.last30 / 800) },
+      {
+        label: trend.label,
+        value: s.current,
+        foot: `日均 ${Math.round(s.current / (trend.days || 30))} 次`,
+        ratio: Math.min(1, s.current / 800),
+      },
     ];
     $('#an-grid').innerHTML = cards
       .map(
-        (s, i) => `<article class="card stat reveal" style="--i:${i};--ratio:${s.ratio.toFixed(3)}">
-        <span class="stat__label">${s.label}</span>
-        <span class="stat__value">${fmtNum(s.value)}</span>
-        <span class="stat__foot">${esc(s.foot)}</span>
+        (c, i) => `<article class="card stat reveal" style="--i:${i};--ratio:${c.ratio.toFixed(3)}">
+        <span class="stat__label">${c.label}</span>
+        <span class="stat__value">${fmtNum(c.value)}</span>
+        <span class="stat__foot">${esc(c.foot)}</span>
         <span class="stat__spark"></span>
       </article>`,
       )
       .join('');
 
-    $('#an-trend-meta').textContent = `共 ${fmtNum(t.last30)} 次 · 峰值 ${Math.max(0, ...data.daily.map((d) => d.count))} 次/天`;
+    const peak = Math.max(0, ...trend.points.map((p) => p.count));
+    $('#an-trend-meta').textContent =
+      trend.unit === 'day' ? '按天' : trend.unit === 'week' ? '按周汇总' : '按月汇总';
+    $('#an-trend-metrics').innerHTML = `
+      <div class="trend-metric">
+        <span class="trend-metric__label">${trend.label}阅读</span>
+        <span class="trend-metric__value">${fmtNum(s.current)}</span>
+        <span class="trend-metric__foot">${fmtRange(trend.spans.from, trend.spans.to)}</span>
+      </div>
+      <div class="trend-metric">
+        <span class="trend-metric__label">环比</span>
+        <span class="trend-metric__value ${rateClass(s.delta)}">${rate(s.delta)}</span>
+        <span class="trend-metric__foot">上一窗口 ${fmtNum(s.prev)} 次</span>
+      </div>
+      <div class="trend-metric">
+        <span class="trend-metric__label">同比</span>
+        <span class="trend-metric__value ${rateClass(s.deltaYoy)}">${rate(s.deltaYoy)}</span>
+        <span class="trend-metric__foot">去年同期 ${fmtNum(s.yoy)} 次</span>
+      </div>
+      <div class="trend-metric">
+        <span class="trend-metric__label">峰值</span>
+        <span class="trend-metric__value">${fmtNum(peak)}</span>
+        <span class="trend-metric__foot">${trend.unit === 'day' ? '单日最高' : trend.unit === 'week' ? '单周最高' : '单月最高'}</span>
+      </div>`;
+
     $('#an-trend').innerHTML = t.views
-      ? `<div class="trend">${trendSvg(data.daily)}</div>`
+      ? `<div class="trend">${trendSvg(trend.points, { title: `${trend.label}阅读趋势` })}</div>`
       : `<div class="empty">${icons.eye}<strong>还没有阅读记录</strong><span>在浏览器里打开任意一篇文章，这里就会开始有数据。</span></div>`;
+
+    $('#an-trend-span').textContent =
+      `环比窗口 ${fmtRange(trend.spans.prevFrom, trend.spans.prevTo)} · 同比窗口 ${fmtRange(trend.spans.yoyFrom, trend.spans.yoyTo)}`;
+
+    $$('#an-range [data-range]').forEach((el) => {
+      const on = el.dataset.range === trend.range;
+      el.classList.toggle('is-active', on);
+      el.setAttribute('aria-selected', String(on));
+    });
 
     const top = data.posts.filter((p) => p.total > 0).slice(0, 10);
     $('#an-rank-meta').textContent = top.length ? `Top ${top.length}` : '';
@@ -922,11 +1373,19 @@ async function viewAnalytics(route, root) {
 
   const load = async () => {
     try {
-      paint(await api.get('/api/admin/views'));
+      paint(await api.get(`/api/admin/views?range=${encodeURIComponent(range)}`));
     } catch (err) {
       toast(err.message, 'error');
     }
   };
+
+  $('#an-range').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-range]');
+    if (!btn || btn.dataset.range === range) return;
+    range = btn.dataset.range;
+    history.replaceState(null, '', `#/analytics?range=${range}`);
+    load();
+  });
 
   $('#an-refresh').addEventListener('click', load);
 
@@ -985,7 +1444,7 @@ async function viewPosts(route, root) {
         <a class="btn btn--primary" href="#/editor/new">${icons.plus}<span>新建文章</span></a>
       </div>
     </div>
-    <div class="card card--flat" style="padding:12px;margin-bottom:16px">
+    <div class="card card--flat" style="padding:12px;margin-bottom:12px">
       <div class="row" style="gap:10px">
         <div class="search" style="flex:1;max-width:320px">
           <span class="search__icon">${icons.search}</span>
@@ -1009,6 +1468,21 @@ async function viewPosts(route, root) {
         <span class="card__meta" id="post-count"></span>
       </div>
     </div>
+    <div class="bulkbar" id="post-bulk">
+      <label class="bulkbar__check">
+        <input type="checkbox" class="pick" id="post-all" aria-label="全选当前列表" />
+        <span>全选</span>
+      </label>
+      <span class="bulkbar__label" id="post-bulk-label">未选择</span>
+      <span class="spacer"></span>
+      <button class="btn btn--subtle btn--sm" data-bulk="publish" disabled>${icons.check}<span>发布</span></button>
+      <button class="btn btn--subtle btn--sm" data-bulk="draft" disabled>${icons.edit}<span>转草稿</span></button>
+      <select class="select select--sm" id="bulk-category" aria-label="批量改分类" disabled>
+        <option value="">改分类…</option>
+      </select>
+      <button class="btn btn--subtle btn--sm bulkbar__danger" data-bulk="delete" disabled>${icons.trash}<span>删除</span></button>
+      <button class="btn btn--subtle btn--sm" data-bulk-clear disabled>取消选择</button>
+    </div>
     <div id="post-table"></div>`;
 
   const taxonomy = await loadTaxonomy();
@@ -1017,6 +1491,27 @@ async function viewPosts(route, root) {
     taxonomy.categories
       .map((c) => `<option value="${esc(c.name)}" ${category === c.name ? 'selected' : ''}>${esc(c.name)}（${c.count}）</option>`)
       .join('');
+  $('#bulk-category').innerHTML =
+    '<option value="">改分类…</option>' +
+    taxonomy.categories.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+
+  /** 当前列表与勾选集合；列表刷新时只保留还在的 slug */
+  let current = [];
+  const picked = new Set();
+
+  const paintBulk = () => {
+    const n = picked.size;
+    $('#post-bulk-label').innerHTML = n ? `已选 <b>${n}</b> 篇` : '未选择';
+    $('#post-bulk').classList.toggle('has-selection', n > 0);
+    $$('#post-bulk [data-bulk]').forEach((el) => (el.disabled = n === 0));
+    $('#bulk-category').disabled = n === 0;
+    $('[data-bulk-clear]').disabled = n === 0;
+    const all = $('#post-all');
+    if (all) {
+      all.checked = current.length > 0 && current.every((p) => picked.has(p.slug));
+      all.indeterminate = n > 0 && !all.checked;
+    }
+  };
 
   const render = async () => {
     const params = new URLSearchParams();
@@ -1027,17 +1522,26 @@ async function viewPosts(route, root) {
     if (tag) params.set('tag', tag);
     const res = await api.get(`/api/posts?${params.toString()}`);
     const posts = res.posts;
+    current = posts;
+    for (const slug of [...picked]) if (!posts.some((p) => p.slug === slug)) picked.delete(slug);
     $('#post-count').textContent = `${res.total} 篇${tag ? ` · 标签「${tag}」` : ''}`;
     const host = $('#post-table');
     if (!posts.length) {
       host.innerHTML = `<div class="table"><div class="empty">${icons.post}<strong>没有匹配的文章</strong><span>换个关键词，或者新建一篇。</span></div></div>`;
+      paintBulk();
       return;
     }
-    host.innerHTML = `<div class="table">
-      <div class="table__head"><span>标题</span><span class="table__cell--sm">分类</span><span class="table__cell--md">日期</span><span class="table__cell--hide">字数</span><span>状态</span></div>
+    host.innerHTML = `<div class="table table--pick">
+      <div class="table__head">
+        <span class="table__pick"></span>
+        <span>标题</span><span class="table__cell--sm">分类</span><span class="table__cell--md">日期</span><span class="table__cell--hide">字数</span><span>状态</span>
+      </div>
       ${posts
         .map(
-          (p, i) => `<div class="table__row reveal" style="--i:${Math.min(i, 8)}" data-open="${esc(p.slug)}">
+          (p, i) => `<div class="table__row reveal${picked.has(p.slug) ? ' is-selected' : ''}" style="--i:${Math.min(i, 8)}" data-open="${esc(p.slug)}">
+          <span class="table__pick">
+            <input type="checkbox" class="pick" data-pick="${esc(p.slug)}" aria-label="选择《${esc(p.title)}》"${picked.has(p.slug) ? ' checked' : ''} />
+          </span>
           <div class="table__title">
             <strong>${esc(p.title)}</strong>
             <span>${esc(p.description || p.slug)}</span>
@@ -1050,9 +1554,22 @@ async function viewPosts(route, root) {
         )
         .join('')}
     </div>`;
+    host.querySelectorAll('[data-pick]').forEach((box) =>
+      box.addEventListener('click', (e) => e.stopPropagation()),
+    );
+    host.querySelectorAll('[data-pick]').forEach((box) =>
+      box.addEventListener('change', () => {
+        const slug = box.dataset.pick;
+        if (box.checked) picked.add(slug);
+        else picked.delete(slug);
+        box.closest('.table__row')?.classList.toggle('is-selected', box.checked);
+        paintBulk();
+      }),
+    );
     host.querySelectorAll('[data-open]').forEach((el) =>
       el.addEventListener('click', () => (location.hash = `#/editor/${encodeURIComponent(el.dataset.open)}`)),
     );
+    paintBulk();
   };
 
   const sync = () => {
@@ -1081,6 +1598,96 @@ async function viewPosts(route, root) {
   $('#filter-sort').addEventListener('change', (e) => {
     state.filters.sort = e.target.value;
     sync();
+  });
+
+  $('#post-all').addEventListener('change', (e) => {
+    const on = e.target.checked;
+    picked.clear();
+    if (on) current.forEach((p) => picked.add(p.slug));
+    $$('#post-table [data-pick]').forEach((box) => {
+      box.checked = on;
+      box.closest('.table__row')?.classList.toggle('is-selected', on);
+    });
+    paintBulk();
+  });
+
+  $('[data-bulk-clear]').addEventListener('click', () => {
+    picked.clear();
+    $$('#post-table [data-pick]').forEach((box) => {
+      box.checked = false;
+      box.closest('.table__row')?.classList.remove('is-selected');
+    });
+    $('#bulk-category').value = '';
+    paintBulk();
+  });
+
+  /* 批量分类：改了 select 立刻执行，然后把 select 复位 */
+  $('#bulk-category').addEventListener('change', async (e) => {
+    const category = e.target.value;
+    if (!category || !picked.size) return;
+    const btn = e.target;
+    btn.disabled = true;
+    try {
+      const res = await api.post('/api/posts/bulk', { action: 'category', slugs: [...picked], category });
+      toast(`已把 ${res.affected} 篇移到「${category}」${res.failed.length ? `，${res.failed.length} 篇失败` : ''}`);
+      picked.clear();
+      state.cache.posts = null;
+      state.cache.stats = null;
+      state.cache.taxonomy = null;
+      e.target.value = '';
+      await render();
+      refreshNavBadges();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = picked.size === 0;
+    }
+  });
+
+  $('#post-bulk').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-bulk]');
+    if (!btn || !picked.size) return;
+    const action = btn.dataset.bulk;
+    const slugs = [...picked];
+
+    if (action === 'delete') {
+      const titles = current
+        .filter((p) => picked.has(p.slug))
+        .slice(0, 4)
+        .map((p) => `<li>${esc(p.title)}</li>`)
+        .join('');
+      const yes = await dangerDialog({
+        title: `删除 ${slugs.length} 篇文章`,
+        body: `<p>Markdown 文件会从 <code>src/content/blog</code> 里删掉，评论和阅读量数据不会跟着清。</p>
+          <ul class="danger-list">${titles}${slugs.length > 4 ? `<li>…还有 ${slugs.length - 4} 篇</li>` : ''}</ul>`,
+        confirmText: '删除文章',
+      });
+      if (!yes) return;
+    }
+
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    try {
+      const res = await api.post('/api/posts/bulk', { action, slugs });
+      const verb = { publish: '已发布', draft: '已转为草稿', delete: '已删除' }[action] || '已处理';
+      toast(`${verb} ${res.affected} 篇${res.failed.length ? `，${res.failed.length} 篇失败` : ''}`);
+      if (res.failed.length) console.warn('批量操作失败', res.failed);
+      picked.clear();
+      state.cache.posts = null;
+      state.cache.stats = null;
+      state.cache.taxonomy = null;
+      if (action === 'delete' && !state.filters.status) {
+        /* 删除后总数变了，统计卡和侧栏徽章要重算 */
+        await loadStats(true).catch(() => {});
+      }
+      await render();
+      refreshNavBadges();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.classList.remove('is-busy');
+      paintBulk();
+    }
   });
 
   await render();
@@ -1444,18 +2051,25 @@ async function viewCategories(route, root) {
   const [taxonomy, stats] = await Promise.all([loadTaxonomy(true), loadStats(true)]);
   const byName = new Map(stats.categories.map((c) => [c.name, c]));
   const maxWords = Math.max(1, ...stats.categories.map((c) => c.words));
+  let hidden = [...(taxonomy.hiddenCategories || [])];
+  const isHidden = (slug) => hidden.includes(slug);
+
   root.innerHTML = `
     <div class="page-head">
       <div>
         <h1 class="page-title">分类</h1>
-        <p class="page-lead">五个固定分类，导航和分类页都按这个顺序。分类定义在 <code>src/config.ts</code>。</p>
+        <p class="page-lead">五个固定分类，导航和分类页都按这个顺序。藏在 <code>src/data/site.json</code> 的 <code>hiddenCategories</code> 里。</p>
+      </div>
+      <div class="page-actions">
+        <span class="chip ${hidden.length ? 'chip--draft' : 'chip--ok'}">${hidden.length ? `已隐藏 ${hidden.length} 个` : '全部显示中'}</span>
       </div>
     </div>
-    <div class="grid grid--2">
+    <div class="grid grid--2" id="cat-grid">
       ${taxonomy.categories
         .map((c, i) => {
           const extra = byName.get(c.name) || { count: 0, words: 0, drafts: 0 };
-          return `<article class="card card--hover reveal" style="--i:${i}">
+          const off = isHidden(c.slug);
+          return `<article class="card card--hover reveal${off ? ' is-hidden-cat' : ''}" style="--i:${i}" data-cat="${esc(c.slug)}">
           <div class="card__head">
             <div>
               <h2 class="card__title">${esc(c.name)}</h2>
@@ -1472,14 +2086,44 @@ async function viewCategories(route, root) {
             <a class="btn btn--secondary btn--sm" href="#/posts?category=${encodeURIComponent(c.name)}">查看文章</a>
             ${extra.drafts ? `<span class="chip chip--draft">${extra.drafts} 篇草稿</span>` : ''}
             <span class="spacer"></span>
+            <button class="btn btn--subtle btn--sm" data-hide="${esc(c.slug)}" aria-pressed="${off}">
+              ${off ? icons.eye : icons.eyeOff}<span>${off ? '恢复显示' : '隐藏'}</span>
+            </button>
             <a class="btn btn--subtle btn--sm" href="/categories/${esc(c.slug)}/" target="_blank" rel="noreferrer">${icons.external}<span>分类页</span></a>
           </div>
-          <p class="field__hint" style="margin-top:10px">${esc(c.emptyNote)}</p>
+          <p class="field__hint" style="margin-top:10px">
+            ${off ? '<b>现在藏在导航、分类菜单和首页分类带之外</b>，文章还在，直接访问地址也打得开。' : esc(c.emptyNote)}
+          </p>
         </article>`;
         })
         .join('')}
-    </div>`;
+    </div>
+    <p class="field__hint" style="margin-top:16px">隐藏只是把入口从导航、分类菜单、首页分类带和分类总览里撤下来：文章、分类页和 RSS 都不动，搜索引擎能抓到的旧链接照常打开。</p>`;
+
   requestAnimationFrame(() => $$('.bar__fill', root).forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`)));
+
+  $('#cat-grid').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-hide]');
+    if (!btn) return;
+    const slug = btn.dataset.hide;
+    btn.disabled = true;
+    const next = isHidden(slug) ? hidden.filter((s) => s !== slug) : [...hidden, slug];
+    try {
+      const res = await api.put('/api/categories/hidden', { hidden: next });
+      hidden = res.hiddenCategories || next;
+      const card = btn.closest('[data-cat]');
+      const off = isHidden(slug);
+      card.classList.toggle('is-hidden-cat', off);
+      btn.setAttribute('aria-pressed', String(off));
+      btn.innerHTML = `${off ? icons.eye : icons.eyeOff}<span>${off ? '恢复显示' : '隐藏'}</span>`;
+      $('.page-actions .chip', root).outerHTML = `<span class="chip ${hidden.length ? 'chip--draft' : 'chip--ok'}">${hidden.length ? `已隐藏 ${hidden.length} 个` : '全部显示中'}</span>`;
+      toast(off ? '已隐藏，重新构建后前台生效' : '已恢复显示，重新构建后前台生效');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }
 
 /* ============================== 标签 ============================== */
@@ -1619,8 +2263,12 @@ async function viewComments(route, root) {
 
   const paintBulk = () => {
     const bar = $('#cmt-bulk');
-    bar.classList.toggle('is-open', selected.size > 0);
-    $('#cmt-bulk-label').innerHTML = `已选 <b>${selected.size}</b> 条`;
+    bar.classList.toggle('has-selection', selected.size > 0);
+    $('#cmt-bulk-label').innerHTML = selected.size
+      ? `已选 <b>${selected.size}</b> 条`
+      : '勾选左侧方框后可以用这一栏批量处理';
+    $$('#cmt-bulk [data-bulk]').forEach((el) => (el.disabled = selected.size === 0));
+    $('[data-bulk-clear]').disabled = selected.size === 0;
     const all = $('#cmt-all');
     if (all) all.checked = items.length > 0 && selected.size === items.length;
   };
@@ -1805,11 +2453,12 @@ async function viewComments(route, root) {
     if (!btn || !selected.size) return;
     const action = btn.dataset.bulk;
     if (action === 'delete') {
-      const yes = await confirmDialog({
-        title: `删除选中的 ${selected.size} 条评论？`,
-        body: '<p>评论连同它下面的回复一起删掉，不能恢复。</p>',
-        confirmText: '删除',
-        danger: true,
+      const picked = items.filter((c) => selected.has(c.id));
+      const yes = await dangerDialog({
+        title: `删除 ${selected.size} 条评论`,
+        body: '<p>评论连同它下面的回复一起删掉。访客页面上的对应楼层会消失，不能恢复。</p>',
+        facts: picked.map((c) => `${c.name}：${c.content.slice(0, 40)}${c.content.length > 40 ? '…' : ''}`),
+        confirmText: '删除这些评论',
       });
       if (!yes) return;
     }
@@ -1869,11 +2518,12 @@ async function viewComments(route, root) {
       }
 
       if (act === 'delete') {
-        const yes = await confirmDialog({
-          title: '删除这条评论？',
-          body: `<p>「${esc(item.name)}」的这条评论会连同它下面的回复一起删掉，不能恢复。</p>`,
-          confirmText: '删除',
-          danger: true,
+        const yes = await dangerDialog({
+          title: `删除 ${item.name} 的评论`,
+          body: `<p>这条评论和它下面的回复一起消失，访客刷新后那一层就没了。<br />原文：</p>
+            <blockquote class="danger-quote">${esc(item.content.slice(0, 160))}${item.content.length > 160 ? '…' : ''}</blockquote>`,
+          facts: [`文章：${item.postTitle || item.postSlug}`, `时间：${fmtDateTime(item.createdAt)}`],
+          confirmText: '删除这条评论',
         });
         if (!yes) return;
         await api.del(`/api/admin/comments/${id}`);
@@ -1973,83 +2623,348 @@ async function viewComments(route, root) {
 
 async function viewMedia(route, root) {
   setCrumbs(['后台', '媒体库']);
+  let q = route.params.get('q') || '';
+  let kind = route.params.get('kind') || '';
+  let sort = route.params.get('sort') || 'new';
+  let page = Math.max(1, Number(route.params.get('page') || 1) || 1);
+
   const media = await loadMedia(true);
+  const PER = 24;
+  const KIND_LABEL = { image: '图片', audio: '音频', video: '视频', file: '文件' };
+  const KIND_ICON = { image: icons.media, audio: icons.clock, video: icons.play, file: icons.file };
+
   root.innerHTML = `
     <div data-media-page>
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">媒体库</h1>
-        <p class="page-lead">文件落在 <code>public/media</code>，按类型分目录。共 ${media.usage.count} 个文件，${fmtBytes(media.usage.total)}。</p>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">媒体库</h1>
+          <p class="page-lead">文件落在 <code>public/media</code>，按类型分目录。共 ${media.usage.count} 个文件，${fmtBytes(media.usage.total)}。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn--secondary" data-upload-btn>${icons.upload}<span>上传文件</span></button>
+        </div>
       </div>
-      <div class="page-actions">
-        <button class="btn btn--primary" data-upload-btn>${icons.upload}<span>上传文件</span></button>
+
+      <div class="card card--flat" style="padding:12px;margin-bottom:12px">
+        <div class="row" style="gap:10px">
+          <div class="search" style="flex:1;max-width:340px">
+            <span class="search__icon">${icons.search}</span>
+            <input class="search__input" id="media-search" style="width:100%" placeholder="按文件名搜索" value="${esc(q)}" />
+          </div>
+          <select class="select" id="media-kind" style="width:120px" aria-label="按类型筛选">
+            <option value="">全部类型</option>
+            <option value="image">图片</option>
+            <option value="audio">音频</option>
+            <option value="video">视频</option>
+            <option value="file">其他文件</option>
+          </select>
+          <select class="select" id="media-sort" style="width:132px" aria-label="排序">
+            <option value="new">最新上传</option>
+            <option value="name">按文件名</option>
+            <option value="size">按体积</option>
+          </select>
+          <span class="spacer"></span>
+          <span class="card__meta" id="media-count"></span>
+        </div>
       </div>
-    </div>
-    <div class="dropzone" data-drop hidden>
-      ${icons.upload}
-      <p style="margin-top:8px"><strong>松手就上传</strong></p>
-    </div>
-    <input type="file" multiple hidden data-file-input />
-    <div class="media-grid" id="media-grid"></div>
+
+      <div class="bulkbar" id="media-bulk">
+        <label class="bulkbar__check">
+          <input type="checkbox" class="pick" id="media-all" aria-label="全选当前页" />
+          <span>全选本页</span>
+        </label>
+        <span class="bulkbar__label" id="media-bulk-label">未选择</span>
+        <span class="spacer"></span>
+        <button class="btn btn--subtle btn--sm bulkbar__danger" data-media-bulk="delete" disabled>${icons.trash}<span>删除</span></button>
+        <button class="btn btn--subtle btn--sm" data-media-clear disabled>取消选择</button>
+      </div>
+
+      <div class="dropzone" data-drop hidden>
+        ${icons.upload}
+        <p style="margin-top:8px"><strong>松手就上传</strong></p>
+      </div>
+      <input type="file" multiple hidden data-file-input />
+      <input type="file" hidden data-replace-input />
+      <div class="media-grid" id="media-grid"></div>
+      <div class="pager" id="media-pager" hidden></div>
     </div>`;
 
   const fileInput = $('[data-file-input]', root);
+  const replaceInput = $('[data-replace-input]', root);
   const grid = $('#media-grid', root);
+  const pager = $('#media-pager', root);
+  const picked = new Set();
+  let shown = [];
+  let replaceTarget = '';
 
-  const renderGrid = () => {
+  const filtered = () => {
+    const needle = q.trim().toLowerCase();
+    const list = media.items.filter((m) => {
+      if (kind && m.group !== kind) return false;
+      if (!needle) return true;
+      return m.name.toLowerCase().includes(needle) || m.path.toLowerCase().includes(needle);
+    });
+    const sorted = [...list];
+    if (sort === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+    else if (sort === 'size') sorted.sort((a, b) => b.size - a.size);
+    else sorted.sort((a, b) => b.modified - a.modified);
+    return sorted;
+  };
+
+  const paintBulk = () => {
+    const n = picked.size;
+    $('#media-bulk-label').innerHTML = n ? `已选 <b>${n}</b> 个` : '未选择';
+    $('#media-bulk').classList.toggle('has-selection', n > 0);
+    $$('#media-bulk [data-media-bulk]').forEach((el) => (el.disabled = n === 0));
+    $('[data-media-clear]', root).disabled = n === 0;
+    const all = $('#media-all');
+    if (all) {
+      all.checked = shown.length > 0 && shown.every((m) => picked.has(m.path));
+      all.indeterminate = n > 0 && !all.checked;
+    }
+  };
+
+  const bindCard = (card) => {
+    const box = $('[data-pick]', card);
+    box?.addEventListener('click', (e) => e.stopPropagation());
+
+    card.querySelector('[data-view]')?.addEventListener('click', () => {
+      const path = card.dataset.path;
+      const item = media.items.find((m) => m.path === path);
+      if (item) openPreview(item);
+    });
+
+    card.querySelector('[data-copy]')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(card.dataset.path);
+        toast(`已复制 ${card.dataset.path}`);
+      } catch {
+        toast('复制失败，浏览器不允许', 'error');
+      }
+    });
+
+    card.querySelector('[data-replace]')?.addEventListener('click', () => {
+      replaceTarget = card.dataset.path;
+      replaceInput.value = '';
+      replaceInput.click();
+    });
+
+    card.querySelector('[data-del]')?.addEventListener('click', async () => {
+      const path = card.dataset.path;
+      const ok = await dangerDialog({
+        title: '删除这个文件',
+        body: `<p><code>${esc(path)}</code> 会从磁盘删掉，文章里引用它的话会变成裂图。</p>`,
+        confirmText: '删除文件',
+      });
+      if (!ok) return;
+      try {
+        await api.del('/api/media', { path });
+        toast('已删除');
+        await viewMedia(route, root);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+  };
+
+  const openPreview = (item) => {
+    const kindLabel = KIND_LABEL[item.group] || item.group;
+    const body =
+      item.kind === 'image'
+        ? `<div class="preview preview--image"><img src="${esc(item.path)}" alt="${esc(item.name)}" /></div>`
+        : item.kind === 'video'
+          ? `<div class="preview"><video src="${esc(item.path)}" controls preload="metadata"></video></div>`
+          : item.kind === 'audio'
+            ? `<div class="preview preview--audio"><audio src="${esc(item.path)}" controls preload="metadata"></audio></div>`
+            : `<div class="preview preview--file">${icons.file}<span>这个类型不能内嵌预览，用下面的按钮在新标签里打开。</span></div>`;
+
+    const drawer = openDrawer({
+      title: item.name,
+      body: `${body}
+        <div class="kv" style="margin-top:14px">
+          <div class="kv__row"><span class="kv__k">路径</span><span class="kv__v"><code>${esc(item.path)}</code></span></div>
+          <div class="kv__row"><span class="kv__k">类型</span><span class="kv__v">${esc(kindLabel)}</span></div>
+          <div class="kv__row"><span class="kv__k">体积</span><span class="kv__v">${fmtBytes(item.size)}</span></div>
+          <div class="kv__row"><span class="kv__k">修改</span><span class="kv__v">${esc(fmtDateTime(new Date(item.modified).toISOString()))}</span></div>
+        </div>`,
+      foot: `<button class="btn btn--subtle" data-p-open>${icons.external}<span>新标签打开</span></button>
+        <span class="spacer"></span>
+        <button class="btn btn--secondary" data-p-copy>${icons.copy}<span>复制路径</span></button>
+        <button class="btn btn--primary" data-p-replace>${icons.upload}<span>替换文件</span></button>`,
+    });
+
+    drawer.el.querySelector('[data-p-open]').addEventListener('click', () => window.open(item.path, '_blank'));
+    drawer.el.querySelector('[data-p-copy]').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(item.path);
+        toast('路径已复制');
+      } catch {
+        toast('复制失败', 'error');
+      }
+    });
+    drawer.el.querySelector('[data-p-replace]').addEventListener('click', () => {
+      replaceTarget = item.path;
+      replaceInput.value = '';
+      drawer.close();
+      replaceInput.click();
+    });
+  };
+
+  const render = () => {
+    const list = filtered();
+    const totalPages = Math.max(1, Math.ceil(list.length / PER));
+    if (page > totalPages) page = totalPages;
+    shown = list.slice((page - 1) * PER, page * PER);
+
+    $('#media-count').textContent = `${list.length} 个${q || kind ? '（已筛选）' : ''}`;
+
     if (!media.items.length) {
       grid.innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty">${icons.media}<strong>媒体库是空的</strong><span>把图片、音频、视频拖进来。</span></div></div>`;
+      pager.hidden = true;
+      paintBulk();
       return;
     }
-    grid.innerHTML = media.items
+    if (!list.length) {
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty">${icons.search}<strong>没有匹配的文件</strong><span>换个关键词，或者把类型筛选清掉。</span></div></div>`;
+      pager.hidden = true;
+      paintBulk();
+      return;
+    }
+
+    grid.innerHTML = shown
       .map((m, i) => {
-        const icon = m.kind === 'video' ? icons.play : m.kind === 'audio' ? icons.clock : m.kind === 'image' ? icons.media : icons.file;
-        const kindLabel = { image: '图片', audio: '音频', video: '视频', file: '文件' }[m.group] || m.group;
+        const label = KIND_LABEL[m.group] || m.group;
         const thumb =
           m.kind === 'image'
             ? `<img src="${esc(m.path)}" alt="" loading="lazy" />`
-            : icon;
-        return `<article class="media reveal" style="--i:${Math.min(i, 10)}">
-          <div class="media__thumb">${thumb}</div>
+            : `<span class="media__glyph">${KIND_ICON[m.kind] || icons.file}</span>`;
+        return `<article class="media media--pick reveal${picked.has(m.path) ? ' is-selected' : ''}" style="--i:${Math.min(i, 10)}" data-path="${esc(m.path)}">
+          <label class="media__check" title="选择">
+            <input type="checkbox" class="pick" data-pick="${esc(m.path)}" aria-label="选择 ${esc(m.name)}"${picked.has(m.path) ? ' checked' : ''} />
+          </label>
+          <button type="button" class="media__thumb" data-view title="预览">
+            ${thumb}
+            <span class="media__kind">${esc(label)}</span>
+          </button>
           <div class="media__body">
             <p class="media__name" title="${esc(m.name)}">${esc(m.name)}</p>
-            <p class="media__meta"><span>${fmtBytes(m.size)}</span><span>${esc(kindLabel)}</span></p>
+            <p class="media__meta"><span>${fmtBytes(m.size)}</span><span>${timeAgo(m.modified)}</span></p>
           </div>
           <div class="media__actions">
-            <button class="iconbtn" data-copy="${esc(m.path)}" title="复制路径">${icons.copy}</button>
-            <button class="iconbtn" data-del="${esc(m.path)}" title="删除">${icons.trash}</button>
+            <button class="iconbtn" data-replace title="替换文件">${icons.upload}</button>
+            <button class="iconbtn" data-copy title="复制路径">${icons.copy}</button>
+            <button class="iconbtn" data-del title="删除">${icons.trash}</button>
           </div>
         </article>`;
       })
       .join('');
-    grid.querySelectorAll('[data-copy]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(btn.dataset.copy).then(
-          () => toast(`已复制 ${btn.dataset.copy}`),
-          () => toast('复制失败，浏览器不允许', 'error'),
-        );
+
+    grid.querySelectorAll('.media').forEach(bindCard);
+    grid.querySelectorAll('[data-pick]').forEach((box) =>
+      box.addEventListener('change', () => {
+        const path = box.dataset.pick;
+        if (box.checked) picked.add(path);
+        else picked.delete(path);
+        box.closest('.media')?.classList.toggle('is-selected', box.checked);
+        paintBulk();
       }),
     );
-    grid.querySelectorAll('[data-del]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        const ok = await confirmDialog({
-          title: '删除这个文件？',
-          body: `<p><code>${esc(btn.dataset.del)}</code> 会从磁盘删掉。文章里引用它的话会变成裂图。</p>`,
-          confirmText: '删除',
-          danger: true,
-        });
-        if (!ok) return;
-        try {
-          await api.del('/api/media', { path: btn.dataset.del });
-          toast('已删除');
-          state.cache.media = null;
-          viewMedia(route, root);
-        } catch (err) {
-          toast(err.message, 'error');
-        }
-      }),
-    );
+
+    pager.hidden = totalPages <= 1;
+    if (totalPages > 1) {
+      pager.innerHTML = `
+        <button class="btn btn--subtle btn--sm" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>上一页</button>
+        <span class="pager__info">第 ${page} / ${totalPages} 页 · 每页 ${PER} 个</span>
+        <button class="btn btn--subtle btn--sm" data-page="${page + 1}" ${page === totalPages ? 'disabled' : ''}>下一页</button>`;
+      pager.querySelectorAll('[data-page]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          page = Number(btn.dataset.page);
+          render();
+          root.querySelector('[data-media-page]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }),
+      );
+    }
+
+    paintBulk();
   };
+
+  const sync = () => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (kind) params.set('kind', kind);
+    if (sort !== 'new') params.set('sort', sort);
+    if (page > 1) params.set('page', String(page));
+    history.replaceState(null, '', `#/media${params.toString() ? `?${params}` : ''}`);
+  };
+
+  $('#media-search').addEventListener(
+    'input',
+    debounce((e) => {
+      q = e.target.value.trim();
+      page = 1;
+      sync();
+      render();
+    }, 240),
+  );
+  $('#media-kind').value = kind;
+  $('#media-sort').value = sort;
+  $('#media-kind').addEventListener('change', (e) => {
+    kind = e.target.value;
+    page = 1;
+    sync();
+    render();
+  });
+  $('#media-sort').addEventListener('change', (e) => {
+    sort = e.target.value;
+    page = 1;
+    sync();
+    render();
+  });
+
+  $('#media-all').addEventListener('change', (e) => {
+    const on = e.target.checked;
+    if (on) shown.forEach((m) => picked.add(m.path));
+    else shown.forEach((m) => picked.delete(m.path));
+    grid.querySelectorAll('[data-pick]').forEach((box) => {
+      box.checked = on;
+      box.closest('.media')?.classList.toggle('is-selected', on);
+    });
+    paintBulk();
+  });
+
+  $('[data-media-clear]', root).addEventListener('click', () => {
+    picked.clear();
+    grid.querySelectorAll('[data-pick]').forEach((box) => {
+      box.checked = false;
+      box.closest('.media')?.classList.remove('is-selected');
+    });
+    paintBulk();
+  });
+
+  $('#media-bulk').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-media-bulk]');
+    if (!btn || !picked.size) return;
+    const paths = [...picked];
+    const bytes = media.items.filter((m) => picked.has(m.path)).reduce((n, m) => n + m.size, 0);
+    const yes = await dangerDialog({
+      title: `删除 ${paths.length} 个文件`,
+      body: `<p>这些文件会从磁盘直接删掉，共 ${fmtBytes(bytes)}。文章里还在引用的地方会变成裂图。</p>`,
+      confirmText: '删除文件',
+      facts: paths.slice(0, 5),
+    });
+    if (!yes) return;
+    btn.disabled = true;
+    try {
+      const res = await api.del('/api/media', { paths });
+      toast(`已删除 ${res.deleted.length} 个${res.failed.length ? `，${res.failed.length} 个失败` : ''}`);
+      if (res.failed.length) console.warn('删除失败', res.failed);
+      picked.clear();
+      await viewMedia(route, root);
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
 
   const upload = async (files) => {
     if (!files?.length) return;
@@ -2070,6 +2985,40 @@ async function viewMedia(route, root) {
   $('[data-upload-btn]', root).addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => upload([...fileInput.files]));
 
+  /* 替换：同名同路径覆盖，文章引用不用改 */
+  replaceInput.addEventListener('change', async () => {
+    const file = replaceInput.files?.[0];
+    if (!file || !replaceTarget) return;
+    const target = replaceTarget;
+    replaceTarget = '';
+    const before = media.items.find((m) => m.path === target);
+    if (before && before.kind !== 'file' && !file.name.toLowerCase().endsWith(target.slice(target.lastIndexOf('.')).toLowerCase())) {
+      // 允许换格式，但提醒一句，避免把 mp4 塞进 png 的路径里
+      const ok = await confirmDialog({
+        title: '扩展名不一样',
+        body: `<p>路径仍是 <code>${esc(target)}</code>，但新文件是 <code>${esc(file.name.split('.').pop())}</code>。浏览器会按扩展名解析，可能导致打不开。</p>`,
+        confirmText: '照样替换',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    toast('正在替换…');
+    try {
+      const res = await request(`/api/media/replace?path=${encodeURIComponent(target)}`, {
+        method: 'POST',
+        body: fd,
+        raw: true,
+      });
+      state.cache.media = null;
+      toast(`已替换 ${res.path}`);
+      await viewMedia(route, root);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
   const zone = $('[data-media-page]', root);
   zone.addEventListener('dragover', (e) => {
     if (![...e.dataTransfer.types].includes('Files')) return;
@@ -2088,7 +3037,7 @@ async function viewMedia(route, root) {
     upload([...e.dataTransfer.files]);
   });
 
-  renderGrid();
+  render();
 }
 
 /* ============================== 构建与发布 ============================== */
@@ -2298,46 +3247,744 @@ async function viewPublish(route, root) {
   if (build.status === 'running') pollBuild();
 }
 
+/* ============================== 公告 ============================== */
+
+const ANNOUNCE_STATE = {
+  live: { text: '置顶中', chip: 'chip--ok' },
+  scheduled: { text: '待开始', chip: 'chip--draft' },
+  ended: { text: '已结束', chip: 'chip--off' },
+  off: { text: '不置顶', chip: 'chip--off' },
+};
+
+/** `2026-12-24T09:00` → `12/24 09:00`，列表里省点地方 */
+const shortStamp = (value) => {
+  if (!value) return '';
+  const [, month, day, time] = value.split(/[-T:]/);
+  return `${Number(month)}/${Number(day)} ${time || '--'}:${value.slice(14, 16) || '00'}`;
+};
+
+function announceWindow(item) {
+  if (!item.startAt && !item.endAt) return '不限时间';
+  if (item.startAt && item.endAt) return `${shortStamp(item.startAt)} → ${shortStamp(item.endAt)}`;
+  if (item.startAt) return `${shortStamp(item.startAt)} 起`;
+  return `${shortStamp(item.endAt)} 截止`;
+}
+
+function announceRowHtml(item) {
+  const state = ANNOUNCE_STATE[item.state] || ANNOUNCE_STATE.off;
+  const excerpt = (item.body || '').replace(/\s+/g, ' ').slice(0, 90);
+  return `<li class="an-row" data-id="${esc(item.id)}" data-state="${item.state}">
+    <span class="an-row__mark${item.state === 'live' ? ' is-live' : ''}" aria-hidden="true">${icons.bell}</span>
+    <span class="an-row__body">
+      <span class="an-row__head">
+        <span class="an-row__title">${esc(item.title)}</span>
+        <span class="chip ${state.chip}">${state.text}</span>
+        ${item.image ? `<span class="chip">${icons.media}配图</span>` : ''}
+        ${item.url ? `<span class="chip">${icons.external}链接</span>` : ''}
+      </span>
+      ${excerpt ? `<span class="an-row__text">${esc(excerpt)}</span>` : ''}
+      <span class="an-row__meta">
+        <span>${icons.clock}${esc(announceWindow(item))}</span>
+        <span>建于 ${esc(fmtDate(item.createdAt?.slice(0, 10)))}</span>
+      </span>
+    </span>
+    <span class="an-row__actions">
+      <button class="btn btn--subtle btn--sm" data-edit="${esc(item.id)}">${icons.edit}<span>编辑</span></button>
+      <button class="iconbtn" data-del="${esc(item.id)}" aria-label="删除公告" title="删除">${icons.trash}</button>
+    </span>
+  </li>`;
+}
+
+/**
+ * 公告页：上面是列表（置顶中的排最前），点「新建」或「编辑」开抽屉。
+ * 保存即重写 /brand/announcements.json，前台刷新就换，不用构建。
+ */
+async function viewAnnouncements(_route, root) {
+  setCrumbs(['后台', '公告']);
+  const data = await api.get('/api/announcements');
+  let items = data.items || [];
+
+  const counts = () => {
+    const by = { live: 0, scheduled: 0, ended: 0, off: 0 };
+    items.forEach((item) => {
+      by[item.state] = (by[item.state] || 0) + 1;
+    });
+    return by;
+  };
+
+  root.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">公告</h1>
+        <p class="page-lead">写到首页顶部的公告条。可以带图和外链，也可以定一个时间段 —— 到点自动下线，不用回来手动撤。</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--secondary" id="an-site">${icons.external}<span>看前台</span></button>
+        <button class="btn btn--primary" id="an-new">${icons.plus}<span>新建公告</span></button>
+      </div>
+    </div>
+
+    <section class="card an-summary">
+      <div class="an-stat">
+        <span class="an-stat__num" data-stat="live">${counts().live}</span>
+        <span class="an-stat__label">置顶中</span>
+      </div>
+      <div class="an-stat">
+        <span class="an-stat__num" data-stat="scheduled">${counts().scheduled}</span>
+        <span class="an-stat__label">待开始</span>
+      </div>
+      <div class="an-stat">
+        <span class="an-stat__num" data-stat="ended">${counts().ended}</span>
+        <span class="an-stat__label">已结束</span>
+      </div>
+      <div class="an-stat">
+        <span class="an-stat__num" data-stat="off">${counts().off}</span>
+        <span class="an-stat__label">不置顶</span>
+      </div>
+      <p class="an-summary__note">
+        置顶中的公告出现在首页 hero 下面；结束的自动从首页撤下，留在 <a href="${siteHref('archive/')}" target="_blank" rel="noreferrer">归档页</a>的「公告」一节里。
+      </p>
+    </section>
+
+    <section class="card an-list-card">
+      <div class="card__head">
+        <h2 class="card__title">全部公告</h2>
+        <span class="card__meta">共 <b data-count>${items.length}</b> 条 · 写在 <code>${esc(data.store)}</code></span>
+      </div>
+      <ul class="an-list" id="an-list"></ul>
+      <div class="empty" id="an-empty" ${items.length ? 'hidden' : ''}>
+        ${icons.bell}<strong>还没有公告</strong><span>写一条，保存后立刻出现在首页。</span>
+      </div>
+    </section>`;
+
+  const list = $('#an-list', root);
+
+  const paint = () => {
+    list.innerHTML = items.map(announceRowHtml).join('');
+    $('#an-empty', root).hidden = items.length > 0;
+    $('[data-count]', root).textContent = items.length;
+    const by = counts();
+    $$('[data-stat]', root).forEach((el) => {
+      el.textContent = by[el.dataset.stat] || 0;
+    });
+  };
+  paint();
+
+  /** 抽屉：新建和编辑共用一套表单 */
+  const openEditor = (item = null) => {
+    const draft = {
+      title: '',
+      body: '',
+      image: '',
+      url: '',
+      urlLabel: '',
+      pinned: true,
+      startAt: '',
+      endAt: '',
+      ...(item || {}),
+    };
+
+    const body = `
+      <label class="field">
+        <span class="field__label">标题</span>
+        <input class="input" id="an-title" maxlength="80" value="${esc(draft.title)}" placeholder="比如：站内搜索上线了" />
+      </label>
+
+      <label class="field">
+        <span class="field__label">正文</span>
+        <textarea class="textarea" id="an-body" rows="5" maxlength="600" placeholder="两三句话说清就好，首页卡片不会展开太长。">${esc(draft.body)}</textarea>
+        <span class="field__hint"><span data-body-len>${draft.body.length}</span> / 600 字，换行在前台会保留。</span>
+      </label>
+
+      <div class="field">
+        <span class="field__label">配图（可选）</span>
+        <div class="an-image">
+          <span class="an-image__thumb${draft.image ? '' : ' is-empty'}" data-image-thumb>
+            ${draft.image ? `<img src="${esc(draft.image)}" alt="" />` : icons.media}
+          </span>
+          <div class="an-image__ctrl">
+            <input class="input" id="an-image" value="${esc(draft.image)}" placeholder="/media/images/…" />
+            <div class="row" style="gap:8px">
+              <button class="btn btn--secondary btn--sm" id="an-pick">${icons.folder}<span>从媒体库选</span></button>
+              <button class="btn btn--subtle btn--sm" id="an-clear-image">${icons.x}<span>移除</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="gap:12px;align-items:flex-start">
+        <label class="field" style="flex:1.6;margin:0">
+          <span class="field__label">链接（可选）</span>
+          <input class="input" id="an-url" maxlength="500" value="${esc(draft.url)}" placeholder="https://… 或 /posts/…" />
+          <span class="field__hint">站内写 <code>/posts/…</code>，站外写完整地址。</span>
+        </label>
+        <label class="field" style="flex:1;margin:0">
+          <span class="field__label">按钮文字</span>
+          <input class="input" id="an-url-label" maxlength="24" value="${esc(draft.urlLabel)}" placeholder="看看详情" />
+        </label>
+      </div>
+
+      <div class="an-window">
+        <label class="field" style="margin:0">
+          <span class="field__label">开始展示</span>
+          <input class="input" id="an-start" type="datetime-local" value="${esc(draft.startAt)}" />
+        </label>
+        <label class="field" style="margin:0">
+          <span class="field__label">结束展示</span>
+          <input class="input" id="an-end" type="datetime-local" value="${esc(draft.endAt)}" />
+        </label>
+      </div>
+      <p class="field__hint" style="margin:-4px 0 4px">两个时间都可以留空：只填结束时间就是「到点撤下」，只填开始时间就是「到点再上」。</p>
+
+      <label class="switch an-pin">
+        <input type="checkbox" id="an-pinned" ${draft.pinned ? 'checked' : ''} />
+        <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+        <span class="switch__text"><b>置顶到首页</b><span>关掉就只是存着，首页不出现，归档页仍然能看到。</span></span>
+      </label>`;
+
+    const d = openDrawer({
+      title: item ? '编辑公告' : '新建公告',
+      body,
+      foot: `<span class="field__hint" style="margin:0">保存即写入 <code>public/brand/announcements.json</code></span>
+        <span class="spacer"></span>
+        <button class="btn btn--secondary" data-cancel>取消</button>
+        <button class="btn btn--primary" data-save>${icons.save}<span>保存</span></button>`,
+    });
+    const el = d.el;
+
+    const bodyEl = $('#an-body', el);
+    bodyEl.addEventListener('input', () => {
+      $('[data-body-len]', el).textContent = bodyEl.value.length;
+    });
+
+    const imageEl = $('#an-image', el);
+    const syncThumb = () => {
+      const value = imageEl.value.trim();
+      const thumb = $('[data-image-thumb]', el);
+      thumb.classList.toggle('is-empty', !value);
+      thumb.innerHTML = value ? `<img src="${esc(value)}" alt="" />` : icons.media;
+    };
+    imageEl.addEventListener('input', syncThumb);
+    $('#an-clear-image', el).addEventListener('click', () => {
+      imageEl.value = '';
+      syncThumb();
+    });
+
+    // 配图走媒体库，和文章封面同一个选择器
+    $('#an-pick', el).addEventListener('click', async () => {
+      const media = await loadMedia(true);
+      const images = media.items.filter((m) => m.kind === 'image');
+      const picker = openDrawer({
+        title: '选择配图',
+        body: images.length
+          ? `<div class="media-grid">${images
+              .map(
+                (m) => `<button class="media" data-choose="${esc(m.path)}" style="border:0;padding:0;text-align:left;background:transparent">
+                <span class="media__thumb"><img src="${esc(m.path)}" alt="" loading="lazy" /></span>
+                <span class="media__body"><span class="media__name">${esc(m.name)}</span></span>
+              </button>`,
+              )
+              .join('')}</div>`
+          : `<div class="empty">${icons.media}<strong>媒体库里还没有图片</strong><span>先去媒体库上传。</span></div>`,
+      });
+      picker.el.querySelectorAll('[data-choose]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          imageEl.value = btn.dataset.choose;
+          syncThumb();
+          picker.close();
+        }),
+      );
+    });
+
+    $('[data-cancel]', el).addEventListener('click', d.close);
+
+    $('[data-save]', el).addEventListener('click', async (event) => {
+      const btn = event.currentTarget;
+      const payload = {
+        title: $('#an-title', el).value.trim(),
+        body: bodyEl.value.trim(),
+        image: imageEl.value.trim(),
+        url: $('#an-url', el).value.trim(),
+        urlLabel: $('#an-url-label', el).value.trim(),
+        pinned: $('#an-pinned', el).checked,
+        startAt: $('#an-start', el).value,
+        endAt: $('#an-end', el).value,
+      };
+      if (!payload.title) {
+        toast('先写个标题', 'error');
+        $('#an-title', el).focus();
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = item
+          ? await api.put(`/api/announcements/${encodeURIComponent(item.id)}`, payload)
+          : await api.post('/api/announcements', payload);
+        items = res.items || [];
+        paint();
+        d.close();
+        toast(res.item?.state === 'live' ? '已保存，首页已置顶' : '已保存');
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  };
+
+  $('#an-new', root).addEventListener('click', () => openEditor(null));
+  $('#an-site', root).addEventListener('click', () => openSite(siteHref('')));
+
+  list.addEventListener('click', async (event) => {
+    const edit = event.target.closest('[data-edit]');
+    if (edit) {
+      const item = items.find((entry) => entry.id === edit.dataset.edit);
+      if (item) openEditor(item);
+      return;
+    }
+    const del = event.target.closest('[data-del]');
+    if (!del) return;
+    const item = items.find((entry) => entry.id === del.dataset.del);
+    if (!item) return;
+    const sure = await dangerDialog({
+      title: '删除这条公告？',
+      body: '<p>首页和归档里的这一条会一起消失。</p>',
+      facts: [`${item.title} · ${announceWindow(item)}`],
+      confirmText: '删除公告',
+    });
+    if (!sure) return;
+    try {
+      const res = await api.del(`/api/announcements/${encodeURIComponent(item.id)}`);
+      items = res.items || [];
+      paint();
+      toast('已删除');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+}
+
+/* ============================== 节日 ============================== */
+
+const FESTIVAL_EFFECT_TEXT = { snow: '下雪', rain: '下雨', none: '无特效' };
+
+/**
+ * 「今天」卡：左侧日期，右侧命中结果。
+ * 日期判断在服务端做（同一天、同一台机器），前台用的是同一份目录。
+ */
+function festivalTodayHtml(data) {
+  const weekday = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][
+    new Date(`${data.today}T00:00:00`).getDay()
+  ];
+  const [, month, day] = data.today.split('-');
+  const active = data.active;
+  const entry = active ? data.catalog.find((item) => item.id === active.id) : null;
+  const upcoming = data.catalog
+    .filter((item) => item.enabled && item.next && item.next !== data.today)
+    .sort((a, b) => a.next.localeCompare(b.next))[0];
+
+  const head = active
+    ? `<div class="fs-today__head">
+        <span class="chip chip--ok">${icons.check}${data.mode === 'fixed' ? '固定生效' : '正在生效'}</span>
+        <h2 class="fs-today__name">${esc(active.name)}</h2>
+      </div>
+      <p class="fs-today__note">${esc(entry?.note || '')}</p>
+      <dl class="fs-facts">
+        <div>
+          <dt>主题色</dt>
+          <dd><span class="fs-dot" style="--fs:${esc(active.color)}"></span>${esc(active.color)}</dd>
+        </div>
+        <div>
+          <dt>首页图案</dt>
+          <dd><span class="fs-mark">${entry?.markSvg || ''}</span>${esc(active.name)}</dd>
+        </div>
+        <div>
+          <dt>天气特效</dt>
+          <dd>${FESTIVAL_EFFECT_TEXT[active.effect] || '无特效'}</dd>
+        </div>
+      </dl>`
+    : `<div class="fs-today__head">
+        <span class="chip chip--off">${icons.clock}${data.enabled ? '未命中节日' : '总开关已关闭'}</span>
+        <h2 class="fs-today__name">按站点主题色走</h2>
+      </div>
+      <p class="fs-today__note">${
+        data.enabled
+          ? '今天不在任何节日窗口里，前台没有节日图案和天气特效。'
+          : '节日总开关关着，即使命中节日窗口也不会换主题。'
+      }</p>
+      ${upcoming ? `<p class="fs-today__next">下一个：<b>${esc(upcoming.name)}</b> · ${esc(upcoming.next)}</p>` : ''}`;
+
+  return `
+    <div class="fs-today__date">
+      <span class="fs-today__label">今天</span>
+      <strong class="fs-today__day">${esc(month)} / ${esc(day)}</strong>
+      <span class="fs-today__year">${esc(data.today.slice(0, 4))} · ${weekday}</span>
+    </div>
+    <div class="fs-today__body">${head}</div>`;
+}
+
+async function viewFestivals(route, root) {
+  setCrumbs(['后台', '节日']);
+  const data = await api.get('/api/festivals');
+  const draft = {
+    enabled: data.enabled,
+    mode: data.mode,
+    fixed: data.fixed,
+    overrides: Object.fromEntries(data.catalog.map((item) => [item.id, { enabled: item.enabled }])),
+  };
+
+  const modeOption = (value, title, desc) => `
+    <label class="fs-mode">
+      <input type="radio" name="fs-mode" value="${value}" ${draft.mode === value ? 'checked' : ''} />
+      <span class="fs-mode__body">
+        <b>${title}</b>
+        <span>${desc}</span>
+      </span>
+    </label>`;
+
+  root.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">节日</h1>
+        <p class="page-lead">按当天日期自动换主题色、首页右上角图案和天气特效。保存后刷新前台即生效，不用重新构建。</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--secondary" id="fs-site">${icons.external}<span>看前台</span></button>
+        <button class="btn btn--primary" id="fs-save">${icons.save}<span>保存</span></button>
+      </div>
+    </div>
+
+    <section class="card fs-today" id="fs-status">${festivalTodayHtml(data)}</section>
+
+    <section class="card fs-panel">
+      <div class="card__head">
+        <h2 class="card__title">生效方式</h2>
+        <span class="card__meta">${data.catalog.length} 个节日</span>
+      </div>
+      <div class="fs-modes" role="radiogroup" aria-label="节日生效方式">
+        ${modeOption('auto', '跟随日期', '命中节日窗口就自动换上，平时用站点主题色。')}
+        ${modeOption('fixed', '固定某个节日', '所有页面都按这个节日走，方便提前看效果或截图。')}
+        ${modeOption('off', '全部关闭', '只保留配置，前台完全不接管主题。')}
+      </div>
+
+      <div class="fs-controls">
+        <label class="field">
+          <span class="field__label">钉在哪个节日</span>
+          <select class="input" id="fs-fixed">
+            ${data.catalog
+              .map(
+                (item) =>
+                  `<option value="${item.id}" ${item.id === draft.fixed ? 'selected' : ''}>${esc(item.name)} · ${esc(item.dates)}</option>`,
+              )
+              .join('')}
+          </select>
+        </label>
+
+        <label class="switch">
+          <input type="checkbox" id="fs-enabled" ${draft.enabled ? 'checked' : ''} />
+          <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+          <span class="switch__text"><b>节日主题总开关</b><span>关掉后前台完全按站点主题色走，节日配置都留着。</span></span>
+        </label>
+      </div>
+
+      <p class="field__hint" style="margin-top:12px">
+        节日色优先于设置页的站点主题色；退出节日窗口后自动回到主题色。判断发生在页面加载时，跨天之后刷新一下即可。
+      </p>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">节日清单</h2>
+        <span class="card__meta">单独关掉的节日，到了日子也不会接管主题</span>
+      </div>
+      <div class="fs-list">
+        <div class="fs-row fs-row--head">
+          <span>图案</span>
+          <span>节日</span>
+          <span>日期</span>
+          <span>主题色</span>
+          <span class="fs-col--sm">特效</span>
+          <span class="fs-col--md">下一次</span>
+          <span class="fs-col--sw">启用</span>
+        </div>
+        ${data.catalog
+          .map(
+            (item) => `
+          <div class="fs-row">
+            <span class="fs-row__mark" aria-hidden="true">${item.markSvg}</span>
+            <span class="fs-row__name"><b>${esc(item.name)}</b><span>${esc(item.note)}</span></span>
+            <span class="fs-row__dates">${esc(item.dates)}</span>
+            <span class="fs-row__color"><span class="fs-dot" style="--fs:${esc(item.color)}"></span>${esc(item.color)}</span>
+            <span class="fs-col--sm">${FESTIVAL_EFFECT_TEXT[item.effect] || '无特效'}</span>
+            <span class="fs-col--md">${item.next ? esc(item.next) : '—'}</span>
+            <span class="fs-col--sw">
+              <label class="switch switch--row" title="单独开关">
+                <input type="checkbox" data-fs-item="${item.id}" ${item.enabled ? 'checked' : ''} />
+                <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              </label>
+            </span>
+          </div>`,
+          )
+          .join('')}
+      </div>
+
+      <div class="fs-note">
+        <p><b>再加一个节日</b>：在 <code>src/lib/festivals.mjs</code> 的目录里加一项，写清名字、配色、图案、特效和日期口径；固定日期用 <code>annual</code>（可跨年），农历或星期类用 <code>windows</code>。图案从 <code>src/lib/festival-marks.mjs</code> 里挑或照同样画法补一个，保存一次就出现在上面这份清单里。</p>
+        <p>春节用 2025–2045 的公历日期表，表外年份不自动生效；黑色星期五按「11 月第 4 个星期五」每年现算。</p>
+      </div>
+    </section>`;
+
+  const syncMode = () => {
+    const checked = $('input[name="fs-mode"]:checked', root);
+    draft.mode = checked ? checked.value : 'auto';
+    $('#fs-fixed').disabled = draft.mode !== 'fixed';
+  };
+  $$('input[name="fs-mode"]', root).forEach((el) => el.addEventListener('change', syncMode));
+  syncMode();
+
+  $('#fs-fixed').addEventListener('change', (e) => {
+    draft.fixed = e.target.value;
+  });
+  $('#fs-enabled').addEventListener('change', (e) => {
+    draft.enabled = e.target.checked;
+  });
+  $$('[data-fs-item]', root).forEach((el) =>
+    el.addEventListener('change', (e) => {
+      draft.overrides[e.target.dataset.fsItem] = { enabled: e.target.checked };
+    }),
+  );
+  $('#fs-site').addEventListener('click', () => openSite());
+
+  $('#fs-save').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await api.put('/api/festivals', { config: draft });
+      $('#fs-status').innerHTML = festivalTodayHtml(res);
+      toast('已保存，刷新前台就能看到');
+    } catch (ex) {
+      toast(ex.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 /* ============================== 设置 ============================== */
 
 async function viewSettings(route, root) {
   setCrumbs(['后台', '设置']);
+  const [infoRes, profileRes, designRes] = await Promise.all([
+    api.get('/api/info'),
+    api.get('/api/profile'),
+    api.get('/api/design'),
+  ]);
+  const info = infoRes.info || {};
+  const runtime = infoRes.runtime || {};
   const s = state.settings || {};
-  const site = state.info?.siteUrl && !state.info.siteUrl.includes('example.com') ? state.info.siteUrl : 'http://127.0.0.1:4321/';
+  const profile = profileRes.profile || infoRes.profile || {};
+  const site = info.siteUrl && !info.siteUrl.includes('example.com') ? info.siteUrl : 'http://127.0.0.1:4321/';
   const kv = (k, v) => `<div class="kv__row"><span class="kv__k">${esc(k)}</span><span class="kv__v">${v}</span></div>`;
+
+  const PRESETS = [
+    { hex: '#0f6cbd', name: 'Fluent 蓝' },
+    { hex: '#038387', name: '蓝绿' },
+    { hex: '#8764b8', name: '紫' },
+    { hex: '#c239b3', name: '品红' },
+    { hex: '#c50f1f', name: '红' },
+    { hex: '#ca5010', name: '橙' },
+    { hex: '#498205', name: '绿' },
+    { hex: '#4b5563', name: '石墨' },
+  ];
+
+  /* 色阶预览：和 src/lib/brand.ts 同一套台阶，只算四档够看就行 */
+  const preview = (hex) => {
+    const value = hex.replace('#', '');
+    const r = parseInt(value.slice(0, 2), 16) / 255;
+    const g = parseInt(value.slice(2, 4), 16) / 255;
+    const b = parseInt(value.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    if (d === 0) return { base: hex, hover: hex, pressed: hex, tint: '#f5f5f5' };
+    const sat = Math.max(d / (1 - Math.abs(2 * l - 1)), 0.24);
+    let h = 0;
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h = ((h * 60) + 360) % 360;
+    const color = (light) => `hsl(${h.toFixed(1)} ${(sat * 100).toFixed(1)}% ${(Math.min(100, Math.max(0, light))).toFixed(1)}%)`;
+    return {
+      base: hex,
+      hover: color(l * 100 - 6),
+      pressed: color(l * 100 - 14),
+      tint: `hsl(${h.toFixed(1)} ${Math.min(sat * 100, 72).toFixed(1)}% 95.5%)`,
+    };
+  };
+
+  const current = profile.themeColor || '#0f6cbd';
+  const pv = preview(current);
+
+  /* 界面风格：目录来自 /api/design（后台与前台共用 src/lib/design.mjs 那一份）。
+     目前只有 Fluent 2 有实现，另外三套是留好的接口 —— 选了也仍然是 Fluent 2 的样子。 */
+  const skins = designRes.systems || designRes.options || [];
+  const skinActive = designRes.active || 'fluent2';
+  const skinOf = (id) => skins.find((s) => s.id === id) || skins[0] || { id, name: id, status: 'scaffold' };
+  const skinHint = (id) => {
+    const s = skinOf(id);
+    return s.status === 'ready'
+      ? '已保存：前台刷新就是这套。'
+      : `已保存：${s.name} 的接口在这里，样式还没写 —— 前台暂时仍按 Fluent 2 渲染，等这套皮肤落地再换。`;
+  };
 
   root.innerHTML = `
     <div class="page-head">
       <div>
         <h1 class="page-title">设置</h1>
-        <p class="page-lead">这一页基本只读：站点信息来自项目文件，账号密码来自 <code>.env</code>。</p>
+        <p class="page-lead">站点身份与主题色写进 <code>src/data/site.json</code>；其余是只读信息，账号密码来自 <code>.env</code>。</p>
       </div>
       <div class="page-actions">
         <a class="btn btn--secondary" data-open-site href="${esc(site)}" target="_blank" rel="noreferrer">${icons.external}<span>打开前台</span></a>
       </div>
     </div>
-    <div class="grid grid--2">
+
+    <div class="settings-flow">
       <section class="card">
-        <div class="card__head"><h2 class="card__title">站点</h2><span class="card__meta">astro.config.mjs</span></div>
-        <div class="kv">
-          ${kv('项目', esc(state.info?.name || '—'))}
-          ${kv('版本', `v${esc(state.info?.version || '—')}`)}
-          ${kv('站点地址', `<a href="${esc(site)}" target="_blank" rel="noreferrer">${esc(state.info?.siteUrl || '未设置')}</a>`)}
-          ${kv('子路径', esc(state.info?.base || '根目录'))}
-          ${kv('内容目录', `<code>${esc(s.contentDir || '')}</code>`)}
-          ${kv('媒体目录', `<code>${esc(s.mediaDir || '')}</code>`)}
+        <div class="card__head"><h2 class="card__title">站点身份</h2><span class="card__meta">site.json · site</span></div>
+        <label class="field">
+          <span class="field__label">站点名</span>
+          <input class="input" id="set-title" maxlength="60" value="${esc(profile.site?.title || '')}" />
+        </label>
+        <label class="field">
+          <span class="field__label">副标题</span>
+          <input class="input" id="set-tagline" maxlength="80" value="${esc(profile.site?.tagline || '')}" />
+          <span class="field__hint">首页大标题下面那一行，也进 <code>&lt;title&gt;</code>。</span>
+        </label>
+        <label class="field">
+          <span class="field__label">站点描述</span>
+          <textarea class="textarea" id="set-desc" rows="3" maxlength="200">${esc(profile.site?.description || '')}</textarea>
+          <span class="field__hint">给搜索引擎和社交卡片用的 200 字以内摘要。</span>
+        </label>
+        <div class="row">
+          <button class="btn btn--primary" id="set-identity-save">${icons.save}<span>保存站点信息</span></button>
+          <span class="spacer"></span>
+          <span class="field__hint">这三项在构建时注入页面，保存后重新构建前台才会变。</span>
         </div>
-        <p class="field__hint" style="margin-top:12px">上线前把 <code>SITE_URL</code> 换成真实域名，其余路径不用动。</p>
       </section>
 
       <section class="card">
-        <div class="card__head"><h2 class="card__title">评论</h2><span class="chip ${s.giscusReady ? 'chip--ok' : 'chip--off'}">${s.giscusReady ? '已接通' : '缺配置'}</span></div>
-        <div class="kv">
-          ${kv('方案', 'giscus · GitHub Discussions')}
-          ${kv('仓库', esc(s.giscusRepo || '未配置'))}
-          ${kv('主题', 'Fluent 2 自定义（跟随深浅色）')}
+        <div class="card__head"><h2 class="card__title">外观</h2><span class="chip chip--brand" id="set-color-hex">${esc(current)}</span></div>
+        <p class="card__meta" style="margin-bottom:14px">前台整条品牌色阶都从这个颜色推出来：按钮、链接、选中态、浅底、描边一起变，深浅两套各自算。改完立即写进 <code>public/brand/theme.json</code>，前台刷新一下就是新颜色，不用重新构建。</p>
+        <div class="swatches" id="set-swatches">
+          ${PRESETS.map(
+            (p) => `<button type="button" class="swatch${p.hex === current ? ' is-active' : ''}" data-hex="${p.hex}" style="--sw:${p.hex}" title="${p.name}">
+              <span class="swatch__dot"></span><span class="swatch__name">${p.name}</span>
+            </button>`,
+          ).join('')}
         </div>
-        <p class="field__hint" style="margin-top:12px">评论存在 GitHub Discussions，后台不代管；审核和删除去仓库的 Discussions 页。</p>
+        <div class="appearance__custom">
+          <label class="field" style="margin:0">
+            <span class="field__label">自定义颜色</span>
+            <input class="input" id="set-color-text" maxlength="7" value="${esc(current)}" style="width:112px;font-variant-numeric:tabular-nums" />
+          </label>
+          <input type="color" class="colorinput" id="set-color-pick" value="${esc(current)}" aria-label="取色" />
+          <span class="spacer"></span>
+          <span class="appearance__state" id="set-color-state">已保存</span>
+        </div>
+        <div class="ramp" id="set-ramp">
+          <span class="ramp__item" style="background:${pv.base}"><b>主色</b></span>
+          <span class="ramp__item" style="background:${pv.hover}"><b>悬停</b></span>
+          <span class="ramp__item" style="background:${pv.pressed}"><b>按下</b></span>
+          <span class="ramp__item ramp__item--tint" style="background:${pv.tint}"><b>浅底</b></span>
+        </div>
+        <p class="field__hint" style="margin-top:10px">默认的 <code>#0f6cbd</code> 直接用 Fluent 官方色阶；换成别的颜色会按 HSL 台阶重新推导。上面的色阶是即时预览，保存后前台同步。</p>
+
+        <div class="appearance__mode">
+          <div>
+            <h3 class="appearance__mode-title">深浅色</h3>
+            <p class="field__hint" style="margin:0">只影响你眼前这套后台界面，记在这台浏览器里；前台跟着访客自己的系统走。</p>
+          </div>
+          <div class="row" style="gap:8px">
+            <button class="btn btn--sm ${state.theme === 'light' ? 'btn--primary' : 'btn--secondary'}" data-theme-set="light">${icons.sun}<span>浅色</span></button>
+            <button class="btn btn--sm ${state.theme === 'dark' ? 'btn--primary' : 'btn--secondary'}" data-theme-set="dark">${icons.moon}<span>深色</span></button>
+          </div>
+        </div>
+
+        <div class="appearance__rule" role="separator"></div>
+
+        <div class="skins__head">
+          <div>
+            <h3 class="appearance__mode-title">界面风格</h3>
+            <p class="field__hint" style="margin:0">决定前台用哪套设计语言。四套共用一组 <code>--design-*</code> 变量，组件不认哪套皮肤；没实现的风格会落回 Fluent 2，不会把站点弄乱。</p>
+          </div>
+          <span class="chip chip--off" id="set-skin-state">${esc(skinOf(skinActive).name)}</span>
+        </div>
+        <div class="skins" id="set-skins">
+          ${skins
+            .map(
+              (s) => `<button type="button" class="skin${s.id === skinActive ? ' is-active' : ''}" data-skin="${esc(s.id)}" data-status="${esc(s.status)}" aria-pressed="${s.id === skinActive ? 'true' : 'false'}">
+                <span class="skin__top">
+                  <span class="skin__name">${esc(s.name)}</span>
+                  <span class="chip ${s.status === 'ready' ? 'chip--ok' : 'chip--off'}">${s.status === 'ready' ? '已实现' : '脚手架'}</span>
+                </span>
+                <span class="skin__org">${esc(s.org || '')}</span>
+                <span class="skin__desc">${esc(s.blurb || '')}</span>
+              </button>`,
+            )
+            .join('')}
+        </div>
+        <p class="field__hint skin__hint" id="set-skin-hint">${esc(skinHint(skinActive))}</p>
+      </section>
+
+      <section class="card">
+        <div class="card__head"><h2 class="card__title">运行时</h2><span class="card__meta">只读</span></div>
+        <div class="kv">
+          ${kv('Node', esc(runtime.node || '—'))}
+          ${kv('Astro', `v${esc(runtime.astro || '—')}`)}
+          ${kv('平台', `<code>${esc(runtime.platform || '—')}</code>`)}
+          ${kv('端口', `后台 <code>${esc(runtime.ports?.admin ?? s.port ?? 4322)}</code> · dev <code>${esc(runtime.ports?.dev ?? 4321)}</code> · preview <code>${esc(runtime.ports?.preview ?? 4331)}</code>`)}
+          ${kv('文章', `${fmtNum(runtime.posts || 0)} 篇（含草稿）`)}
+          ${kv('媒体', `${fmtNum(runtime.media?.count || 0)} 个 · ${fmtBytes(runtime.media?.total || 0)}`)}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head"><h2 class="card__title">数据文件</h2><span class="card__meta">data/</span></div>
+        <div class="kv">
+          ${(runtime.data || [])
+            .map((f) =>
+              kv(
+                f.path.replace(/^data\//, ''),
+                f.exists
+                  ? `${fmtBytes(f.size)} · ${timeAgo(f.modified)}`
+                  : '<span class="chip chip--off">还没有</span>',
+              ),
+            )
+            .join('')}
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn--secondary" id="set-export">${icons.download}<span>导出评论与阅读量</span></button>
+          <span class="spacer"></span>
+          <span class="field__hint">正文和媒体都在 git 里，导出只打包运行时数据。</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">评论</h2>
+          <span class="chip ${s.comments?.moderation === 'auto' ? 'chip--ok' : 'chip--draft'}">${s.comments?.moderation === 'auto' ? '自动通过' : '人工审核'}</span>
+        </div>
+        <div class="kv">
+          ${kv('方案', '自建 · 本进程提供 API')}
+          ${kv('待审核', `${fmtNum(s.comments?.pending || 0)} 条`)}
+          ${kv('存储', '<code>data/comments.json</code>')}
+          ${kv('审核方式', s.comments?.moderation === 'auto' ? '干净的立刻显示，命中规则仍拦' : '新评论先等你点通过')}
+        </div>
+        <div class="row" style="margin-top:12px">
+          <a class="btn btn--secondary btn--sm" href="#/comments?status=pending">去审核</a>
+          <a class="btn btn--subtle btn--sm" href="#/comments">全部评论</a>
+        </div>
       </section>
 
       <section class="card">
@@ -2346,17 +3993,11 @@ async function viewSettings(route, root) {
           ${kv('账号', esc(state.user || '—'))}
           ${kv('监听', `<code>127.0.0.1:${esc(s.port || 4322)}</code>`)}
           ${kv('会话', '12 小时滑动过期')}
+          ${kv('项目', `${esc(info.name || '—')} · v${esc(info.version || '—')}`)}
+          ${kv('站点地址', `<a href="${esc(site)}" target="_blank" rel="noreferrer">${esc(info.siteUrl || '未设置')}</a>`)}
+          ${kv('子路径', esc(info.base || '根目录'))}
         </div>
         <p class="field__hint" style="margin-top:12px">改密码：编辑 <code>.env</code> 的 <code>ADMIN_PASSWORD</code>（或换成 <code>ADMIN_PASSWORD_HASH</code>）后重启后台。</p>
-      </section>
-
-      <section class="card">
-        <div class="card__head"><h2 class="card__title">外观</h2></div>
-        <p class="card__meta" style="margin-bottom:12px">深浅色跟着 <code>data-theme</code> 走，和前台同一套 token。</p>
-        <div class="row">
-          <button class="btn ${state.theme === 'light' ? 'btn--primary' : 'btn--secondary'}" data-theme-set="light">${icons.sun}<span>浅色</span></button>
-          <button class="btn ${state.theme === 'dark' ? 'btn--primary' : 'btn--secondary'}" data-theme-set="dark">${icons.moon}<span>深色</span></button>
-        </div>
       </section>
 
       <section class="card">
@@ -2372,15 +4013,184 @@ async function viewSettings(route, root) {
       <section class="card card--flat">
         <div class="card__head"><h2 class="card__title">数据在哪</h2></div>
         <p class="card__meta">
-          文章就是 <code>src/content/blog/*.md</code>，媒体是 <code>public/media</code>，两者都在 git 里。后台不建数据库，也不复制一份内容，所以「后台改了站点没变」这种事故不会发生。
+          文章就是 <code>src/content/blog/*.md</code>，媒体是 <code>public/media</code>，站点身份在 <code>src/data/site.json</code>，两者都在 git 里。后台不建数据库，也不复制一份内容，所以「后台改了站点没变」这种事故不会发生。
         </p>
       </section>
     </div>`;
 
+  /* ---------------- 站点身份 ---------------- */
+  $('#set-identity-save').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await api.put('/api/profile', {
+        site: {
+          title: $('#set-title').value,
+          tagline: $('#set-tagline').value,
+          description: $('#set-desc').value,
+        },
+      });
+      state.info = { ...state.info, ...res.profile.site, name: state.info?.name };
+      toast('站点信息已保存，重新构建后前台生效');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* ---------------- 外观：主题色（即时预览，防抖落盘） ---------------- */
+  const stateLabel = $('#set-color-state');
+  const setState = (text, kind = '') => {
+    stateLabel.textContent = text;
+    stateLabel.dataset.state = kind;
+  };
+
+  const paintRamp = (hex, syncText = true) => {
+    const p = preview(hex);
+    $('#set-ramp').innerHTML = `
+      <span class="ramp__item" style="background:${p.base}"><b>主色</b></span>
+      <span class="ramp__item" style="background:${p.hover}"><b>悬停</b></span>
+      <span class="ramp__item" style="background:${p.pressed}"><b>按下</b></span>
+      <span class="ramp__item ramp__item--tint" style="background:${p.tint}"><b>浅底</b></span>`;
+    $('#set-color-hex').textContent = hex;
+    $('#set-color-pick').value = hex;
+    if (syncText) $('#set-color-text').value = hex;
+    $$('#set-swatches .swatch').forEach((el) => el.classList.toggle('is-active', el.dataset.hex === hex));
+  };
+
+  /**
+   * 预览走后台现算的 /assets/brand-theme.css?hex=：换掉自己的样式表就见效，
+   * 和前台将来读 theme.json 拿到的是同一套色阶，不会「预览好看、线上不一样」。
+   */
+  const applyPreview = (hex, syncText = true) => {
+    paintRamp(hex, syncText);
+    const link = document.getElementById('brand-theme');
+    if (link) link.setAttribute('href', `/assets/brand-theme.css?hex=${encodeURIComponent(hex)}`);
+    document.documentElement.dataset.brand = hex;
+  };
+
+  const normalize = (value) => {
+    const raw = String(value || '').trim().toLowerCase();
+    const short = /^#?([0-9a-f]{3})$/.exec(raw);
+    if (short) return `#${[...short[1]].map((c) => c + c).join('')}`;
+    const full = /^#?([0-9a-f]{6})$/.exec(raw);
+    return full ? `#${full[1]}` : '';
+  };
+
+  let chosen = current;
+  let savedTimer = 0;
+  let saveSeq = 0;
+
+  const saveColor = async (hex) => {
+    const seq = ++saveSeq;
+    setState('正在应用…', 'busy');
+    try {
+      const res = await api.put('/api/profile', { themeColor: hex });
+      if (seq !== saveSeq) return; // 后来又改了，这次的结果不算数
+      chosen = res.profile.themeColor;
+      applyPreview(chosen);
+      setState('已保存 · 前台刷新即生效', 'ok');
+      toast(`主题色 ${chosen} 已生效`);
+    } catch (err) {
+      if (seq !== saveSeq) return;
+      setState('保存失败', 'error');
+      toast(err.message, 'error');
+    }
+  };
+
+  const queue = (hex, syncText = true) => {
+    chosen = hex;
+    applyPreview(hex, syncText);
+    setState('正在应用…', 'busy');
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => void saveColor(hex), 450);
+  };
+
+  $('#set-swatches').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hex]');
+    if (!btn) return;
+    queue(btn.dataset.hex);
+  });
+
+  $('#set-color-pick').addEventListener('input', (e) => queue(e.target.value));
+
+  $('#set-color-text').addEventListener('input', (e) => {
+    const hex = normalize(e.target.value);
+    if (hex && hex !== chosen) queue(hex, false);
+  });
+
+  /* ---------------- 导出 ---------------- */
+  $('#set-export').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/export', { credentials: 'same-origin' });
+      if (res.status === 401) {
+        showLogin();
+        throw new Error('登录已失效');
+      }
+      if (!res.ok) throw new Error(`导出失败（${res.status}）`);
+      const name =
+        /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] ??
+        'pirrorism-backup.json';
+      const href = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+      toast('数据已导出');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* ---------------- 外观：界面风格（选了就存，前台刷新即生效） ---------------- */
+  const skinsBox = $('#set-skins');
+  if (skinsBox) {
+    skinsBox.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-skin]');
+      if (!btn || btn.classList.contains('is-active') || btn.dataset.busy) return;
+      btn.dataset.busy = '1';
+      try {
+        const res = await api.put('/api/design', { active: btn.dataset.skin });
+        const active = res.active || btn.dataset.skin;
+        $$('#set-skins .skin').forEach((el) => {
+          const on = el.dataset.skin === active;
+          el.classList.toggle('is-active', on);
+          el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const label = $('#set-skin-state');
+        if (label) label.textContent = skinOf(active).name;
+        const hint = $('#set-skin-hint');
+        if (hint) hint.textContent = skinHint(active);
+        toast(
+          res.ready
+            ? `已切换到 ${skinOf(active).name}，前台刷新即生效`
+            : `${skinOf(active).name} 的接口已记住，样式待实现`,
+        );
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        delete btn.dataset.busy;
+      }
+    });
+  }
+
+  /* ---------------- 外观：深浅色（只换眼前这套后台） ---------------- */
   root.querySelectorAll('[data-theme-set]').forEach((btn) =>
     btn.addEventListener('click', () => {
       applyTheme(btn.dataset.themeSet);
-      viewSettings(route, root);
+      root.querySelectorAll('[data-theme-set]').forEach((el) => {
+        const active = el.dataset.themeSet === state.theme;
+        el.classList.toggle('btn--primary', active);
+        el.classList.toggle('btn--secondary', !active);
+      });
     }),
   );
 }

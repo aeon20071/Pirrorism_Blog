@@ -4,23 +4,26 @@
  * 引入顺序很重要：
  *   1. tailwindcss           Tailwind v4 本体（含 preflight）
  *   2. fluent-tokens.css     Fluent 2 官方原始 token（:root / .dark）
- *   3. theme.css             语义化映射（@theme inline）+ 本地化覆盖
- *   4. base.css              页面基础样式 + Acrylic / Mica 材质
- *   5. prose.css             Markdown 正文排版
- *   6. post.css              文章详情页外壳（页头 / 封面 / 目录 / 进度条 / 入场）
- *   7. pages.css             列表型页面（首页 / 分类 / 标签）的 hero、卡片、标签云
- *   8. category.css          分类体系：强调色、导航下拉窗、五个分类页各自的布局
- *   9. comments.css          评论区外壳 / 计数 / 跳到评论与返回按钮
- *  10. player.css            Video.js 10 播放器的 Fluent 2 主题映射
- *  11. podcast.css          播客「播放本期」药丸 + 播放卡片
- *  12. persona.css           顶栏作者头像与联系卡片
- *  13. lightbox.css          图片灯箱
- *  14. drawer.css            移动端导航抽屉
+ *   3. design/index.css      界面风格接口：把 token 收成 --design-*，另三套是脚手架
+ *   4. theme.css             语义化映射（@theme inline）+ 本地化覆盖
+ *   5. base.css              页面基础样式 + Acrylic / Mica 材质
+ *   6. prose.css             Markdown 正文排版
+ *   7. post.css              文章详情页外壳（页头 / 封面 / 目录 / 进度条 / 入场）
+ *   8. pages.css             列表型页面（首页 / 分类 / 标签）的 hero、卡片、标签云
+ *   9. category.css          分类体系：强调色、导航下拉窗、五个分类页各自的布局
+ *  10. comments.css          评论区外壳 / 计数 / 跳到评论与返回按钮
+ *  11. player.css            Video.js 10 播放器的 Fluent 2 主题映射
+ *  12. podcast.css          播客「播放本期」药丸 + 播放卡片
+ *  13. persona.css           顶栏作者头像与联系卡片
+ *  14. lightbox.css          图片灯箱
+ *  15. drawer.css            移动端导航抽屉
+ *  16. festival.css          节日主题：首页右上角图案、雪 / 雨粒子层
  *
  * 只在 BaseLayout.astro 里 import 一次。
  */
 @import 'tailwindcss';
 @import './fluent-tokens.css';
+@import './design/index.css';
 @import './theme.css';
 @import './base.css';
 @import './prose.css';
@@ -33,3 +36,4 @@
 @import './persona.css';
 @import './lightbox.css';
 @import './drawer.css';
+@import './festival.css';

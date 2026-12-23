@@ -1,0 +1,23 @@
+/**
+ * Material 3 —— 脚手架（尚未实现）。
+ *
+ * 这里是「接口」，不是皮肤。落实的时候只改这一个文件：
+ * 在下面把 --design-* 那组变量填上，组件侧一行都不用动。
+ *
+ * 要做的几件事（对着 Material 3 的规范来）：
+ *   - 形状：控件圆角更大（约 12/16px），卡片可以到 24–28px；M3 的形状是有语义的。
+ *   - 层次：不用投影堆深度，靠 surface / surface-container 的色调分层；
+ *     所以 --design-elevation-card 在这里可能是一段很淡的色调阴影，而不是黑投影。
+ *   - 状态：state layer —— 悬停叠 8%、按下叠 12% 的前景色，不改背景；
+ *     对应 --design-state-hover / --design-state-pressed。
+ *   - 动效：emphasized / standard 两套曲线，时长比 Fluent 略长。
+ *   - 字体：Roboto Flex / 思源黑体一类的无衬线，字重层级更分明。
+ *
+ * 现在整块是空的：[data-design='material3'] 不覆写任何变量，
+ * 于是 <html> 上的变量仍然来自 fluent2.css 的基线，页面看起来就是 Fluent 2。
+ * 后台会把这个状态标成「脚手架 · 继承 Fluent 2」。
+ */
+
+[data-design='material3'] {
+  /* TODO(material3)：按上面的契约覆写 --design-* 变量 */
+}

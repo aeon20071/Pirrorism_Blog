@@ -2,9 +2,29 @@
 /** 关于页。内容直接写在这里（不是内容集合），改文案改这个文件即可。 */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { SITE } from '@/config';
+import { personLd, breadcrumbLd } from '@/lib/seo';
+import { url } from '@/lib/url';
+
+const origin = Astro.site ?? Astro.url;
+/** 关于页就是作者的 Entity 主页：Person + 面包屑 */
+const ld = [
+  personLd(origin),
+  breadcrumbLd(
+    [
+      { name: '首页', path: url('') },
+      { name: '关于', path: url('about/') },
+    ],
+    origin,
+  ),
+];
 ---
 
-<BaseLayout title="关于" description={`关于 ${SITE.title}`}>
+<BaseLayout
+  title="关于"
+  description={`关于 ${SITE.title}`}
+  jsonLd={ld}
+  imageAlt={`关于 ${SITE.title}`}
+>
   <div class="content-width page">
     <h1 class="text-title1 font-semibold text-fg1">关于</h1>
 
@@ -32,7 +52,7 @@ import { SITE } from '@/config';
 
       <h2>怎么联系</h2>
       <ul>
-        <li>GitHub：<a href={SITE.links.github} target="_blank" rel="noopener noreferrer">aeon20071</a></li>
+        <li>GitHub：<a href={SITE.links.github} target="_blank" rel="noopener noreferrer">{SITE.links.githubHandle}</a></li>
         <li>邮箱：<a href={`mailto:${SITE.links.mail}`}>{SITE.links.mail}</a></li>
         <li>抖音：{SITE.links.douyin}</li>
         <li>订阅：<a href={SITE.links.rss}>RSS</a></li>

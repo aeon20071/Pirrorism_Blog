@@ -1,0 +1,436 @@
+---
+/**
+ * 首页置顶公告。
+ *
+ * 数据来自 /brand/announcements.json —— 后台每存一次就重写这份文件，
+ * 所以「发布」和「到点下线」都只需要刷新页面，不用重新构建。
+ * 页面里先留一个空壳（hidden），脚本取到正在公告的条目才铺开，
+ * 没有公告时首页看起来和以前一样，不会多出一条空盒子。
+ *
+ * 判断「是否还该出现」在浏览器里现算：后台写的是开始 / 结束时间，
+ * 而不是一个发布时就定死的布尔值，否则过了零点还得回后台点一次。
+ */
+import { asset, url } from '@/lib/url';
+
+interface Props {
+  /** 归档页里公告那一段的锚点 */
+  archiveAnchor?: string;
+}
+
+const { archiveAnchor = 'announcements' } = Astro.props;
+const src = asset('/brand/announcements.json');
+const archive = `${url('archive/')}#${archiveAnchor}`;
+---
+
+<section
+  class="announce"
+  data-announce
+  data-src={src}
+  data-archive={archive}
+  aria-label="站内公告"
+  hidden
+>
+  <div class="announce__list" data-announce-list></div>
+</section>
+
+<script>
+  type Item = {
+    id: string;
+    title: string;
+    body: string;
+    image: string;
+    url: string;
+    urlLabel: string;
+    pinned: boolean;
+    startAt: string;
+    endAt: string;
+    createdAt: string;
+  };
+
+  const mount = () => {
+    const root = document.querySelector<HTMLElement>('[data-announce]');
+    if (!root) return;
+    const list = root.querySelector<HTMLElement>('[data-announce-list]');
+    if (!list) return;
+
+    const source = root.dataset.src || '';
+    const archive = root.dataset.archive || '';
+    const DISMISS_KEY = 'announce-dismissed';
+
+    const readDismissed = (): string[] => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]');
+        return Array.isArray(raw) ? raw.map(String) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const dismiss = (id: string) => {
+      const next = [...new Set([...readDismissed(), id])].slice(-40);
+      try {
+        localStorage.setItem(DISMISS_KEY, JSON.stringify(next));
+      } catch {
+        /* 隐私模式下写不进去就算了，下次刷新还会出现 */
+      }
+    };
+
+    const esc = (text: string) =>
+      String(text ?? '').replace(
+        /[&<>"']/g,
+        (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string,
+      );
+
+    /** 时间口径和 src/lib/announcements.mjs 一致：空值＝不限 */
+    const at = (value: string) => {
+      const t = Date.parse(value || '');
+      return Number.isFinite(t) ? t : null;
+    };
+
+    const isLive = (item: Item, now: number) => {
+      if (item.pinned === false) return false;
+      const from = at(item.startAt);
+      const to = at(item.endAt);
+      if (from !== null && now < from) return false;
+      if (to !== null && now >= to) return false;
+      return true;
+    };
+
+    const stamp = (value: string) => {
+      const time = at(value);
+      if (time === null) return '';
+      return new Date(time).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
+    };
+
+    const card = (item: Item) => {
+      const image = item.image
+        ? `<figure class="announce__media"><img src="${esc(item.image)}" alt="" loading="lazy" decoding="async" /></figure>`
+        : '';
+      const link = item.url
+        ? `<a class="announce__cta" href="${esc(item.url)}">${esc(item.urlLabel || '看看详情')}
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4 10h11m0 0-4.2-4.2M15 10l-4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </a>`
+        : '';
+      const date = stamp(item.createdAt || item.startAt);
+      return `<article class="announce__card" data-announce-id="${esc(item.id)}">
+        <div class="announce__body">
+          <p class="announce__eyebrow">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 3.2a4.5 4.5 0 0 1 4.5 4.5c0 3.1 1.1 4.1 1.1 4.1H4.4s1.1-1 1.1-4.1A4.5 4.5 0 0 1 10 3.2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path>
+              <path d="M8.4 15.1a1.7 1.7 0 0 0 3.2 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+            </svg>
+            站内公告${date ? `<span aria-hidden="true">·</span>${date}` : ''}
+          </p>
+          <h2 class="announce__title">${esc(item.title)}</h2>
+          ${item.body ? `<p class="announce__text">${esc(item.body)}</p>` : ''}
+          <div class="announce__foot">
+            ${link}
+            <a class="announce__more" href="${esc(archive)}">全部公告</a>
+          </div>
+        </div>
+        ${image}
+        <button class="announce__close" type="button" data-announce-close aria-label="关闭这条公告" title="关闭">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 5.5l9 9m0-9-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </article>`;
+    };
+
+    const load = async () => {
+      let data: { items?: Item[] } = {};
+      try {
+        const res = await fetch(source, { cache: 'no-store' });
+        if (!res.ok) return;
+        data = await res.json();
+      } catch {
+        return;
+      }
+      const now = Date.now();
+      const dismissed = readDismissed();
+      const live = (data.items || [])
+        .filter((item) => item && item.title && isLive(item, now))
+        .filter((item) => !dismissed.includes(item.id))
+        .sort((a, b) => Date.parse(b.startAt || b.createdAt) - Date.parse(a.startAt || a.createdAt));
+
+      if (!live.length) {
+        root.hidden = true;
+        return;
+      }
+      list.innerHTML = live.slice(0, 3).map(card).join('');
+      root.hidden = false;
+    };
+
+    root.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-announce-close]');
+      if (!btn) return;
+      const cardEl = btn.closest<HTMLElement>('[data-announce-id]');
+      if (!cardEl) return;
+      dismiss(cardEl.dataset.announceId || '');
+      cardEl.classList.add('is-leaving');
+      window.setTimeout(() => {
+        cardEl.remove();
+        if (!list.children.length) root.hidden = true;
+      }, 220);
+    });
+
+    void load();
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+</script>
+
+<style is:global>
+  /* 卡片是按接口数据现拼的，Astro 的 scoped 属性加不到这些节点上，
+     所以样式写成全局，但每条都锁在 .announce 下面，不会漏到别处。 */
+  .announce {
+    display: block;
+    margin-top: -1.25rem;
+    margin-bottom: 0.25rem;
+  }
+
+  /* hidden 是脚本判断「没有正在公告的」时用的，不能被上面的 display 覆盖 */
+  .announce[hidden] {
+    display: none;
+  }
+
+  /* 有公告时，下面那条分类带不必再为 hero 的留白补偿，两段之间留 1.75rem */
+  .announce:not([hidden]) ~ .home-cats {
+    margin-top: 1.75rem;
+  }
+
+  .announce__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .announce__card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1.25rem;
+    align-items: center;
+    padding: 1rem 3rem 1rem 1.25rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusLarge);
+    background-color: var(--colorNeutralCardBackground);
+    background-image: radial-gradient(
+      120% 180% at 0% 0%,
+      color-mix(in oklab, var(--colorBrandBackground) 6%, transparent) 0%,
+      transparent 58%
+    );
+    box-shadow: var(--shadow2);
+    overflow: hidden;
+    transition:
+      box-shadow var(--durationNormal) var(--curveEasyEase),
+      border-color var(--durationNormal) var(--curveEasyEase),
+      opacity var(--durationNormal) var(--curveEasyEase),
+      translate var(--durationNormal) var(--curveEasyEase);
+  }
+
+  /* 左侧那道品牌色：置顶的分量感靠它，不靠更大的字号 */
+  .announce__card::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: linear-gradient(
+      to bottom,
+      var(--colorBrandBackground),
+      color-mix(in oklab, var(--colorBrandBackground) 40%, transparent)
+    );
+  }
+
+  .announce__card:hover {
+    border-color: var(--colorNeutralStroke1);
+    box-shadow: var(--shadow4);
+    translate: 0 -1px;
+  }
+
+  .announce__card.is-leaving {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+
+  .announce__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .announce__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0;
+    color: var(--colorBrandForeground1);
+    font-size: var(--fontSizeBase200);
+    font-weight: var(--fontWeightSemibold);
+    letter-spacing: 0.06em;
+  }
+
+  .announce__eyebrow svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+  }
+
+  .announce__title {
+    margin: 0;
+    font-size: var(--fontSizeBase400);
+    font-weight: var(--fontWeightSemibold);
+    line-height: 1.35;
+    color: var(--colorNeutralForeground1);
+    overflow-wrap: anywhere;
+  }
+
+  .announce__text {
+    margin: 0;
+    max-width: 44rem;
+    color: var(--colorNeutralForeground2);
+    font-size: var(--fontSizeBase300);
+    line-height: 1.6;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .announce__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.875rem;
+    margin-top: 0.35rem;
+  }
+
+  .announce__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    height: 1.9rem;
+    padding-inline: 0.75rem;
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorBrandBackground);
+    color: var(--colorNeutralForegroundOnBrand);
+    font-size: var(--fontSizeBase200);
+    font-weight: var(--fontWeightSemibold);
+    text-decoration: none;
+    transition: background-color var(--durationFaster) var(--curveEasyEase);
+  }
+
+  .announce__cta:hover {
+    background-color: var(--colorBrandBackgroundHover);
+  }
+
+  .announce__cta svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .announce__more {
+    color: var(--colorNeutralForeground2);
+    font-size: var(--fontSizeBase200);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+  }
+
+  .announce__more:hover {
+    color: var(--colorBrandForeground1);
+    border-bottom-color: currentColor;
+  }
+
+  .announce__media {
+    width: 208px;
+    aspect-ratio: 16 / 10;
+    margin: 0;
+    overflow: hidden;
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorNeutralBackground3);
+  }
+
+  .announce__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .announce__close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--borderRadiusMedium);
+    background: transparent;
+    color: var(--colorNeutralForeground3);
+    cursor: pointer;
+    transition:
+      background-color var(--durationFaster) var(--curveEasyEase),
+      color var(--durationFaster) var(--curveEasyEase);
+  }
+
+  .announce__close:hover {
+    background-color: var(--colorNeutralBackground1Hover);
+    color: var(--colorNeutralForeground1);
+  }
+
+  .announce__close svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (max-width: 720px) {
+    .announce {
+      margin-top: -0.5rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .announce:not([hidden]) ~ .home-cats {
+      margin-top: 1.5rem;
+    }
+
+    .announce__card {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.875rem;
+      padding: 0.9rem 2.6rem 0.9rem 1rem;
+    }
+
+    /* 竖屏上别让配图撑满一屏：等比铺满但压个高度上限 */
+    .announce__media {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 11rem;
+    }
+
+    .announce__title {
+      font-size: var(--fontSizeBase300);
+    }
+
+    .announce__text {
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .announce__card,
+    .announce__card.is-leaving {
+      transition: opacity 120ms linear;
+      translate: none;
+    }
+  }
+</style>

@@ -2,12 +2,22 @@
 /**
  * 文章工具条：收藏 + 分享。
  *
- * 两个都是纯前端能力，不碰后台：
- *   - 收藏存 localStorage（键 pir-bookmarks），存的是显示所需的元信息，
- *     所以 /bookmarks/ 不依赖任何接口就能把列表画出来。
- *   - 分享优先用系统分享面板（手机、Safari），不支持就复制链接 —— 和评论区
- *     「分享本文」是同一套降级逻辑，行为保持一致。
+ * 收藏分两种人，行为不一样（2026-12 改的）：
+ *   - 博主：浏览器里带着后台会话，点收藏就写进 data/bookmarks.json，
+ *     前台 /bookmarks/ 会把它们列出来，换设备也在。
+ *   - 访客：浏览器不允许网页替他打开「添加书签」，所以点收藏弹一张
+ *     说明卡，让他按 Ctrl / ⌘ + D —— 收藏落在浏览器自己的书签里。
+ * 判断方式是问后台 /api/bookmarks（带凭据），拿不到就按访客处理，
+ * 不会因为后台没起就把按钮卡住。
+ *
+ * 分享是一个面板（2026-12 补的）：
+ *   微信（二维码）/ 微博 / X / Telegram / 豆瓣 / 复制链接。
+ *   触屏设备优先调系统分享面板 —— 那才是手机上「分享到哪儿」的标准入口；
+ *   桌面不调（Windows 会弹一个很重的系统窗口），直接给面板。
+ *   二维码在本地用 qrcode-generator 画成 SVG，按需动态 import，不进首屏包。
  */
+import { COMMENTS } from '@/config';
+
 interface Props {
   slug: string;
   title: string;
@@ -19,7 +29,7 @@ interface Props {
 const { slug, title, category, date, minutes } = Astro.props;
 ---
 
-<div class="post-tools" data-post-tools>
+<div class="post-tools" data-post-tools data-api={COMMENTS.api}>
   <button
     type="button"
     class="post-tool"
@@ -40,7 +50,13 @@ const { slug, title, category, date, minutes } = Astro.props;
     <span data-bookmark-label>收藏</span>
   </button>
 
-  <button type="button" class="post-tool" data-share aria-label="分享这篇文章">
+  <button
+    type="button"
+    class="post-tool"
+    data-share
+    aria-haspopup="dialog"
+    aria-label="分享这篇文章"
+  >
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
       <path d="M10 12.4V3.2" stroke-linecap="round"></path>
       <path d="M6.6 6.4L10 3l3.4 3.4" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -52,82 +68,261 @@ const { slug, title, category, date, minutes } = Astro.props;
   </button>
 </div>
 
+{/* 访客点「收藏」时的说明卡 */}
+<dialog class="bm-dialog" data-bm-dialog aria-labelledby="bm-dialog-title">
+  <div class="bm-dialog__body">
+    <div class="bm-dialog__head">
+      <span class="bm-dialog__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path
+            d="M5.5 3.6h9a1 1 0 0 1 1 1v12l-5.5-3.6-5.5 3.6v-12a1 1 0 0 1 1-1z"
+            stroke-linejoin="round"></path>
+        </svg>
+      </span>
+      <h2 class="bm-dialog__title" id="bm-dialog-title">用浏览器收藏这篇</h2>
+    </div>
+    <p class="bm-dialog__text">
+      浏览器不允许网页替你打开「添加书签」。按
+      <span class="bm-keys"><kbd data-bm-mod>Ctrl</kbd> + <kbd>D</kbd></span>
+      存进书签栏就行。
+    </p>
+    <p class="bm-dialog__hint">
+      在写文章的那台电脑上登录过后台的话，点收藏会直接进站点的收藏页，换设备也还在。
+    </p>
+    <div class="bm-dialog__foot">
+      <button type="button" class="bm-dialog__btn" data-bm-copy>复制链接</button>
+      <button type="button" class="bm-dialog__btn bm-dialog__btn--primary" data-bm-close autofocus>知道了</button>
+    </div>
+  </div>
+</dialog>
+
+{/* 分享面板 */}
+<dialog class="bm-dialog share-dialog" data-share-dialog aria-labelledby="share-title">
+  <div class="bm-dialog__body">
+    <div class="bm-dialog__head">
+      <span class="bm-dialog__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M10 12.4V3.2" stroke-linecap="round"></path>
+          <path d="M6.6 6.4L10 3l3.4 3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path
+            d="M4.2 10.6v4.6a1.4 1.4 0 0 0 1.4 1.4h8.8a1.4 1.4 0 0 0 1.4-1.4v-4.6"
+            stroke-linecap="round"></path>
+        </svg>
+      </span>
+      <h2 class="bm-dialog__title" id="share-title">分享这篇文章</h2>
+    </div>
+
+    <ul class="share-grid">
+      <li>
+        <button type="button" class="share-item" data-share-to="wechat">
+          <span class="share-item__tile share-item__tile--wechat" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M9.2 4C5.3 4 2.2 6.6 2.2 9.8c0 1.8 1 3.4 2.6 4.5l-.6 2 2.2-1.1c.8.2 1.6.4 2.5.4h.6a5.4 5.4 0 0 1-.2-1.4c0-3 3-5.5 6.7-5.5h.6C16.1 6.1 12.9 4 9.2 4Zm-2.4 3.2a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Zm4.8 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z"
+              ></path>
+              <path
+                d="M21.8 14.2c0-2.7-2.6-4.8-5.8-4.8s-5.8 2.1-5.8 4.8 2.6 4.8 5.8 4.8c.7 0 1.4-.1 2-.3l1.9.9-.5-1.7c1.5-.9 2.4-2.2 2.4-3.7Zm-7.7-1a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Zm3.8 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Z"
+              ></path>
+            </svg>
+          </span>
+          <span class="share-item__label">微信</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="share-item" data-share-to="weibo">
+          <span class="share-item__tile share-item__tile--weibo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M3 13.6c0-2.6 3.4-5.4 7.6-6.2 3.6-.7 6.3.5 6 3.2-.3 3-4.6 6.4-8.4 6.4-2.6 0-5.2-1.2-5.2-3.4Z" stroke-linejoin="round"></path>
+              <circle cx="10.2" cy="13" r="2.1"></circle>
+              <path d="M16.8 4.2c2.2 0 3.9 1.6 3.9 3.7M16.9 7.1c.8 0 1.4.6 1.4 1.3" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span class="share-item__label">微博</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="share-item" data-share-to="x">
+          <span class="share-item__tile share-item__tile--x" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M17.3 3h2.9l-6.4 7.3L21.5 21h-5.9l-4.6-6-5.3 6H2.8l6.9-7.8L2.5 3h6l4.2 5.5L17.3 3Zm-1 16.2h1.6L7.9 4.7H6.2l10.1 14.5Z"></path>
+            </svg>
+          </span>
+          <span class="share-item__label">X</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="share-item" data-share-to="telegram">
+          <span class="share-item__tile share-item__tile--telegram" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M21.3 4.3 2.9 11.4c-.9.3-.9 1.5 0 1.8l4.2 1.4 1.6 5c.2.7 1.1.9 1.6.3l2.3-2.4 4.4 3.2c.7.5 1.6.1 1.8-.7l3-13.6c.2-.9-.7-1.6-1.5-1.3ZM9.6 14.1l8.7-5.4-7 6.3-.3 2.9-1.4-3.8Z"></path>
+            </svg>
+          </span>
+          <span class="share-item__label">Telegram</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="share-item" data-share-to="douban">
+          <span class="share-item__tile share-item__tile--douban" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <rect x="3" y="4" width="18" height="16" rx="3.2"></rect>
+              <path d="M7.6 9.4h8.8M7.6 14.6h8.8" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span class="share-item__label">豆瓣</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="share-item" data-share-copy>
+          <span class="share-item__tile share-item__tile--copy" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M10.4 13.6a3.4 3.4 0 0 0 4.8 0l2.6-2.6a3.4 3.4 0 1 0-4.8-4.8l-1 1" stroke-linecap="round"></path>
+              <path d="M13.6 10.4a3.4 3.4 0 0 0-4.8 0l-2.6 2.6a3.4 3.4 0 1 0 4.8 4.8l1-1" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span class="share-item__label" data-share-copy-label>复制链接</span>
+        </button>
+      </li>
+    </ul>
+
+    {/* 微信：扫码／长按识别。二维码按需生成，默认收起 */}
+    <div class="share-qr" data-share-qr hidden>
+      <div class="share-qr__code" data-share-qr-slot role="img" aria-label="本文链接的二维码"></div>
+      <p class="share-qr__hint">微信扫一扫，或在手机上长按识别</p>
+    </div>
+
+    <div class="bm-dialog__foot">
+      <button type="button" class="bm-dialog__btn" data-share-native hidden>系统分享</button>
+      <button type="button" class="bm-dialog__btn bm-dialog__btn--primary" data-share-close>关闭</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
-  const KEY = 'pir-bookmarks';
-
-  type Mark = {
-    id: string;
-    title: string;
-    category: string;
-    date: string;
-    minutes: number;
-    savedAt: number;
-  };
-
-  const read = (): Mark[] => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list.filter((m) => m && typeof m.id === 'string') : [];
-    } catch {
-      return [];
-    }
-  };
-
-  const write = (list: Mark[]) => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(list));
-    } catch {
-      /* 隐私模式下写不进去就算了，别打断阅读 */
-    }
-  };
-
   const tools = document.querySelector<HTMLElement>('[data-post-tools]');
   if (tools) {
     const mark = tools.querySelector<HTMLButtonElement>('[data-bookmark]')!;
     const markLabel = mark.querySelector<HTMLElement>('[data-bookmark-label]')!;
     const share = tools.querySelector<HTMLButtonElement>('[data-share]')!;
     const shareLabel = share.querySelector<HTMLElement>('[data-share-label]')!;
+    const dialog = document.querySelector<HTMLDialogElement>('[data-bm-dialog]');
+    const api = (tools.dataset.api ?? '').replace(/\/+$/, '');
 
     const id = mark.dataset.slug ?? location.pathname;
-    const saved = () => read().some((m) => m.id === id);
+    /** 'admin' 写服务端；'visitor' 只给浏览器书签的提示 */
+    let mode: 'admin' | 'visitor' = 'visitor';
+    let marked = false;
 
     const paint = () => {
-      const on = saved();
-      mark.classList.toggle('is-on', on);
-      mark.setAttribute('aria-pressed', String(on));
-      mark.setAttribute('aria-label', on ? '取消收藏' : '收藏这篇文章');
-      markLabel.textContent = on ? '已收藏' : '收藏';
+      mark.classList.toggle('is-on', marked);
+      mark.setAttribute('aria-pressed', String(marked));
+      mark.setAttribute('aria-label', marked ? '取消收藏' : '收藏这篇文章');
+      markLabel.textContent = marked ? '已收藏' : '收藏';
+    };
+
+    const flashLabel = (text: string) => {
+      const original = marked ? '已收藏' : '收藏';
+      markLabel.textContent = text;
+      window.setTimeout(() => {
+        if (markLabel.textContent === text) markLabel.textContent = original;
+      }, 1600);
+    };
+
+    /** 问一次后台：这台浏览器算不算博主 */
+    const detect = async () => {
+      try {
+        const res = await fetch(`${api}/api/bookmarks`, { credentials: 'include' });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        mode = data.admin ? 'admin' : 'visitor';
+        marked = Boolean(data.admin) && data.items?.some((item: { slug: string }) => item.slug === id);
+      } catch {
+        mode = 'visitor';
+        marked = false;
+      }
+      paint();
+    };
+
+    const openDialog = () => {
+      if (!dialog) return;
+      const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+      const key = dialog.querySelector<HTMLElement>('[data-bm-mod]');
+      if (key) key.textContent = mac ? '⌘' : 'Ctrl';
+      if (!dialog.open) dialog.showModal();
+    };
+
+    const toggle = async () => {
+      const next = !marked;
+      mark.disabled = true;
+      try {
+        const res = await fetch(`${api}/api/bookmarks`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            slug: id,
+            on: next,
+            title: mark.dataset.title ?? document.title,
+            category: mark.dataset.category ?? '',
+            date: mark.dataset.date ?? '',
+            minutes: Number(mark.dataset.minutes ?? 0),
+          }),
+        });
+        if (res.status === 401) {
+          // 会话过期了：当作访客处理，直接给浏览器书签的提示
+          mode = 'visitor';
+          marked = false;
+          paint();
+          openDialog();
+          return;
+        }
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        marked = Boolean(data.items?.some((item: { slug: string }) => item.slug === id));
+        paint();
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          mark.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], {
+            duration: 260,
+            easing: 'cubic-bezier(0.33, 0, 0.67, 1)',
+          });
+        }
+      } catch {
+        flashLabel('没连上后台');
+      } finally {
+        mark.disabled = false;
+      }
     };
 
     paint();
+    void detect();
 
     mark.addEventListener('click', () => {
-      const list = read();
-      const exists = list.findIndex((m) => m.id === id);
-      if (exists >= 0) {
-        list.splice(exists, 1);
-      } else {
-        list.unshift({
-          id,
-          title: mark.dataset.title ?? document.title,
-          category: mark.dataset.category ?? '',
-          date: mark.dataset.date ?? '',
-          minutes: Number(mark.dataset.minutes ?? 0),
-          savedAt: Date.now(),
-        });
+      if (mode === 'admin') void toggle();
+      else openDialog();
+    });
+
+    /* 弹层：点「复制链接」、点遮罩关闭 —— 和搜索弹窗同一套习惯 */
+    dialog?.addEventListener('click', async (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-bm-close]')) {
+        dialog.close();
+        return;
       }
-      write(list);
-      paint();
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        mark.animate(
-          [
-            { transform: 'scale(1)' },
-            { transform: 'scale(1.08)' },
-            { transform: 'scale(1)' },
-          ],
-          { duration: 260, easing: 'cubic-bezier(0.33, 0, 0.67, 1)' },
-        );
+      if (target === dialog) {
+        dialog.close();
+        return;
+      }
+      if (target.closest('[data-bm-copy]')) {
+        const btn = target.closest<HTMLButtonElement>('[data-bm-copy]')!;
+        const text = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(location.href);
+          btn.textContent = '已复制';
+        } catch {
+          btn.textContent = '复制失败';
+        }
+        window.setTimeout(() => {
+          btn.textContent = text;
+        }, 1500);
       }
     });
 
@@ -151,44 +346,153 @@ const { slug, title, category, date, minutes } = Astro.props;
       return ok;
     };
 
-    const flash = (text: string) => {
-      const original = shareLabel.textContent;
-      shareLabel.textContent = text;
+    /** 复制链接：三档降级，永远给得出反馈 */
+    const copyLink = async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        return true;
+      } catch {
+        /* 非安全上下文或没权限，往下走 */
+      }
+      return copyByTextarea(location.href);
+    };
+
+    /* ---------- 分享面板 ---------- */
+
+    const panel = document.querySelector<HTMLDialogElement>('[data-share-dialog]');
+    const qrBox = panel?.querySelector<HTMLElement>('[data-share-qr]');
+    const qrSlot = panel?.querySelector<HTMLElement>('[data-share-qr-slot]');
+    const nativeBtn = panel?.querySelector<HTMLButtonElement>('[data-share-native]');
+    let qrDrawn = false;
+
+    const shareTitle = () =>
+      document.querySelector<HTMLElement>('.post-title')?.textContent?.trim() ?? document.title;
+
+    /** 用 qrcode-generator 画一张 SVG 二维码（按需加载，不进首屏） */
+    const drawQr = async () => {
+      if (qrDrawn || !qrSlot) return;
+      qrDrawn = true;
+      try {
+        const mod = (await import('qrcode-generator')) as unknown as {
+          default?: (typeNumber: number, level: string) => {
+            addData: (data: string) => void;
+            make: () => void;
+            createSvgTag: (opts: { cellSize?: number; margin?: number; scalable?: boolean }) => string;
+          };
+          (typeNumber: number, level: string): {
+            addData: (data: string) => void;
+            make: () => void;
+            createSvgTag: (opts: { cellSize?: number; margin?: number; scalable?: boolean }) => string;
+          };
+        };
+        const factory = mod.default ?? mod;
+        const qr = factory(0, 'M');
+        qr.addData(location.href);
+        qr.make();
+        qrSlot.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+      } catch {
+        qrSlot.textContent = '二维码生成失败，直接复制链接也行';
+      }
+    };
+
+    const flashShare = (text: string) => {
+      const label = shareLabel;
+      const original = label.textContent;
+      label.textContent = text;
       share.classList.add('is-on');
       window.setTimeout(() => {
-        shareLabel.textContent = original;
+        label.textContent = original;
         share.classList.remove('is-on');
       }, 1600);
     };
 
-    share.addEventListener('click', async () => {
-      const data = {
-        title: document.title,
-        text: document.querySelector<HTMLElement>('.post-lead')?.textContent?.trim() ?? '',
-        url: location.href,
-      };
-      // 只有触屏才走系统分享面板。桌面 Chrome 也有 navigator.share，
-      // 但它弹的是 Windows 分享窗口，多数人只想要一条链接，所以桌面直接复制。
+    const openPanel = () => {
+      if (!panel) {
+        /* 极端情况（旧缓存里的页面结构）：退回复制链接 */
+        void copyLink().then((ok) => flashShare(ok ? '已复制链接' : '复制失败'));
+        return;
+      }
+      if (nativeBtn) nativeBtn.hidden = !navigator.share;
+      if (!panel.open) {
+        panel.showModal();
+        /* 打开时把焦点放在第一个平台块上（Fluent 的对话框也是先落焦点在第一项），
+           而不是落在「关闭」——那会让默认操作变成「关掉」 */
+        panel.querySelector<HTMLElement>('.share-item')?.focus({ preventScroll: true });
+      }
+    };
+
+    const shareFn = async () => {
+      const url = location.href;
+      const text = shareTitle();
+      // 触屏优先系统分享面板：那才是手机上「分享到哪儿」的标准入口
       const coarse = window.matchMedia('(pointer: coarse)').matches;
       if (coarse && navigator.share) {
         try {
-          await navigator.share(data);
+          await navigator.share({ title: document.title, text, url });
           return;
         } catch {
-          /* 用户取消或不支持，落到复制 */
+          /* 用户取消或不支持，落到面板 */
         }
       }
-      // clipboard 在非安全上下文或没给权限时也会抛，最后退一步用 textarea + execCommand，
-      // 保证「复制链接」永远给得出反馈
-      try {
-        await navigator.clipboard.writeText(location.href);
-        flash('已复制链接');
+      openPanel();
+    };
+
+    share.addEventListener('click', () => {
+      void shareFn();
+    });
+
+    panel?.addEventListener('click', async (event) => {
+      const target = event.target as HTMLElement;
+      if (target === panel || target.closest('[data-share-close]')) {
+        panel.close();
         return;
-      } catch {
-        /* 落下一步 */
       }
-      const ok = copyByTextarea(location.href);
-      flash(ok ? '已复制链接' : '复制失败');
+
+      const copyBtn = target.closest('[data-share-copy]');
+      if (copyBtn) {
+        const label = copyBtn.querySelector<HTMLElement>('[data-share-copy-label]');
+        const ok = await copyLink();
+        if (label) {
+          const original = '复制链接';
+          label.textContent = ok ? '已复制' : '复制失败';
+          window.setTimeout(() => {
+            label.textContent = original;
+          }, 1600);
+        }
+        return;
+      }
+
+      if (target.closest('[data-share-native]')) {
+        try {
+          await navigator.share({ title: document.title, text: shareTitle(), url: location.href });
+        } catch {
+          /* 取消就算了 */
+        }
+        return;
+      }
+
+      const to = target.closest<HTMLElement>('[data-share-to]')?.dataset.shareTo;
+      if (!to) return;
+
+      const url = location.href;
+      const text = shareTitle();
+
+      if (to === 'wechat') {
+        if (qrBox) qrBox.hidden = false;
+        void drawQr();
+        return;
+      }
+
+      const enc = encodeURIComponent;
+      const links: Record<string, string> = {
+        weibo: `https://service.weibo.com/share/share.php?url=${enc(url)}&title=${enc(text)}`,
+        x: `https://twitter.com/intent/tweet?url=${enc(url)}&text=${enc(text)}`,
+        telegram: `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}`,
+        douban: `https://www.douban.com/share/service?href=${enc(url)}&name=${enc(text)}`,
+      };
+      const href = links[to];
+      if (!href) return;
+      window.open(href, '_blank', 'noopener,noreferrer');
     });
   }
 </script>

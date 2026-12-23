@@ -15,7 +15,8 @@ import { render } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
 import type { Post } from '@/lib/posts';
 import { asset, categoryUrl, postUrl, tagUrl, url } from '@/lib/url';
-import { COMMENTS, categorySlug } from '@/config';
+import { COMMENTS, categorySlug, SITE } from '@/config';
+import { blogPostingLd, breadcrumbLd } from '@/lib/seo';
 import { formatDate, readingMinutes, toISODate } from '@/lib/format';
 import TableOfContents from '@/components/TableOfContents.astro';
 import AttachmentList from '@/components/media/AttachmentList.astro';
@@ -66,14 +67,38 @@ const podcastDuration = (() => {
 /** 标题里的「栏目名｜本期名」拆开，节目名给播放条当小字 */
 const [podcastMeta, podcastName] = title.includes('｜')
   ? title.split('｜').map((part) => part.trim())
-  : [undefined, title];---
+  : [undefined, title];
+
+/**
+ * SEO 侧的三件事，都在构建期算好：
+ *   - 分享卡用 /og/<slug>.png（本站自己渲染的标题卡，不是文章封面）
+ *   - 结构化数据：文章 + 面包屑（分类页 → 本文），作者靠 @id 引用站点级 Person
+ *   - 草稿页 noindex，且不进 sitemap / RSS（getPosts 已经过滤掉了）
+ */
+const origin = Astro.site ?? Astro.url;
+const ogPath = `/og/${post.id}.png`;
+const ld = [
+  blogPostingLd(post, origin),
+  breadcrumbLd(
+    [
+      { name: '首页', path: url('') },
+      { name: category, path: categoryUrl(categorySlug(category)) },
+      { name: title, path: postUrl(post.id) },
+    ],
+    origin,
+  ),
+];---
 
 <BaseLayout
   title={title}
   description={description}
-  image={cover}
+  image={ogPath}
+  imageAlt={`${title} · ${SITE.title}`}
   type="article"
   publishedTime={pubDate}
+  updatedTime={updatedDate}
+  section={category}
+  jsonLd={ld}
   noindex={draft}
 >
   {/* 阅读进度：固定在视口最顶部，滚动手感参考 Fluent 的 2px 强调线 */}

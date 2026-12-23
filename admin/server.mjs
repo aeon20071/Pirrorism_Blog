@@ -33,13 +33,31 @@ import {
   tooManyAttempts,
 } from './lib/auth.mjs';
 import { deletePost, listPosts, readPost, savePost, slugify, taxonomy } from './lib/content.mjs';
-import { deleteMedia, listMedia, saveUpload } from './lib/media.mjs';
+import {
+  deleteMedia,
+  deleteMediaMany,
+  listMedia,
+  replaceMedia,
+  saveUpload,
+} from './lib/media.mjs';
+import { profilePath, readProfile, saveProfile } from './lib/profile.mjs';
+import { clearBookmarks, listBookmarks, setBookmark } from './lib/bookmarks.mjs';
+import { themeCss, writeThemeRuntime } from './lib/theme.mjs';
+import { designOverview, saveDesign } from './lib/design.mjs';
+import { festivalOverview, saveFestivalConfig } from './lib/festivals.mjs';
+import {
+  announcementOverview,
+  getAnnouncement,
+  removeAnnouncement,
+  saveAnnouncement,
+} from './lib/announcements.mjs';
 import {
   buildState,
   gitCommit,
   gitPush,
   gitStatus,
   projectInfo,
+  runtimeInfo,
   siteStatus,
   startBuild,
   startSite,
@@ -64,6 +82,7 @@ import {
   requestProfile,
   readStore,
   saveConfig,
+  setPinned,
   setStatus,
   toggleLike,
   verifyChallenge,
@@ -136,6 +155,16 @@ const server = createServer(async (req, res) => {
     if (path === '/assets/fluent-tokens.css') {
       return sendFile(res, paths.tokens);
     }
+    // 后台自己的品牌色阶：按 site.json 现算，不缓存，改完刷新就变
+    if (path === '/assets/brand-theme.css') {
+      const hex = url.searchParams.get('hex') || readProfile().themeColor;
+      res.writeHead(200, {
+        'content-type': 'text/css; charset=utf-8',
+        'cache-control': 'no-store',
+      });
+      res.end(themeCss(hex));
+      return;
+    }
     if (path.startsWith('/media/')) {
       const file = join(paths.root, 'public', normalize(path));
       if (existsSync(file) && inside(join(paths.root, 'public', 'media'), file)) {
@@ -154,6 +183,16 @@ const server = createServer(async (req, res) => {
 /* ------------------------------ API ------------------------------ */
 
 async function handleApi(req, res, path, method, url) {
+  // 「本人操作」类接口：前台是同源的另一个端口（4321 → 4322），要放行凭据与预检。
+  // 只对本机来源放行；线上域名不在白名单里，前台拿到 401 就退回只读。
+  if (path === '/api/session' || path.startsWith('/api/owner/')) {
+    corsBookmarks(req, res);
+    if (method === 'OPTIONS') {
+      res.writeHead(204).end();
+      return;
+    }
+  }
+
   // 登录相关不走会话校验
   if (path === '/api/login' && method === 'POST') return login(req, res);
   if (path === '/api/session' && method === 'GET') return sessionInfo(req, res);
@@ -169,6 +208,9 @@ async function handleApi(req, res, path, method, url) {
     return publicComments(req, res, path, method, url);
   }
 
+  // 收藏夹：列表对所有人公开，只有本人登录时才能改
+  if (path === '/api/bookmarks') return publicBookmarks(req, res, path, method);
+
   const session = sessionFrom(req);
   if (!session) return fail(res, 401, '未登录');
 
@@ -183,8 +225,16 @@ async function handleApi(req, res, path, method, url) {
   if (mutating && !tokenOk(req, session)) return fail(res, 403, '缺少或错误的校验令牌，请刷新页面');
 
   if (path === '/api/info' && method === 'GET') {
+    const media = listMedia();
     return ok(res, {
       info: projectInfo(),
+      profile: readProfile(),
+      profilePath: profilePath(),
+      runtime: runtimeInfo({
+        port: PORT,
+        posts: listPosts({ includeDraft: true }).length,
+        media: media.usage,
+      }),
       build: buildState(),
       settings: {
         contentDir: 'src/content/blog',
@@ -199,13 +249,128 @@ async function handleApi(req, res, path, method, url) {
     });
   }
 
+  /* ------------------------------ 站点配置 ------------------------------ */
+
+  if (path === '/api/profile' && method === 'GET') {
+    return ok(res, { profile: readProfile(), file: profilePath() });
+  }
+
+  if (path === '/api/profile' && method === 'PUT') {
+    const payload = await readJson(req);
+    const patch = payload.profile || payload || {};
+    const profile = await saveProfile(patch);
+    // 主题色一改就重写运行时色板：前台刷新即生效，不用重新构建
+    let theme = null;
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'themeColor')) {
+      try {
+        theme = await writeThemeRuntime(profile.themeColor);
+      } catch (err) {
+        console.error('[admin] 主题色文件写入失败：', err.message);
+      }
+    }
+    return ok(res, { profile, theme });
+  }
+
+  // 保存主题色之后的第二件事：界面风格（Fluent 2 / Material 3 / One UI / Liquid Glass）
+  if (path === '/api/design' && method === 'GET') {
+    return ok(res, designOverview());
+  }
+
+  if (path === '/api/design' && method === 'PUT') {
+    const payload = await readJson(req);
+    const saved = await saveDesign(payload.active ?? payload.design ?? '');
+    return ok(res, saved);
+  }
+
+  // 博主在前台管评论：置顶 / 取消置顶 / 删除（含楼中楼）。
+  // 只接受本机会话，写操作还要 X-Admin-Token，和后台那套规则一致。
+  const ownerComment = /^\/api\/owner\/comments\/([\w-]{1,32})$/.exec(path);
+  if (ownerComment) {
+    const origin = String(req.headers.origin || '');
+    if (origin && !LOOPBACK_ORIGIN.test(origin)) return fail(res, 403, '来源不可信');
+    const id = ownerComment[1];
+
+    if (method === 'DELETE') {
+      const removed = await removeComment(id);
+      if (!removed) return fail(res, 404, '评论不存在');
+      return ok(res, { removed, id });
+    }
+
+    if (method === 'PATCH') {
+      const payload = await readJson(req, 4 * 1024);
+      try {
+        const updated = await setPinned(id, Boolean(payload.pinned));
+        if (!updated) return fail(res, 404, '评论不存在');
+        return ok(res, { id: updated.id, pinned: Boolean(updated.pinned) });
+      } catch (err) {
+        return fail(res, 400, err.message);
+      }
+    }
+
+    return fail(res, 405, '方法不支持');
+  }
+
+  // 节日主题：今天是哪天、命中哪个节日、三态设置与整份目录
+  if (path === '/api/festivals' && method === 'GET') {
+    return ok(res, festivalOverview());
+  }
+
+  // 保存节日设置，并立刻重写 /brand/festival.json（前台刷新即生效）
+  if (path === '/api/festivals' && method === 'PUT') {
+    const payload = await readJson(req);
+    const { config, files } = await saveFestivalConfig(payload.config || payload || {});
+    return ok(res, { ...festivalOverview(), config, files });
+  }
+
+  // 公告：列表带状态（置顶中 / 待开始 / 已结束 / 不置顶）
+  if (path === '/api/announcements' && method === 'GET') {
+    return ok(res, announcementOverview());
+  }
+
+  // 新建公告；写完立刻重发 /brand/announcements.json，首页刷新即生效
+  if (path === '/api/announcements' && method === 'POST') {
+    const payload = await readJson(req, 16 * 1024);
+    const result = await saveAnnouncement(payload.item || payload || {});
+    if (result.error) return fail(res, 400, result.error);
+    return ok(res, result);
+  }
+
+  if (path.startsWith('/api/announcements/') && (method === 'PUT' || method === 'DELETE')) {
+    const id = decodeURIComponent(path.slice('/api/announcements/'.length));
+    if (!getAnnouncement(id)) return fail(res, 404, '没有这条公告');
+
+    if (method === 'DELETE') {
+      const result = await removeAnnouncement(id);
+      if (result.error) return fail(res, 400, result.error);
+      return ok(res, result);
+    }
+
+    // 只覆盖传上来的字段，图片、时间这些没动就保持原样
+    const payload = await readJson(req, 16 * 1024);
+    const patch = payload.item || payload || {};
+    const result = await saveAnnouncement({ ...getAnnouncement(id), ...patch, id });
+    if (result.error) return fail(res, 400, result.error);
+    return ok(res, result);
+  }
+
+  // 分类隐藏只改 hiddenCategories 一个字段，和主题色之类互不覆盖
+  if (path === '/api/categories/hidden' && method === 'PUT') {    const payload = await readJson(req);
+    const hidden = Array.isArray(payload.hidden) ? payload.hidden : [];
+    const known = new Set(taxonomy().categories.map((c) => c.name));
+    const profile = await saveProfile({
+      hiddenCategories: hidden.filter((name) => known.has(name)),
+    });
+    return ok(res, { hiddenCategories: profile.hiddenCategories });
+  }
+
   if (path === '/api/stats' && method === 'GET') {
     return ok(res, { stats: stats() });
   }
 
-  // 阅读量面板：累计 / 今日 / 近 7 天 / 近 30 天 + 每日曲线 + 单篇排行
+  // 阅读量面板：累计 / 今日 / 近 7 天 / 近 30 天 + 趋势（30 天 / 季度 / 年）+ 单篇排行
   if (path === '/api/admin/views' && method === 'GET') {
-    const report = viewsReport({ days: 30 });
+    const range = url.searchParams.get('range') || '30d';
+    const report = viewsReport({ days: 30, range });
     const titles = new Map(listPosts({ includeDraft: true }).map((p) => [`/posts/${p.slug}`, p]));
     const comments = countsByPost();
     return ok(res, {
@@ -224,7 +389,7 @@ async function handleApi(req, res, path, method, url) {
   }
 
   if (path === '/api/taxonomy' && method === 'GET') {
-    return ok(res, { taxonomy: taxonomy() });
+    return ok(res, { taxonomy: taxonomy(), hiddenCategories: readProfile().hiddenCategories });
   }
 
   // 数据导出：把评论、阅读量、文章元信息打成一个 JSON 文件下载。
@@ -302,6 +467,51 @@ async function handleApi(req, res, path, method, url) {
     }
   }
 
+  /* ------------------------------ 文章批量 ------------------------------ */
+
+  /**
+   * 批量发布 / 转草稿 / 改分类 / 删除。
+   * 前端只在勾选后才调这里，逐篇处理，失败的单列出来，不因一篇出错整批回滚
+   * （Markdown 是文件，没有事务可用）。
+   */
+  if (path === '/api/posts/bulk' && method === 'POST') {
+    const payload = await readJson(req);
+    const action = String(payload.action || '');
+    const slugs = Array.isArray(payload.slugs) ? payload.slugs.filter(Boolean) : [];
+    if (!slugs.length) return fail(res, 400, '没有选中文章');
+    const done = [];
+    const failed = [];
+
+    for (const slug of slugs) {
+      try {
+        const post = readPost(slug);
+        if (!post) throw new Error('文章不存在');
+        if (action === 'publish' || action === 'draft') {
+          await savePost(slug, {
+            frontmatter: { ...post.frontmatter, draft: action === 'draft' },
+            body: post.body,
+          });
+        } else if (action === 'category') {
+          const category = String(payload.category || '').trim();
+          if (!category) throw new Error('分类为空');
+          await savePost(slug, {
+            frontmatter: { ...post.frontmatter, category },
+            body: post.body,
+          });
+        } else if (action === 'delete') {
+          await deletePost(slug);
+        } else {
+          throw new Error(`不认识的操作：${action}`);
+        }
+        done.push(slug);
+      } catch (err) {
+        failed.push({ slug, error: err.message });
+      }
+    }
+
+    return ok(res, { action, affected: done.length, done, failed });
+  }
+
   if (path === '/api/media' && method === 'GET') {
     return ok(res, { media: listMedia() });
   }
@@ -320,8 +530,25 @@ async function handleApi(req, res, path, method, url) {
 
   if (path === '/api/media' && method === 'DELETE') {
     const payload = await readJson(req);
+    // 单删 / 批删共用：老调用只传 path，新调用传 paths
+    if (Array.isArray(payload.paths)) {
+      if (!payload.paths.length) return fail(res, 400, '没有选中文件');
+      const result = await deleteMediaMany(payload.paths);
+      return ok(res, result);
+    }
     await deleteMedia(payload.path);
-    return ok(res, { path: payload.path });
+    return ok(res, { path: payload.path, deleted: [payload.path], failed: [] });
+  }
+
+  // 替换同名文件：路径不变，只换内容（文章里的引用不用改）
+  if (path === '/api/media/replace' && method === 'POST') {
+    const target = url.searchParams.get('path') || '';
+    const buf = await readBody(req, 64 * 1024 * 1024);
+    const parts = parseMultipart(buf, req.headers['content-type']);
+    const part = parts.find((p) => p.filename);
+    if (!part) return fail(res, 400, '没有收到文件');
+    const replaced = await replaceMedia(target, part.data);
+    return ok(res, { ...replaced, media: listMedia() });
   }
 
   if (path === '/api/git' && method === 'GET') {
@@ -580,8 +807,66 @@ function publicComment(c) {
     isAdmin: c.isAdmin,
     region: c.region,
     device: c.device,
+    pinned: Boolean(c.pinned),
     replies: [],
   };
+}
+
+/* ------------------------------ 收藏夹 ------------------------------ */
+
+const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+/**
+ * 收藏接口要读后台会话 cookie，所以 CORS 必须放行凭据。
+ * 只对本机来源放行（后台本来就只监听 127.0.0.1），线上部署时
+ * 前台拿到的就是 admin:false，自动退回浏览器书签那套。
+ *
+ * 博主在前台管评论（置顶 / 删除）走的是同一套：会话 cookie + X-Admin-Token，
+ * 所以这里一并把 PATCH / DELETE 和那个自定义头放进允许列表。
+ */
+function corsBookmarks(req, res) {
+  const origin = String(req.headers.origin || '');
+  if (LOOPBACK_ORIGIN.test(origin)) {
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('access-control-allow-credentials', 'true');
+    res.setHeader('vary', 'origin');
+  }
+  res.setHeader('access-control-allow-methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+  res.setHeader('access-control-allow-headers', 'content-type, x-admin-token');
+  res.setHeader('access-control-max-age', '600');
+}
+
+async function publicBookmarks(req, res, path, method) {
+  corsBookmarks(req, res);
+  if (method === 'OPTIONS') {
+    res.writeHead(204).end();
+    return;
+  }
+
+  const session = sessionFrom(req);
+
+  if (method === 'GET') {
+    // 收藏页对所有人开放：任何人进来都能看到博主收了哪些文章。
+    // admin 只用来告诉页面「你是不是本人」——决定要不要显示取消 / 清空按钮。
+    return ok(res, { admin: Boolean(session), items: listBookmarks() });
+  }
+
+  if (method !== 'POST') return fail(res, 405, '方法不支持');
+
+  // 写操作：来源必须是本机站点，且真的登录着（cookie 的 SameSite=Lax 也拦一层）
+  const origin = String(req.headers.origin || '');
+  if (origin && !LOOPBACK_ORIGIN.test(origin)) return fail(res, 403, '来源不可信');
+  if (!session) return fail(res, 401, '只有作者本人能改收藏夹');
+
+  const payload = await readJson(req, 8 * 1024);
+  if (payload.clear) {
+    await clearBookmarks();
+    return ok(res, { admin: true, cleared: true, items: [] });
+  }
+
+  const result = await setBookmark(payload, payload.on === undefined ? true : Boolean(payload.on));
+  if (result.error) return fail(res, 400, result.error);
+  return ok(res, { admin: true, ...result });
 }
 
 /* ------------------------------ 具体处理 ------------------------------ */

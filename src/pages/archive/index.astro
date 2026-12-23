@@ -12,10 +12,33 @@ import { getPosts, groupByYear } from '@/lib/posts';
 import { postUrl } from '@/lib/url';
 import { formatShortDate } from '@/lib/format';
 import { heatOf, formatCount } from '@/lib/heat';
+import { readAnnouncementFile, announcementState, sortAnnouncements } from '@/lib/announcements.mjs';
 
 const posts = await getPosts();
 const years = groupByYear(posts);
 const total = posts.reduce((n, post) => n + (post.body?.length ?? 0), 0);
+
+/* 公告：构建时直接读 data/announcements.json。过期的也留着，标成「已结束」——
+   首页只留正在公告的那几条，这里负责记住说过什么。 */
+const now = new Date();
+const announcements = sortAnnouncements(readAnnouncementFile(), now);
+const ANNOUNCE_LABEL: Record<string, string> = {
+  live: '正在公告',
+  scheduled: '待开始',
+  ended: '已结束',
+  off: '不置顶',
+};
+const announceTime = (iso: string) =>
+  iso
+    ? new Date(iso).toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : '';
 ---
 
 <BaseLayout
@@ -33,8 +56,73 @@ const total = posts.reduce((n, post) => n + (post.body?.length ?? 0), 0);
         <li><strong>{posts.length}</strong> 篇文章</li>
         <li><strong>{years.length}</strong> 年</li>
         <li><strong>{Math.round(total / 1000)}k</strong> 字左右</li>
+        {announcements.length > 0 && <li><strong>{announcements.length}</strong> 条公告</li>}
       </ul>
     </PageHero>
+
+    {
+      /* 一条公告都没有时整节不出现：空的「公告 0 条」只是噪音 */
+      announcements.length > 0 && (
+        <section class="archive-year archive-announce" id="announcements" data-reveal>
+          <header class="archive-year__head">
+            <h2 class="archive-year__year">公告</h2>
+            <span class="archive-year__count">{announcements.length} 条</span>
+            <span class="archive-year__line" aria-hidden="true" />
+          </header>
+
+          <ol class="announce-archive">
+            {announcements.map((item) => (
+              <li class="announce-archive__item" data-state={announcementState(item, now)}>
+                <details>
+                  <summary class="announce-archive__sum">
+                    <span class="announce-archive__date">{formatShortDate(new Date(item.createdAt))}</span>
+                    <span class="announce-archive__main">
+                      <span class="announce-archive__title">{item.title}</span>
+                      <span class="announce-archive__meta">
+                        <span class={`announce-archive__chip is-${announcementState(item, now)}`}>
+                          {ANNOUNCE_LABEL[announcementState(item, now)]}
+                        </span>
+                        {(item.startAt || item.endAt) && (
+                          <span>
+                            {item.startAt ? announceTime(item.startAt) : '即刻'}
+                            {' → '}
+                            {item.endAt ? announceTime(item.endAt) : '长期'}
+                          </span>
+                        )}
+                        {item.image && <span>带配图</span>}
+                      </span>
+                    </span>
+                    <span class="announce-archive__chev" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                        <path
+                          d="M6 8l4 4 4-4"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </span>
+                  </summary>
+                  <div class="announce-archive__body">
+                    {item.body && <p class="announce-archive__text">{item.body}</p>}
+                    {item.image && (
+                      <img class="announce-archive__image" src={item.image} alt="" loading="lazy" />
+                    )}
+                    {item.url && (
+                      <a class="announce-archive__link" href={item.url}>
+                        {item.urlLabel || '前往查看'}
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    )}
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )
+    }
 
     {
       years.map(({ year, posts: list }) => (

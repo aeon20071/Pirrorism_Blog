@@ -1,120 +1,215 @@
 ---
 /**
- * 我的收藏。
+ * 收藏。
  *
- * 全站唯一一个纯客户端页面：收藏只存在本机 localStorage（键 pir-bookmarks），
- * 因此这里没有任何构建时数据，也不会上报给服务端 —— 换台设备就是空的。
- * 页面只负责把本地记录画成列表，并允许在列表里取消收藏。
+ * 这一页对所有人开放：作者收了哪些文章，访客也能看完。
+ *   - 列表来自后台 /api/bookmarks，存在 data/bookmarks.json，换设备也还在；
+ *   - 列表只读：只有登录着后台的作者本人能取消单条或清空；
+ *   - 访客想留住某一篇，浏览器不允许网页替他点「添加书签」，
+ *     所以页面给一条 Ctrl / ⌘ + D 的提示，收藏落在浏览器自己的书签里。
+ *
+ * 页面本身是静态的：构建时不带任何收藏数据，进页面后问一次后台。
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHero from '@/components/PageHero.astro';
+import { COMMENTS } from '@/config';
 import { url } from '@/lib/url';
 ---
 
-<BaseLayout title="收藏" description="存在本机的文章收藏，换设备不会同步。">
+<BaseLayout title="收藏" description="作者收藏的文章都在这里；想自己留着，交给浏览器书签。">
   <div class="content-width page">
     <PageHero
       compact
       eyebrow="Bookmarks"
       title="收藏"
-      lead="收藏只保存在这台设备的浏览器里，不会上传、也不会跨设备同步。"
+      lead="作者读过、留下来想再看的文章。这一页对所有人开放；想把某篇留在自己这边，按 Ctrl / ⌘ + D 存进浏览器书签。"
     >
       <ul class="hero__meta">
         <li><strong data-bookmark-count>0</strong> 篇</li>
-        <li>存于本机 localStorage</li>
+        <li data-bookmark-scope>正在读取</li>
       </ul>
     </PageHero>
 
-    <div class="bookmarks" data-bookmarks>
+    <div class="bookmarks" data-bookmarks data-api={COMMENTS.api}>
       <div class="bookmarks__bar" data-bookmarks-bar hidden>
-        <p class="bookmarks__hint">按收藏时间从新到旧</p>
-        <button type="button" class="bookmarks__clear" data-bookmarks-clear>清空收藏</button>
+        <p class="bookmarks__hint" data-bookmarks-hint>按收藏时间从新到旧</p>
+        <button type="button" class="bookmarks__clear" data-bookmarks-clear hidden>清空收藏</button>
       </div>
+
       <ol class="bookmarks__list" data-bookmarks-list></ol>
 
-      <div class="bookmarks__empty" data-bookmarks-empty>
+      <div class="bookmarks__empty" data-bookmarks-empty hidden>
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
           <path
             d="M5.5 3.6h9a1 1 0 0 1 1 1v12l-5.5-3.6-5.5 3.6v-12a1 1 0 0 1 1-1z"
             stroke-linejoin="round"></path>
         </svg>
         <strong>还没有收藏</strong>
-        <span>在文章标题下面点「收藏」，就会出现在这里。</span>
+        <span data-bookmarks-empty-text>在文章标题下面点「收藏」，就会出现在这里。</span>
         <a class="bookmarks__cta" href={url('')}>回首页看看 →</a>
       </div>
+
+      {/* 访客：列表照看，只是不能改；这一段说明怎么收藏到自己的浏览器 */}
+      <section class="bookmarks__note" data-bm-guest hidden>
+        <div class="bookmarks__note-head">
+          <span class="bookmarks__note-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path
+                d="M5.5 3.6h9a1 1 0 0 1 1 1v12l-5.5-3.6-5.5 3.6v-12a1 1 0 0 1 1-1z"
+                stroke-linejoin="round"></path>
+            </svg>
+          </span>
+          <div>
+            <h2 class="bookmarks__note-title">这些是作者的收藏，这里只读</h2>
+            <p class="bookmarks__note-text">
+              浏览器不允许网页替你打开「添加书签」，所以你的收藏存在自己的浏览器里：
+            </p>
+          </div>
+        </div>
+        <ul class="bookmarks__steps">
+          <li>
+            <kbd data-bm-mod>Ctrl</kbd><span>+</span><kbd>D</kbd>
+            <span class="bookmarks__step-text">存进书签栏</span>
+          </li>
+          <li>
+            <span class="bookmarks__step-text">或者右键页面 →「添加书签」，也能收藏这一篇</span>
+          </li>
+        </ul>
+      </section>
+
+      <p class="bookmarks__offline" data-bm-offline hidden>
+        没连上后台（<code>{COMMENTS.api}</code>）。收藏列表由后台服务提供，先把启动器或 <code>npm run admin</code> 打开，再刷新这页。
+      </p>
     </div>
   </div>
 </BaseLayout>
 
 <script>
-  const KEY = 'pir-bookmarks';
-  const list = document.querySelector<HTMLElement>('[data-bookmarks-list]');
-  const empty = document.querySelector<HTMLElement>('[data-bookmarks-empty]');
-  const bar = document.querySelector<HTMLElement>('[data-bookmarks-bar]');
-  const count = document.querySelector<HTMLElement>('[data-bookmark-count]');
-  const clear = document.querySelector<HTMLButtonElement>('[data-bookmarks-clear]');
+  const root = document.querySelector<HTMLElement>('[data-bookmarks]');
+  if (root) {
+    /** 构建时注入的评论服务地址，也就是后台那台机器 */
+    const API = (root.dataset.api ?? '').replace(/\/+$/, '');
 
-  const read = () => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter((m) => m && typeof m.id === 'string') : [];
-    } catch {
-      return [];
-    }
-  };
+    const guest = root.querySelector<HTMLElement>('[data-bm-guest]')!;
+    const offline = root.querySelector<HTMLElement>('[data-bm-offline]')!;
+    const list = root.querySelector<HTMLElement>('[data-bookmarks-list]')!;
+    const empty = root.querySelector<HTMLElement>('[data-bookmarks-empty]')!;
+    const emptyText = root.querySelector<HTMLElement>('[data-bookmarks-empty-text]')!;
+    const bar = root.querySelector<HTMLElement>('[data-bookmarks-bar]')!;
+    const hint = root.querySelector<HTMLElement>('[data-bookmarks-hint]')!;
+    const count = document.querySelector<HTMLElement>('[data-bookmark-count]')!;
+    const scope = document.querySelector<HTMLElement>('[data-bookmark-scope]')!;
+    const clear = root.querySelector<HTMLButtonElement>('[data-bookmarks-clear]')!;
 
-  const save = (items: unknown[]) => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(items));
-    } catch {
-      /* ignore */
-    }
-  };
+    type Item = { slug: string; title: string; category: string; date: string; minutes: number };
 
-  const esc = (text: string) =>
-    text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+    const esc = (text: string) =>
+      text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
-  const render = () => {
-    const items = read();
-    if (count) count.textContent = String(items.length);
-    const has = items.length > 0;
-    if (empty) empty.hidden = has;
-    if (bar) bar.hidden = !has;
+    /** admin 指「你是不是作者本人」，只决定能不能删，不影响能不能看 */
+    const render = (items: Item[], admin: boolean) => {
+      count.textContent = String(items.length);
+      list.innerHTML = items
+        .map(
+          (item, index) => `<li class="bookmark" style="--i:${Math.min(index, 8)}">
+            <a class="bookmark__link" href="${esc(item.slug)}">
+              <span class="bookmark__cat">${esc(item.category || '文章')}</span>
+              <span class="bookmark__title">${esc(item.title || item.slug)}</span>
+              <span class="bookmark__meta">${esc(item.date || '')}${
+                item.minutes ? ` · ${Number(item.minutes)} 分钟` : ''
+              }</span>
+            </a>
+            ${
+              admin
+                ? `<button type="button" class="bookmark__remove" data-remove="${esc(item.slug)}" aria-label="取消收藏">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
+              </svg>
+            </button>`
+                : ''
+            }
+          </li>`,
+        )
+        .join('');
+      empty.hidden = items.length > 0;
+      bar.hidden = items.length === 0;
+      emptyText.textContent = admin
+        ? '在文章标题下面点「收藏」，就会出现在这里。'
+        : '作者还没收文章，过阵子再来看看。';
+    };
 
-    if (!list) return;
-    list.innerHTML = items
-      .map(
-        (item, index) => `<li class="bookmark" style="--i:${Math.min(index, 8)}">
-          <a class="bookmark__link" href="${esc(item.id)}">
-            <span class="bookmark__cat">${esc(item.category || '文章')}</span>
-            <span class="bookmark__title">${esc(item.title || item.id)}</span>
-            <span class="bookmark__meta">${esc(item.date || '')}${
-              item.minutes ? ` · ${Number(item.minutes)} 分钟` : ''
-            }</span>
-          </a>
-          <button type="button" class="bookmark__remove" data-remove="${esc(item.id)}" aria-label="取消收藏">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
-            </svg>
-          </button>
-        </li>`,
-      )
-      .join('');
-  };
+    const showOffline = () => {
+      offline.hidden = false;
+      scope.textContent = '没连上后台';
+      count.textContent = '0';
+      bar.hidden = true;
+      empty.hidden = true;
+    };
 
-  list?.addEventListener('click', (event) => {
-    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
-    if (!btn) return;
-    event.preventDefault();
-    save(read().filter((item) => item.id !== btn.dataset.remove));
-    render();
-  });
+    const request = async (init?: RequestInit) =>
+      fetch(`${API}/api/bookmarks`, { credentials: 'include', ...(init || {}) });
 
-  clear?.addEventListener('click', () => {
-    save([]);
-    render();
-  });
+    const load = async () => {
+      try {
+        const res = await request();
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        const admin = Boolean(data.admin);
+        // 列表对所有人可见，只有本人能改
+        guest.hidden = admin;
+        hint.textContent = admin ? '按收藏时间从新到旧，存在 data/bookmarks.json' : '作者本人收的文章，这一页只读';
+        clear.hidden = !admin;
+        scope.textContent = admin ? '存在项目里' : '作者收藏';
+        render(data.items ?? [], admin);
+      } catch {
+        showOffline();
+      }
+    };
 
-  render();
+    const remove = async (slug: string) => {
+      try {
+        const res = await request({
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ slug, on: false }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        render(data.items ?? [], true);
+      } catch {
+        offline.hidden = false;
+      }
+    };
+
+    list?.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
+      if (!btn) return;
+      event.preventDefault();
+      void remove(btn.dataset.remove ?? '');
+    });
+
+    clear?.addEventListener('click', async () => {
+      clear.disabled = true;
+      try {
+        const res = await request({
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ clear: true }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        render([], true);
+      } catch {
+        offline.hidden = false;
+      } finally {
+        clear.disabled = false;
+      }
+    });
+
+    // macOS 的快捷键写法不一样，一进页面就换掉
+    const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+    const mod = guest.querySelector<HTMLElement>('[data-bm-mod]');
+    if (mod) mod.textContent = mac ? '⌘' : 'Ctrl';
+
+    void load();
+  }
 </script>

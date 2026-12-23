@@ -755,6 +755,177 @@
   transform: scale(0.96);
 }
 
+/* ───────────── 分页 ─────────────
+ * 一行两组：左边「上一页 / 页码 / 下一页」，右边「跳至 __ / N 页 + 跳转」。
+ * 跳转那组由组件脚本点亮（无 JS 时隐藏），所以窄屏允许整组换行。
+ */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: var(--spacing-xxl);
+}
+
+.pagination__pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+}
+
+.pagination__btn {
+  padding: var(--spacing-xs) var(--spacing-m);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+  text-decoration: none;
+  transition:
+    background-color var(--durationFaster) var(--curveEasyEase),
+    border-color var(--durationFaster) var(--curveEasyEase);
+}
+
+.pagination__btn:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.pagination__btn:active {
+  background-color: var(--colorSubtleBackgroundPressed);
+}
+
+.pagination__btn.is-disabled {
+  border-color: var(--colorNeutralStroke3);
+  color: var(--colorNeutralForeground4);
+  cursor: not-allowed;
+}
+
+.pagination__nums {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination__num {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+  text-decoration: none;
+  transition:
+    background-color var(--durationFaster) var(--curveEasyEase),
+    color var(--durationFaster) var(--curveEasyEase);
+}
+
+.pagination__num:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+.pagination__num.is-current {
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-weight: 600;
+}
+
+/* 跳转组：与页码之间只靠间距分开（Fluent 的工具栏不用竖线分隔） */
+.pagination__jump {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  margin: 0;
+}
+
+.pagination__jump[hidden] {
+  display: none;
+}
+
+.pagination__jump-label,
+.pagination__unit {
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  white-space: nowrap;
+}
+
+.pagination__input {
+  width: 3.5rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  font-family: inherit;
+  text-align: center;
+  appearance: textfield;
+  /* Fluent 输入框的 focus 是「下边框变粗」，不是四周一圈光晕 */
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+}
+
+.pagination__input::-webkit-outer-spin-button,
+.pagination__input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.pagination__input:focus-visible {
+  outline: none;
+  border-color: var(--colorBrandStroke1);
+  border-bottom-width: 2px;
+  border-bottom-color: var(--colorBrandStroke1);
+}
+
+.pagination__go {
+  height: 2.25rem;
+  padding-inline: var(--spacing-m);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFaster) var(--curveEasyEase),
+    transform var(--durationUltraFast) var(--curveEasyEase);
+}
+
+.pagination__go:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.pagination__go:active {
+  background-color: var(--colorSubtleBackgroundPressed);
+  transform: scale(0.97);
+}
+
+@media (max-width: 639px) {
+  .pagination {
+    gap: var(--spacing-s);
+  }
+
+  /* 窄屏放不下一行两组：跳转独占一行，居中 */
+  .pagination__jump {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pagination__btn {
+    padding-inline: var(--spacing-s);
+  }
+}
+
 /* ───────────── 文章卡片网格 ─────────────
  * auto-fit + 20rem 下限：1280 容器里正好 3 列；文章只有 2 篇时卡片自动变宽填满一行，
  * 不会在右边留一块空轨道。
@@ -932,22 +1103,32 @@
   margin-top: 1.5rem;
 }
 
+/* 这页正文只有一块（列表或说明卡），hero 底下那 4rem 会把它推得太远 */
+.page:has(.bookmarks) .hero {
+  padding-block-end: 1.75rem;
+}
+
 .bookmarks__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--colorNeutralStroke2);
 }
 
 .bookmarks__hint {
+  flex: 1 1 12rem;
+  min-width: 0;
   margin: 0;
   font-size: 0.8125rem;
   color: var(--colorNeutralForeground3);
 }
 
 .bookmarks__clear {
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 0.25rem 0.625rem;
   border: 1px solid transparent;
   border-radius: var(--borderRadiusCircular);
@@ -1102,4 +1283,328 @@
   .bookmark__remove {
     opacity: 1;
   }
+}
+
+/* 窄屏没有 hover，取消收藏得一直露出来 */
+@media (max-width: 640px) {
+  .bookmark__remove {
+    opacity: 1;
+  }
+}
+
+/* 访客看到的说明卡：不假装有列表，直接把浏览器书签的做法讲清楚 */
+.bookmarks__note {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow2);
+}
+
+.bookmarks__note[hidden] {
+  display: none;
+}
+
+.bookmarks__note-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.bookmarks__note-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.bookmarks__note-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.bookmarks__note-title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--colorNeutralForeground1);
+}
+
+.bookmarks__note-text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: var(--colorNeutralForeground2);
+}
+
+.bookmarks__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorNeutralBackground2);
+  list-style: none;
+}
+
+.bookmarks__steps li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--colorNeutralForeground2);
+}
+
+.bookmarks__steps kbd {
+  display: inline-block;
+  min-width: 1.375rem;
+  padding: 0 0.3125rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-bottom-width: 2px;
+  border-radius: var(--borderRadiusSmall);
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font-family: var(--fontFamilyNumeric);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.bookmarks__step-text {
+  color: var(--colorNeutralForeground3);
+}
+
+.bookmarks__note-offline {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-left: 3px solid var(--colorPaletteYellowForeground1, #9d5d00);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground2);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--colorNeutralForeground2);
+}
+
+.bookmarks__note-offline[hidden] {
+  display: none;
+}
+
+.bookmarks__note .bookmarks__cta {
+  align-self: flex-start;
+  margin-top: 0;
+}
+
+
+/* ============================================================================
+ * 归档页的「公告」一节
+ * 和年份轴共用同一套轴头（大号数字 + 灰色计数 + 细线），条目做成可展开行：
+ * 收起时一行看全「日期 / 标题 / 状态 / 时间段」，展开才铺正文、配图和外链。
+ * 旧公告不删，只是状态变成「已结束」——归档的意义就在这里。
+ * ==========================================================================*/
+
+.archive-announce {
+  margin-top: 1.75rem;
+  /* 顶栏是 sticky 的，从别的页面跳 #announcements 时别被盖住 */
+  scroll-margin-top: 5.5rem;
+}
+
+.announce-archive {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.announce-archive__sum {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--borderRadiusLarge);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--durationFast) var(--curveEasyEase);
+}
+
+.announce-archive__sum::-webkit-details-marker {
+  display: none;
+}
+
+.announce-archive__sum:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+}
+
+.announce-archive__sum:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.announce-archive__date {
+  font-size: 0.8125rem;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.announce-archive__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.announce-archive__title {
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.announce-archive__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--colorNeutralForeground3);
+}
+
+.announce-archive__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding-inline: 0.4375rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackground3);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.announce-archive__chip.is-live {
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.announce-archive__chip.is-scheduled {
+  background-color: var(--colorStatusWarningBackground1);
+  color: var(--colorStatusWarningForeground1);
+}
+
+.announce-archive__chev {
+  justify-self: end;
+  display: inline-flex;
+  color: var(--colorNeutralForeground3);
+}
+
+.announce-archive__chev svg {
+  transition: transform var(--durationNormal) var(--curveEasyEase);
+}
+
+.announce-archive__item details[open] .announce-archive__chev svg {
+  transform: rotate(180deg);
+}
+
+.announce-archive__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin: 0 0.75rem 0.6rem 6.5rem;
+  padding: 1rem 1.125rem;
+  border-radius: var(--borderRadiusLarge);
+  /* 页面底色本身带渐变，纯浅灰面板读不出来，补一层描边定住边界 */
+  background-color: var(--colorNeutralBackground1);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}
+
+.announce-archive__text {
+  margin: 0;
+  max-width: 46rem;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.announce-archive__image {
+  width: 100%;
+  max-width: 34rem;
+  max-height: 20rem;
+  object-fit: cover;
+  border-radius: var(--borderRadiusLarge);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}
+
+.announce-archive__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--colorBrandForeground1);
+  text-decoration: none;
+}
+
+.announce-archive__link:hover {
+  text-decoration: underline;
+}
+
+
+@media (max-width: 640px) {
+  .announce-archive__sum {
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    gap: 0.375rem 0.75rem;
+    padding-inline: 0.5rem;
+  }
+
+  .announce-archive__date {
+    grid-column: 1 / -1;
+  }
+
+  .announce-archive__body {
+    margin: 0 0.5rem 0.5rem;
+    padding: 0.875rem;
+  }
+
+  /* 竖屏顶栏更高，锚点再多让一点，标题别贴着栏底 */
+  .archive-announce {
+    scroll-margin-top: 6.75rem;
+  }
+
+  /* 配图在窄屏别拉成一张竖图，保持 16:9 并限高 */
+  .announce-archive__image {
+    aspect-ratio: 16 / 9;
+    max-height: 11rem;
+  }
+}
+/* 收藏页公开后：说明卡排在列表下面，不再是「这页只给博主用」的替代品 */
+.bookmarks__note {
+  margin-top: 1.5rem;
+}
+
+.bookmarks__offline {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--colorStatusDangerBorder1, var(--colorNeutralStroke2));
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground2);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.bookmarks__offline[hidden] {
+  display: none;
 }

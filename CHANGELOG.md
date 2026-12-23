@@ -2,6 +2,159 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.11.0] - 2026-12-23
+
+这一版不动视觉，只做「上线前必须先在代码里备好」的那一层：站点地址可配置、能被搜到、能被人转发、能订阅、图片别再把 4K 原图直接塞给手机。
+
+### 新增
+
+- **站点地址可配置**：`astro.config.mjs` 用 `loadEnv` 读 `.env` 的 `SITE_URL` / `BASE_PATH`（配置文件比 Vite 先执行，拿不到 `import.meta.env`），没配时回退到 `https://example.com` 并打一条构建警告。canonical、`og:url`、sitemap、robots、RSS 里的地址全部跟着这一行走，代码里不再有硬编码域名。
+- **`/sitemap.xml`**：手写端点（不引集成）。首页与分页、分类/标签/归档/收藏/关于、五个分类页、全部标签页、每篇文章，`lastmod` 取 `updatedDate ?? pubDate`，本站 90 条。
+- **`/robots.txt`**：放行全站、关掉 `/admin/` 与 `/pagefind/`，末尾用 `url('sitemap.xml')` 写绝对地址（子路径部署也对）。
+- **JSON-LD**：`src/lib/seo.ts` 造 `BlogPosting` + `BreadcrumbList`（文章）、`WebSite` + `Person`（首页）、`Person` + `BreadcrumbList`（关于）。`@id` 统一指向首页的 `#author` / `#website`，多个页面不会互相打架；`BaseLayout` 新增 `jsonLd` 入参，单条输出对象、多条输出数组。
+- **动态分享卡 `/og/<slug>.png`**：构建时把一段 SVG 用 sharp 光栅化成 1200×630 PNG。配色跟文章分类走（blue / lavender / pink / marigold / teal，命中节日时用节日色），版式是图标 + 站名、分类胶囊、标题（按 em 估宽断行，最多两行补省略号）、两行摘要、页脚（作者 · 日期 · 阅读分钟 / 域名）。共 22 张：每篇文章一张 + 一张站点默认卡。
+- **全文 RSS**：`src/lib/feed.ts` 把 XML 转义、站内地址绝对化、正文渲染、`rssDocument()` 收成一层。`/rss.xml` 改成 `content:encoded` 全文 + 封面 + 音频 `enclosure` + 分类与标签；新增 `/categories/<slug>/rss.xml`（五个分类各自一源）与 `/comments/rss.xml`（只出 approved、剥掉 email / IP / ipHash / device、最多 50 条、链到 `#comments`）。
+- **图片响应式管线**：`scripts/media-optimize.mjs` 在 `predev` / `prebuild` 里把 `public/media/images` 的照片转成 640 / 960 / 1440 三档 WebP（q80），按源文件 mtime + 体积缓存，产出 `public/media/variants/` 与清单 `src/lib/generated/media-variants.json`；`src/lib/rehype-responsive-images.mjs` 给正文 `<img>` 补 `srcset` / `sizes` / 宽高；`src/lib/images.ts` 的 `responsiveImage()` 给组件图（卡片封面已接）生成同样的 srcset。首跑 35 张、78 个变体，5.48 MB → 2.17 MB。
+- **分享面板**：文章页「分享」从「复制链接」升级成六宫格 —— 微信、微博、X、Telegram、豆瓣、复制链接，每格是品牌色圆角方块 + 白色单笔图标 + 一行小字。微信点开出二维码（`qrcode-generator` 动态 import，白底保证深色模式能扫）；`navigator.share` 存在时才显示「系统分享」，触屏设备直接拉系统面板。
+
+### 变更
+
+- **主题改成三态**：`auto`（跟随系统）/ `light` / `dark`，按 `auto → light → dark → auto` 循环。`data-theme-pref` 记「选的哪个」、`data-theme` 记「现在实际是哪个」，按钮图标看前者、配色看后者；`auto` 下挂 `matchMedia` 的 `change`，系统换了页面立刻跟着换，不刷新。和 Fluent / Windows / macOS 的「应用模式」三选一对齐。
+- 生产构建**过滤未来日期的文章**：`getPosts()` 在 `import.meta.env.DEV` 下全放行，生产只出 `draft !== true && pubDate <= now`。定时发布靠这个，不用守着点在后台按发布。
+- OG 全套补齐：`og:image` 带 `width` / `height` / `alt` / `locale`，Twitter 用 `summary_large_image` + `twitter:image:alt`；`alt` 不写空串（微信、Slack、Discord 裂图时显示的就是它）。
+- 分享面板打开时焦点落在第一个平台块上，而不是「关闭」——默认操作不该是「关掉它」；手机上底部两个按钮并排等宽，不再竖着堆。
+- `markdown.processor` 改用 `@astrojs/markdown-remark` 的 `unified({ rehypePlugins: [...] })`：Astro 7 起顶层 `markdown.remarkPlugins` / `rehypePlugins` 已废弃，这条警告在每次 dev / build 都会刷一遍。
+- README 补「上线准备」一节（SITE_URL / BASE_PATH / sitemap / robots / JSON-LD / 分享卡 / 订阅源各是什么、怎么来的），「图片的响应式管线」一节讲清前置脚本 + 渲染期插件的两半分法，`.env.example` 补上两个变量。
+
+### 修复
+
+- **正文图片一直没拿到 srcset**：插件读清单时少下钻了一层 —— 清单是 `{ base, generatedAt, items }`，代码却拿文档根当映射，`map['/media/images/x.jpg']` 永远是 undefined，于是静默什么都不做（清单缺了也不报错，这是当初刻意写的容错，也让它安静地坏了一版）。改成 `load()?.items`。
+- **改了 rehype 插件却看不到效果**：Astro 的内容集合把渲染后的 HTML 缓存在 `node_modules/.astro/data-store.json` 里，源 `.md` 没变就跳过重渲染。改插件之后要连这个目录一起删，否则会以为插件没生效（本轮就是被这个骗了一次）。
+- **图片管线的增量缓存一次都没命中**：缓存里存的是 `{ stamp, entry }`，变体挂在 `entry.variants` 上，代码却读 `cached.variants` —— 永远 undefined，等于每次 `predev` / `prebuild` 都把 35 张图重转一遍（多花 6 秒）。改成 `cached.entry.variants` 后命中：0.28s，33 张走复用。
+- **分享卡 SVG 少一个闭合标签**：外层 `<g clip-path>` 没写 `</g>`，sharp 直接报 `XML parse error: Opening and ending tag mismatch: g line 14 and svg`，整个 build 失败。补齐后通过。
+- RSS channel 里写了非标准的 `<lastPubDate>`，改成 RSS 2.0 的 `<pubDate>`（内容最新一条的时间）。
+- `@astrojs/markdown-remark` 升到 7 之后 `markdown.rehypePlugins` 会在构建前直接抛错（提示装这个包），已按新写法接上。
+
+## [0.10.0] - 2026-12-22
+
+### 新增
+
+- **界面风格（设计语言）切换接口**：站点只记一个 id（`data/design.json` 的 `active`），四套设计语言共用一套组件 —— Fluent 2（已实现，也是基线）、Material 3、One UI、Liquid Glass（后三套为脚手架，样式文件留空）。这一轮定的不是四套皮肤，是接口：将来补皮肤不用动任何组件。
+- 风格契约 `--design-*`：`radius-control`、`radius-card`、`elevation-card`、`elevation-flyout`、`motion-standard`、`motion-enter`、`state-hover`、`state-pressed`、`font-ui` 九个变量。`src/styles/design/fluent2.css` 把 Fluent 官方 token 收成这九个；其余三份只有注释和 `TODO(...)` 的空规则 —— 某个风格没实现时变量落回基线，页面不会烂，只是看起来仍是 Fluent 2。
+- `src/lib/design.mjs`：目录（`DESIGN_SYSTEMS`）、契约（`DESIGN_TOKENS`）、`resolveDesign` / `readDesign` / `buildDesignPayload` 只此一份，构建脚本、后台、前台共用；认不出的 id 一律落回 `fluent2`，一个错字不会把站点搞成无样式。
+- 两层生效：构建时把 active 写进 `<html data-design>`（首屏就是对的值，不会闪一下 Fluent 再跳），运行时 boot() 再取一次 `/brand/design.json` 校正属性与 `data-design-ready` —— 后台改完、前台刷新即换，**不用重新构建**。
+- `scripts/design-runtime.mjs` 写 `public/brand/design.json`（`dist/` 存在时同步一份），接进 `predev` / `prebuild`，与 `theme.json` / `festival.json` 同一套做法。
+- 后台「设置 → 外观」新增「界面风格」四张卡：名称、组织、已实现 / 脚手架 chip、一句观感说明。点一下即 `PUT /api/design` 保存，就地更新选中态；选脚手架风格时 toast「接口已记住，样式待实现」，不假装切换成功。
+- **前台评论：博主置顶与删除**。带着后台会话访问前台时，评论操作行末尾多出博主按钮：顶层可「置顶 / 取消置顶」，每一层可「删除」（连带它下面的回复）。身份靠一次带凭据的 `GET /api/session` 认，访客那边一个字节都不渲染。
+- `PATCH|DELETE /api/owner/comments/:id`：要会话 cookie + `x-admin-token`，只放行本机来源；楼中楼单独置顶会被拒（提示「置顶它所在的楼层即可」），删除连带子回复。
+- 置顶视觉：昵称后一枚品牌色「置顶」徽章，卡片描边加重、左侧一道 2px 品牌色脊线，按钮变「取消置顶」。
+- 删除二段确认：点第一下变红底「确认删除 · 含 N 条回复 · 3s」并每秒递减，3 秒内点第二下才真删，超时自动复位 —— 与后台 `dangerDialog` 同一个规矩。
+
+### 变更
+
+- 评论排序改为「置顶优先 → 置顶内部按置顶时间倒序 → 其余按时间正序」，分页切在排序之后：置顶条永远在第一页第一条，不会翻页翻丢。
+- `data/comments.json` 每条新增 `pinned` / `pinnedAt`，`publicShape` 与前台 `CommentItem` 同步输出；老数据缺这两个字段按未置顶处理。
+- `/api/session` 与 `/api/owner/*` 在路由最前面就套 CORS（只对本机 Origin 放行凭据），允许方法补 `PATCH` / `DELETE`、允许头补 `x-admin-token`，并处理 `OPTIONS` 204。
+- `src/styles/global.css` 的引入顺序表按现在的实际顺序重排编号（design 层插在 fluent-tokens 与 theme 之间，共十六层）。
+- 后台「界面风格」区的说明文案改成讲接口而不是讲皮肤：四套共用一组 `--design-*`，没实现的落回 Fluent 2。
+
+### 修复
+
+- 构建报 `[MISSING_EXPORT] "design" is not exported by "src/lib/design.mjs"`：`@/lib/design` 会先命中 `.mjs`，所以构建时快照（`designSelection` / `design`）必须写在 `.mjs` 里；`design.ts` 改成纯 re-export，只承担类型。dev 下能跑、build 才炸，是这类双文件桥接最容易踩的一脚。
+- 后台「界面风格」右上角当前风格 tag 在窄卡里折成两行，补 `white-space: nowrap`。
+
+## [0.9.0] - 2026-12-22
+
+### 新增
+
+- 公告：后台「公告」页（`GET|POST /api/announcements`、`PUT|DELETE /api/announcements/:id`）写标题、正文、配图、外链与按钮文字、开始/结束时间、是否置顶；真相在 `data/announcements.json`，每次保存重写 `public/brand/announcements.json`（`dist/` 存在时同步一份），首页刷新即出现，不用重新构建。
+- 公告状态由浏览器端按 `startAt` / `endAt` 现算（`live | scheduled | ended | off`），到点自动从首页撤下、不用回后台手动关；`pinned` 关掉只是「存着不置顶」。
+- 首页公告卡（`AnnouncementCard.astro`）：hero 下面最多 3 条进行中的公告，左侧 3px 品牌色条 + 6% 品牌色径向渐变，正文 3 行截断、可选 16:10 配图与 CTA，右上角 × 关闭按 id 记进 `localStorage`。
+- 归档页新增「公告」一节：构建时读 `data/announcements.json`，新老公告全列、可展开看正文与配图，过期的标「已结束」；一条都没有时整节不渲染。锚点补 `scroll-margin-top`，从首页跳过来不被 sticky 顶栏盖住。
+- 公告行与抽屉编辑器：四个状态计数（置顶中 / 待开始 / 已结束 / 不置顶）、状态徽章、时间段、配图与外链标记；正文带字数、配图从媒体库选、`datetime-local` 选时间、置顶开关，删除走 `dangerDialog` 三秒倒计时。
+- 共享口径 `src/lib/announcements.mjs`（字段归一、状态判定、排序）+ `announcements.d.mts`；后台落盘走 tmp + rename 原子写，坏文件先备份成 `.broken-<时间戳>`。
+
+### 变更
+
+- **收藏页对所有人开放**：`GET /api/bookmarks` 不再对访客返回空列表，统一回 `{ admin, items }`——`admin` 只表示「你是不是本人」。列表始终渲染，本人多出「取消 / 清空」，访客多一张讲 `Ctrl/⌘ + D` 的说明卡（排在列表下面）。
+- 收藏页文案分两套：范围写「存在项目里」/「作者收藏」，空态写「在文章标题下面点收藏」/「作者还没收文章」，访客不会再看到只有本人能做的操作提示。
+- 访客在文章页点「收藏」的逻辑不变：仍弹浏览器书签说明，不假装收藏成功。
+- 写收藏的 401 文案从「收藏夹只对博主开放」改成「只有作者本人能改收藏夹」，不再和「列表已公开」自相矛盾。
+- 后台导航加「公告」（bell 图标，排在媒体库之后、节日之前）；`pin` 图标删掉，列表行统一用 bell。
+
+### 修复
+
+- 公告卡是 JS 拼 `innerHTML`，Astro 默认 scoped 样式加不上 `data-astro-cid-*`，整卡样式失效、首页冒出一个巨大的黑色「∩」形 SVG——改为 `is:global` 并把选择器锁在 `.announce` 下。
+- `.announce { display: block }` 盖掉了 `hidden` 的 `display:none`，没公告时也占位，补 `.announce[hidden] { display: none }`。
+- 首页分类带原本用 `-1rem` 抵 hero 留白，插入公告后两段贴在一起（实测 -12px）；用 `.announce:not([hidden]) ~ .home-cats` 改到 28px（移动端 24px）。必须用通用兄弟选择器 `~`——dev 模式下 Astro 会在两者之间插一个空元素，相邻的 `+` 命中不了。
+- 归档锚点被顶栏遮住，补 `scroll-margin-top`（桌面 5.5rem、窄屏 6.75rem）；窄屏公告配图限制高度，不再拉成一整屏。
+- 后台列表行的 pushpin 图标读起来像个气球，换成 bell。
+
+## [0.8.1] - 2026-12-22
+
+### 变更
+
+- 天气特效由 DOM 贴图改为 canvas 物理层（`src/components/FestivalWeather.astro`），`BaseLayout` 里原来那套 `snowPath / runSplash / stopSplash / mountWeather` 收成一次 `festival:weather` 事件派发；`.fx-flake / .fx-drop / .fx-snow-lip / .fx-splash*` 与它们的 keyframes 一并删掉。
+- 雪从「一条贴上去的雪脊」变成「堆出来的高度」：撞击点按余弦权重铺开，桶与桶之间有上限，绘制时做三点平滑，雪包是缓坡不是锯齿。
+- 横拖卡片可以剥雪：慢拖只掉雪屑，快拖才起雪雾；卡片橡皮筋位移、松手回弹，刮雪期间该卡暂停堆积，其余卡照常落雪。
+- 雨丝长度改为 12–26px、按远近分两档线宽、桌面密度提到 96 条；积水上缘由描边换成随雨量变厚的薄膜 + 一线高光。
+- 雪雾改用预生成的径向软贴图（浅色主题一层冷灰蓝），碎雪在浅色卡面上补一道投影，白雪花不再糊进白卡。
+
+### 修复
+
+- 雪片只初始化一次，十几秒后天上就没货了；改为每帧 `maintain()` 补足目标数量。
+- 单桶堆积让 12 秒后的总高度不到 0.5px、肉眼看不见，改为余弦卷积铺开并提高堆积量。
+- 浏览器原生的「拖图片」会在剥雪起手时抢走指针事件（`pointercancel`），下雪时关掉卡内图片 / 链接的 `-webkit-user-drag` 并拦 `dragstart`。
+- `festival.css` 里 `.fx-splash {` 同时出现在组合选择器中，按 `IndexOf` 批量替换会误伤整段样式，改为唯一定位后重写。
+
+## [0.8.0] - 2026-12-22
+
+### 新增
+
+- 节日主题引擎：到日子自动换主题色、首页右上角图案与下雪 / 下雨特效，六个节日（元旦、春节、平安夜·圣诞、万圣节、购物季、国庆节），日期口径分「每年重复」与「按年算好的区间」两类（春节按 2025–2045 公历表推除夕，按除夕到正月初六的七天假期生效；黑五按 11 月第 4 个星期五现算）。
+- 后台「节日」页（`GET|PUT /api/festivals`）：显示今天命中哪个节日及生效的色 / 图案 / 特效；三态（跟随日期 / 固定某个节日 / 全部关闭）+ 总开关 + 每个节日的单独开关，保存即重写运行时文件，前台刷新就换主题。
+- `scripts/festival-runtime.mjs`：把 `src/data/festivals.json` 编译成 `public/brand/festival.json`（每个节日的色阶预先生成），`predev` / `prebuild` 自动跑；跨年、换天都不用重新构建。
+- 首页右上角节日图案改用微软官方 Fluent Emoji 的 3D 素材（`public/brand/festival/<id>.png`，MIT）：去掉原来的方形底板与名字标签，换成悬空物件 + 品牌色光晕 + 12 秒浮沉；只加载命中的那一张，没节日的页面不下图。
+- 天气层 `src/components/FestivalWeather.astro`：全站一块 `<canvas>`，雪片 / 雨丝 / 碎雪 / 雪雾 / 水珠 / 水花环共用一套粒子（上限 320，每帧补足），风每 3.5–7 秒换向，雨丝倾角与雨量、雪片横飘都跟着它。
+- 积雪：每张卡按 6px 分桶记积雪高度（`Float32Array`）。雪片撞上上边线即以落点为中心按余弦权重加厚（单桶上限 9px、无新雪时缓慢塌陷），绘制时按 x 线性取样再叠两段低频波做雪包，雪体压进卡面 4px，靠冷调渐变 + 脊线描边 + 内侧高光 + 雪粒 + 12px 薄霜读出厚度。
+- 圆角不再积雪：读 `border-top-left-radius` 得到半径，落在圆角段的雪片直接滑掉，雪脊与薄霜只铺在两条圆角之间的直边上。
+- 滚轮也能剥雪：按滚动速度（`|deltaY| / 间隔`）算风蚀，每秒 550px 以下不掉雪，快甩时整卡积雪在约 1 秒内被吹散，同时从边线抖落碎雪。
+- 横拖剥雪：手贴上沿 90px 内横划才接管手势，卡片三倍阻尼橡皮筋位移（±22px），剥离量与「接触区转成碎雪 / 雪雾」都按手势速度分级——慢拖掉雪屑，快拖起雪雾，飞散粒子受重力与阻力；松手 340ms 回弹，拖动过则吞掉随后的 click。
+- 雨水花：一个落点画四件——抛起再落回的水珠、压扁后摊开的水花环（只给 55% 的落点配）、随雨量变厚的积水膜（`wet` 累积、上缘一线高光、按 0.22/s 蒸发）、跟着落点走的一段白光反光。
+- 雪片分层：每片雪按 `depth` 决定半径、透明度与下落速度，画的是径向渐变贴图，近处大而虚、远处小而实。
+- 后台「个人」页（仪表盘之后）：头像、称呼、一句话简介、所在地、三项联系方式都能改，右侧是前台顶栏头像卡的实时预览；归档与收藏是否进导航一并在这里开关，并给出按年份的归档统计。
+- 站点配置层 `src/data/site.json`：站点名、副标题、描述、作者与联系方式、主题色、页面开关、隐藏分类收敛到同一个文件，前台与后台都从它派生。
+- 站点主题色：`src/lib/brand.ts` 由主题色推出 Fluent 品牌色阶（hover / pressed / 选中底色 / 描边），设置页可选预设色或输十六进制，整站按钮、链接、选中态跟着变。
+- 文章页批量操作条：全选、发布、转草稿、改分类、删除，与评论页同款常驻样式。
+- 媒体库支持搜索、类型筛选、分页、多选与全选删除；点开单个媒体可在抽屉里大图预览、复制路径、替换文件。
+- 分类页支持隐藏分类：只从导航、分类菜单、首页分类带和分类总览撤下入口，文章、分类页与 RSS 不动。
+- 数据页「阅读趋势」：区间可选近 30 天 / 本季度 / 近一年，给出当前与上一窗口的日均曲线、环比与同比；上一窗口没有记录时显示「—」而不是 -100%。
+- 「按年份归档」与「收藏」页面入口可在个人页关闭。
+- 收藏改为服务端：博主登录后台后收藏会写进 `data/bookmarks.json`，`/bookmarks/` 列出并从新到旧排序，可单条取消、一键清空；换浏览器与设备都还在。
+- 主题色运行时：`src/lib/brand-core.mjs` 统一色阶算法，`scripts/theme-runtime.mjs` 与后台保存动作都会写 `public/brand/theme.json`，前台加载后按需替换 `<style id="brand-runtime">`，**改色刷新即生效，不用重新构建**。
+- 后台新增 `GET|POST /api/bookmarks`（未登录只回 `admin:false`）与 `GET /assets/brand-theme.css[?hex=]`（现算色阶、不缓存）。
+
+### 变更
+
+- 前台品牌色运行时改为同时读取 `/brand/theme.json` 与 `/brand/festival.json`：命中节日时节日色优先于站点主题色，退出节日窗口自动回落。
+- `brandCss()` 新增 `{ force }` 选项，节日若恰好选中 Fluent 默认蓝也不会被当成「无需覆盖」而吞掉。
+- 雨丝由 8vh 缩到 5.5vh、桌面 32 条减到 26 条，避免满屏竖线读成划痕；水花只落在卡片上沿，不在正文里凭空冒圈。
+- 仪表盘两张卡片等高：写作节奏与分类分布共用行高，底部信息条补齐空白。
+- 评论页的批量条改为常驻，不再「选中后才滑出」；危险操作统一走 `dangerDialog`——红色标题、受影响条目清单、3 秒倒计时后才可点确认。
+- 后台顶部导航换成十一项（仪表盘 / 个人 / 数据 / 文章 / 评论 / 分类 / 标签 / 媒体库 / 节日 / 构建与发布 / 设置），图标与文案对齐 Fluent 2。
+- 窄屏（≤1100px）下趋势指标改两列，卡片底部信息条收起，评论行的操作按钮改为换行，避免把卡片撑出屏幕。
+- 访客点「收藏」不再假装收藏成功：浏览器不允许网页替用户打开「添加书签」，改为弹一张说明卡（快捷键 / 右键添加书签 / 复制链接）；收藏页对访客也改成同一套说明，而不是一个空列表。
+- 设置页把「站点主题色」与「外观」合成一张「外观」卡：预设色、十六进制、取色器、四档色阶预览、深浅色切换都在这里；点色即时预览（换后台自己的 `#brand-theme` 样式表），450ms 防抖后自动保存，状态行显示「已保存 · 前台刷新即生效」。
+- 设置页由等高两列网格改为两列瀑布流（`columns: 2` + `break-inside: avoid`），每张卡按内容自然高度排，不再为对齐拉出大片空白；≤1100px 单列。
+- 深浅色切换改为就地更新按钮状态，不再整页重渲染。
+
+### 修复
+
+- `admin/lib/ops.mjs` 漏引 `statSync` 导致 `/api/info` 报错的问题。
+- 环比标签拼成「上一个本季度」这类别扭说法，改为「前 30 天 / 前 90 天 / 前一年」。
+- 收藏说明卡（`<dialog>`）被全局 `margin: 0` 重置顶到左上角，补回 `margin: auto` 让原生居中生效；底栏按钮补 `align-items: center`，快捷键整组 `nowrap` 不再被拆到两行。
+- 节日积雪挂在没有定位的容器上时会跑到页顶，改为挂载前补一次 `position: relative`。
+
 ## [0.7.2] - 2026-12-21
 
 ### 变更

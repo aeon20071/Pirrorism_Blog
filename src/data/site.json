@@ -1,0 +1,24 @@
+{
+  "site": {
+    "title": "Pirrorism Blog",
+    "tagline": "记录技术、折腾与一些没写完的想法",
+    "description": "Allen Lau 的个人博客 —— 基于 Astro + Tailwind CSS，视觉遵循 Fluent 2 Design System。"
+  },
+  "author": {
+    "name": "Allen Lau",
+    "avatar": "/media/images/b083d516b3bbeb5b5cf9c66a98155381.jpg",
+    "bio": "此后如竟没有炬火，我便是唯一的光。",
+    "location": "太原"
+  },
+  "contacts": {
+    "github": "aeon20071",
+    "mail": "aeolian20071@foxmail.com",
+    "douyin": "AllenLau777"
+  },
+  "themeColor": "#0f6cbd",
+  "pages": {
+    "archive": true,
+    "bookmarks": true
+  },
+  "hiddenCategories": []
+}

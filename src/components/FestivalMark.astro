@@ -1,0 +1,26 @@
+---
+/**
+ * 首页右上角的节日图案。
+ *
+ * 用的是微软官方 Fluent Emoji 的 3D 素材（microsoft/fluentui-emoji，MIT），
+ * 和 Fluent 2 的材质语言同源：厚塑料般的柔光高光、单侧投影、无描边。
+ * 早期版本在这里放的是自绘 48 栅格线稿 + 方块底板，看着像网页 icon，
+ * 所以彻底换掉：没有底板、没有标签，只有一张悬空的 3D 物件 + 背后一层品牌色光晕。
+ *
+ * 八张图不预先全部输出：运行时脚本拿到今天命中哪个节日后，
+ * 才把 data-mark-base 拼成 /brand/festival/<id>.png 塞给 <img>，
+ * 所以没有节日的页面一张图都不下载，换节日也不用重新构建。
+ */
+import { asset } from '@/lib/url';
+---
+
+<div
+  class="festival-mark"
+  data-festival-mark
+  data-mark-base={asset('/brand/festival/')}
+  aria-hidden="true"
+  hidden
+>
+  <span class="festival-mark__glow"></span>
+  <img class="festival-mark__art" alt="" width="256" height="256" decoding="async" />
+</div>

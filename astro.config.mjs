@@ -1,15 +1,34 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { loadEnv } from 'vite';
+import { unified } from '@astrojs/markdown-remark';
 import tailwindcss from '@tailwindcss/vite';
+import rehypeResponsiveImages from './src/lib/rehype-responsive-images.mjs';
 
-// 站点根地址：影响 RSS、canonical、og:url。
-// 本地开发时无所谓；以后上线（GitHub Pages / 自定义域名）把这里改成真实地址即可。
-// 注意：若仓库名不是 <用户名>.github.io，GitHub Pages 会把站点放在 /<仓库名>/ 子路径下，
-// 这时除了改 site，还要取消下面 base 的注释。
-const SITE_URL = 'https://example.com';
+// 站点根地址：影响 RSS、canonical、og:url、sitemap、robots。
+//
+// 上线前只需要做一件事：在 .env 里写 SITE_URL=https://你的域名（不要带结尾斜杠），
+// 全站链接、分享卡、订阅源会一起改过来 —— 代码里不再有硬编码的域名。
+// 没配时退回占位地址，构建会打一条警告，方便一眼看出「还没上线」。
+//
+// 配置文件在 Vite 之前执行，拿不到 import.meta.env，所以这里显式 loadEnv。
+const FALLBACK_URL = 'https://example.com';
+const env = loadEnv(process.env.NODE_ENV === 'production' ? 'production' : 'development', process.cwd(), '');
+const SITE_URL = (env.SITE_URL || process.env.SITE_URL || FALLBACK_URL).replace(/\/+$/, '');
+
+if (SITE_URL === FALLBACK_URL) {
+  console.warn(
+    '\n⚠  还没有设置 SITE_URL：canonical / og:url / sitemap / RSS 里会写成 example.com。' +
+      '\n   上线前在 .env 里补上真实域名即可。\n',
+  );
+}
+
+// GitHub Pages 这类子路径部署时才需要；普通域名留空就是根路径。
+const BASE_PATH = env.BASE_PATH || process.env.BASE_PATH || '/';
 
 export default defineConfig({
   site: SITE_URL,
+  base: BASE_PATH,
 
   // 关闭开发工具条：它固定在视口底部正中，正好压住播客的悬浮播放条。
   // 本地跑 dev 时就是拿来看页面的，不需要那排按钮。
@@ -27,6 +46,12 @@ export default defineConfig({
 
   // Markdown 代码高亮：Shiki 双主题，浅/深色由 CSS 变量切换（见 prose.css）
   markdown: {
+    // Astro 7 起 markdown.remarkPlugins / rehypePlugins 这种顶层写法已废弃，
+    // 改由 processor 显式声明：这里用官方的 remark/rehype 处理器，只多挂一个插件。
+    processor: unified({
+      // 正文图片补 srcset / sizes / 宽高（清单由 scripts/media-optimize.mjs 生成）
+      rehypePlugins: [rehypeResponsiveImages],
+    }),
     shikiConfig: {
       themes: { light: 'github-light', dark: 'github-dark' },
       // false = 不直接输出颜色，而是输出 --shiki-light / --shiki-dark 变量，
@@ -65,9 +90,4 @@ export default defineConfig({
       cssTarget: ['chrome90', 'edge90', 'firefox90', 'safari15', 'ios15'],
     },
   },
-
-  // —— 以后上线时取消注释 ——
-  // 若仓库名不是 <用户名>.github.io，GitHub Pages 会把站点放在 /<仓库名>/ 子路径下，
-  // 这时必须同时设置 base 和 site。
-  // base: '/Pirrorism_Blog',
 });

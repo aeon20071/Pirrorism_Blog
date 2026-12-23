@@ -518,6 +518,9 @@ export async function addComment(input) {
     ipHash: input.ipHash || '',
     region: input.region || '未知地区',
     device: input.device || { browser: '浏览器', os: '未知系统', form: '桌面' },
+    /* 置顶只由博主在前台/后台点，新评论一律不置顶 */
+    pinned: false,
+    pinnedAt: '',
   };
 
   // 管理员回复直接过审
@@ -557,8 +560,22 @@ export async function setStatus(id, status) {
   return target;
 }
 
-export async function removeComment(id) {
+/**
+ * 置顶 / 取消置顶。只有顶层评论能置顶：楼中楼跟着父级排，
+ * 单独把一条回复拎到顶部没有语义，也会把「回复谁」搞乱。
+ */
+export async function setPinned(id, pinned) {
   const store = readStore();
+  const target = store.comments.find((c) => c.id === id);
+  if (!target) return null;
+  if (target.parentId && pinned) throw new Error('楼中楼不能单独置顶，置顶它所在的楼层即可');
+  target.pinned = Boolean(pinned);
+  target.pinnedAt = pinned ? new Date().toISOString() : '';
+  await persist();
+  return target;
+}
+
+export async function removeComment(id) {  const store = readStore();
   const before = store.comments.length;
   const ids = new Set([id]);
   // 连带删掉它的回复
@@ -670,22 +687,33 @@ function publicShape(c, ipHash = '') {
     isAdmin: c.isAdmin,
     region: c.region,
     device: c.device,
+    pinned: Boolean(c.pinned),
     likes: Array.isArray(c.likeIps) ? c.likeIps.length : 0,
     liked: Boolean(ipHash) && Array.isArray(c.likeIps) && c.likeIps.includes(ipHash),
   };
 }
 
-/** 某个页面下已通过的评论，按父子组织成两层（楼中楼只做一层，够用且不失控） */
+/**
+ * 某个页面下已通过的评论，按父子组织成两层（楼中楼只做一层，够用且不失控）。
+ * 置顶的楼层排在最前面：它们也在分页里，只是永远先出现。
+ */
 export function publicThread(postSlug, { page = 1, size = 20, ipHash = '' } = {}) {
   const approved = readStore()
     .comments.filter((c) => c.postSlug === postSlug && c.status === 'approved')
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
 
   const roots = approved.filter((c) => !c.parentId || !approved.some((p) => p.id === c.parentId));
-  const total = roots.length;
+  const pinnedFirst = [...roots].sort((a, b) => {
+    const pin = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+    if (pin) return pin;
+    /* 都置顶时，后置顶的更靠前；都没置顶就按时间正序 */
+    if (a.pinned && b.pinned) return String(b.pinnedAt || '').localeCompare(String(a.pinnedAt || ''));
+    return a.createdAt < b.createdAt ? -1 : 1;
+  });
+  const total = pinnedFirst.length;
   const totalAll = approved.length;
   const start = (page - 1) * size;
-  const slice = roots.slice(start, start + size);
+  const slice = pinnedFirst.slice(start, start + size);
 
   const items = slice.map((root) => {
     const replies = approved

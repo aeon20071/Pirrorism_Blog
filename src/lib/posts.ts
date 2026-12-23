@@ -6,7 +6,7 @@
  */
 import type { CollectionEntry } from 'astro:content';
 import { getCollection } from 'astro:content';
-import { CATEGORIES, type CategoryDef, type MediaKind } from '@/config';
+import { VISIBLE_CATEGORIES, type CategoryDef, type MediaKind } from '@/config';
 import { getHeat } from './heat';
 
 export type Post = CollectionEntry<'blog'>;
@@ -19,12 +19,21 @@ export type PostSort = 'date' | 'views' | 'comments';
 
 /**
  * 取全部已发布文章，按发布时间倒序。
- * 草稿：本地开发（import.meta.env.DEV）可见，生产构建隐藏。
+ *
+ * 什么时候算「已发布」：
+ *   - 本地开发（import.meta.env.DEV）：全部可见，草稿也看得到，方便调版式；
+ *   - 生产构建：草稿隐藏，**发布日期在未来的也隐藏** —— 也就是「定时发布」，
+ *     后台把 pubDate 写到明天，明天那次构建之后它才出现。
+ *
+ * 列表、RSS、sitemap、分享卡都走这里，所以一处判断就全站一致。
  */
 export async function getPosts(): Promise<Post[]> {
-  const posts = await getCollection('blog', ({ data }) =>
-    import.meta.env.PROD ? data.draft !== true : true,
-  );
+  const now = Date.now();
+  const posts = await getCollection('blog', ({ data }) => {
+    if (import.meta.env.DEV) return true;
+    if (data.draft === true) return false;
+    return data.pubDate.valueOf() <= now;
+  });
   return posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 }
 
@@ -76,10 +85,13 @@ export function videoPoster(post: Post): string | undefined {
 /**
  * 固定分类法 + 各自的文章，顺序按 config.ts 里 CATEGORIES 的定义。
  * 空分类也会返回（posts 为空数组），页面需要渲染空状态。
+ *
+ * 后台隐藏掉的分类不在这里出现：导航、总览、首页分类带和分类页路由
+ * 都由它派生，隐藏一处就全站生效；文章本身仍在首页、标签和归档里。
  */
 export async function getCategoryFeed(): Promise<{ def: CategoryDef; posts: Post[] }[]> {
   const posts = await getPosts();
-  return CATEGORIES.map((def) => ({
+  return VISIBLE_CATEGORIES.map((def) => ({
     def,
     posts: posts.filter((post) => post.data.category === def.name),
   }));

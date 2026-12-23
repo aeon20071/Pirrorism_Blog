@@ -1,0 +1,14 @@
+/**
+ * 界面风格（设计语言）入口。
+ *
+ * 只做两件事：
+ *   1. fluent2.css 把 Fluent 的官方 token 收成 --design-* 这一组中性名字（基线 + 兜底）；
+ *   2. 另外三套风格各自覆写同名变量，没实现之前文件里是空的，自然继承基线。
+ *
+ * 加一套新风格：这里多一行 @import，src/lib/design.mjs 的目录里多一条。
+ * 顺序有讲究：fluent2 必须排第一，它是 :root 的兜底。
+ */
+@import './fluent2.css';
+@import './material3.css';
+@import './oneui.css';
+@import './liquidglass.css';

@@ -84,6 +84,13 @@ export async function saveUpload(filename, buffer) {
 export async function deleteMedia(publicPath) {
   // 前端传来的是 /media/images/x.png 这种公开路径；先统一成正斜杠再剥前缀，
   // 否则 Windows 上 normalize 会把它变成 \media\...，拼出来的路径根本不存在。
+  const target = resolveMediaPath(publicPath);
+  await unlink(target);
+  return { path: publicPath };
+}
+
+/** 把公开路径解析成磁盘路径，顺带挡住 ../ 这类越界 */
+function resolveMediaPath(publicPath) {
   const rel = String(publicPath || '')
     .replace(/\\/g, '/')
     .replace(/^\/+/, '')
@@ -93,8 +100,39 @@ export async function deleteMedia(publicPath) {
   const rootWithSep = resolve(paths.media) + sep;
   if (!target.startsWith(rootWithSep)) throw new Error('路径越界');
   if (!existsSync(target)) throw new Error('文件不存在');
-  await unlink(target);
-  return { path: publicPath };
+  if (!statSync(target).isFile()) throw new Error('不是文件');
+  return target;
+}
+
+/** 批量删除：单个失败不影响其它，前端把失败的列出来 */
+export async function deleteMediaMany(list) {
+  const deleted = [];
+  const failed = [];
+  for (const path of list || []) {
+    try {
+      await deleteMedia(path);
+      deleted.push(path);
+    } catch (err) {
+      failed.push({ path, error: err.message });
+    }
+  }
+  return { deleted, failed };
+}
+
+/**
+ * 替换同名文件：路径不变，只换内容。
+ * 文章里引用的是 /media/images/x.png，换图不该让所有引用失效，所以不做「删旧建新」。
+ */
+export async function replaceMedia(publicPath, buffer) {
+  const target = resolveMediaPath(publicPath);
+  if (!buffer?.length) throw new Error('没有收到文件内容');
+  await writeFile(target, buffer);
+  const stat = statSync(target);
+  return {
+    path: publicPath,
+    size: stat.size,
+    modified: stat.mtimeMs,
+  };
 }
 
 export const mediaRoot = () => paths.media;

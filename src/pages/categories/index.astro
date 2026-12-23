@@ -1,7 +1,7 @@
 ---
 /** 分类总览：固定五个分类（见 config.ts），每个一张强调色卡片。 */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { CATEGORIES, MEDIA_LABEL } from '@/config';
+import { VISIBLE_CATEGORIES, MEDIA_LABEL } from '@/config';
 import { getCategoryFeed, getPosts } from '@/lib/posts';
 import { categoryUrl } from '@/lib/url';
 import PageHero from '@/components/PageHero.astro';
@@ -20,7 +20,7 @@ const posts = await getPosts();
       lead="五个固定的去处。每类有自己的排法：随笔按篇读，播客按集听，设计看图，视频直接点开。"
     >
       <ul class="hero__meta">
-        <li><strong>{CATEGORIES.length}</strong> 个分类</li>
+        <li><strong>{VISIBLE_CATEGORIES.length}</strong> 个分类</li>
         <li><strong>{posts.length}</strong> 篇内容</li>
       </ul>
     </PageHero>

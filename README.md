@@ -20,7 +20,7 @@
 | 本地后台 | 原生 Node `http` | `admin/`：登录后改 Markdown、传媒体、看阅读量、跑构建、提交推送 |
 | 一键启动器 | WinUI 3（.NET 8 + Windows App SDK 1.7） | `tools/PirrorismLauncher/`：一个窗口起前后台，带运行日志与设置 |
 
-没有引入其他插件：RSS 用 Astro 自带 API 路由实现，代码高亮用 Astro 内置的 Shiki，目录来自 `render()` 返回的 headings。
+没有引入其他插件：RSS 用 Astro 自带 API 路由实现，代码高亮用 Astro 内置的 Shiki，目录来自 `render()` 返回的 headings，sitemap / robots 是两个手写端点而不是集成。运行期只多了两个小依赖：`qrcode-generator`（微信扫码分享）和 `sharp`（构建期把分享卡 SVG 光栅化、把原图转 WebP）。
 
 - 想跑起来：[「二、初始化步骤」](#二初始化步骤) 与 [「一键启动器」](#一键启动器winui-3)
 - 想改代码：[CONTRIBUTING.md](CONTRIBUTING.md)；改了什么见 [CHANGELOG.md](CHANGELOG.md)
@@ -185,6 +185,8 @@ Node 版本要求 **22.23.4+**（Astro 7 的要求）。启动器按 PATH → `P
 
 **要测搜索，必须走 `npm run build && npm run preview`。** 这是 Pagefind 的工作方式决定的：索引是构建期产物。
 
+`dev` / `build` 前面各挂了一个 `predev` / `prebuild`，会先把主题色、节日配置、界面风格和图片变体算一遍（`scripts/*-runtime.mjs` + `scripts/media-optimize.mjs`），所以直接敲 `npx astro build` 会漏掉这些前置步骤 —— 要构建就敲 `npm run build`。
+
 ---
 
 ## 版本号规则
@@ -241,11 +243,12 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 
 ### 样式 / 设计系统
 
-样式分九层，逐层定位：
+样式分十层，逐层定位：
 
 | 文件 | 内容 |
 | --- | --- |
 | `src/styles/fluent-tokens.css` | Fluent 2 官方原始 token（459 个，浅/深两套），**不要手改** |
+| `src/styles/design/index.css` | 界面风格层：`@import` 四份风格文件，`fluent2.css` 必须排第一（它是基线） |
 | `src/styles/theme.css` | 语义映射（`@theme inline`）+ 中文字体回退 + 换品牌色的注释模板 |
 | `src/styles/base.css` | 页面基础样式、Acrylic / Mica 材质、全站内容容器 `.content-width` |
 | `src/styles/prose.css` | Markdown 正文排版、Shiki 双主题配色、标题锚点、代码复制 |
@@ -390,6 +393,15 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 
 单条评论可以复制链接（`/posts/xxx/#comment-<id>`），打开会自动滚到那条并做一次高亮。
 
+#### 博主自己管评论
+
+访客看到的是「赞 / 回复 / 复制链接 / 举报」；**浏览器里带着后台会话时**，操作行末尾多出博主的按钮：顶层评论可「置顶 / 取消置顶」，每一层都能「删除」（连带它下面的回复）。
+
+- **认身份**：评论区先带凭据问一次 `GET /api/session`，拿到 token 才渲染这排按钮，访客看到一个字节都不多。cookie 不按端口隔离，所以后台（4322）登录过、前台（4321）就认，前提是两边都用 `127.0.0.1`。
+- **置顶**：`PATCH /api/owner/comments/:id { pinned }`。排序规则是「置顶优先 → 置顶内部按置顶时间倒序 → 其余按时间正序」，分页切在这套排序之后，所以置顶条永远在首页第一条，不会翻页翻丢。楼中楼不能单独置顶（服务端会拒，提示「置顶它所在的楼层即可」），被置顶的评论在昵称后加一枚品牌色「置顶」徽章，卡片描边加重、左侧一道 2px 品牌色脊线。
+- **删除**：`DELETE /api/owner/comments/:id`。按钮点第一下不删，变成红底「确认删除 · 含 N 条回复 · 3s」并开始每秒递减，3 秒内点第二下才真删，超时自动复位 —— 和后台 `dangerDialog` 同一个规矩。
+- **安全**：`/api/owner/*` 既要会话 cookie，也要带 `x-admin-token`，且只放行本机来源（`127.0.0.1` / `localhost`）；没登录直接 403。CORS 的允许方法补了 `PATCH` / `DELETE`，允许头补了 `x-admin-token`。
+
 #### 排队、分页与空态
 
 评论区默认一页 20 条，底部「加载更多」按需追加（不整页刷新）。空的时候是一张说明卡，不画假评论；接口挂了会显示错误 + 重试，不会一直转圈。
@@ -410,8 +422,55 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 
 ### 主题切换
 
+- **三态**：跟随系统 / 浅色 / 深色。Windows、macOS 和 Fluent 自己的设置页都是这么三选一；只有两态时，「白天手动、晚上跟系统」的人没有位置可站。
+- 真相只有两个：`<html class="dark">`（样式看它）和 `localStorage['theme']`（存 pref）。`data-theme-pref` 记「选的是哪个」、`data-theme` 记「现在实际是什么」，按钮图标看前者、配色看后者。
 - 初始主题：`<head>` 里的内联脚本（`BaseLayout.astro`）读 `localStorage` → 兜底 `prefers-color-scheme`，在首屏绘制前执行，不会闪白。
-- 切换逻辑：`src/components/ThemeToggle.astro`，切换后派发 `window` 的 `themechange` 事件。
+- 跟随系统是真跟随：挂 `matchMedia('(prefers-color-scheme: dark)')` 的 `change`，系统切了页面立刻跟着换，不刷新（只在 pref 为 `auto` 时生效，手动锁死的状态不会被系统抢走）。
+- 切换逻辑：`src/components/ThemeToggle.astro`，按 `auto → light → dark → auto` 循环，切换后派发 `window` 的 `themechange` 事件。
+- 站点主题色：真身在 `src/data/site.json` 的 `themeColor`，后台「设置 → 外观」改完 450ms 防抖自动保存，重写 `/brand/theme.json`，前台刷新即换色（色阶算法在 `src/lib/brand-core.mjs`，不用重新构建）。
+
+### 界面风格（设计语言切换）
+
+站点现在只记**一个 id**（`data/design.json` 的 `active`），四套设计语言共用一套组件：Fluent 2（已实现，也是基线）、Material 3、One UI、Liquid Glass（后三套目前是脚手架，样式文件留空）。目的不是一次写四套皮肤，而是先把接口定死，将来补皮肤时**不用动组件**。
+
+- **契约**：每套风格只允许覆写一组中性变量 `--design-*` —— `radius-control`、`radius-card`、`elevation-card`、`elevation-flyout`、`motion-standard`、`motion-enter`、`state-hover`、`state-pressed`、`font-ui`。组件里写 `var(--design-radius-card)`，不写 `--borderRadiusLarge`，也不写死 8px。
+- **兜底**：某个风格的 CSS 是空的 → `--design-*` 全部落回 `fluent2.css` 给的基线 → 页面不会烂，只是看起来仍然是 Fluent 2。后台把这个状态标成「脚手架」，选它时 toast 一句「接口已记住，样式待实现」。
+- **目录只有一份**：`src/lib/design.mjs` 里写死 `DESIGN_SYSTEMS`（id / 名字 / 组织 / status / 说明）与 `DESIGN_TOKENS`，构建脚本、后台、前台都读这一份，别处不再复制。
+- **两层生效**：构建时读 `data/design.json` 写进 `<html data-design>`（首屏就是对的值，不会闪一下 Fluent）；运行时 boot() 再取一次 `/brand/design.json`，和 `dataset.design` 不一致就改属性 —— 所以**后台改完前台刷新就换，不用重新构建**，和 `theme.json` / `festival.json` 同一套做法。
+- **接口**：`GET /api/design`（当前 id、`ready`、契约变量名、四套清单）、`PUT /api/design {active}`（原子写 + 重写 `public/brand/design.json`，`dist/` 存在时同步一份）。
+- **后台**：设置页「外观」卡里，深浅色下面一条分隔线接「界面风格」四张卡 —— 名称、组织、已实现/脚手架 chip、一句观感说明；点一下即保存，就地更新选中态。
+- **加一套风格**：`DESIGN_SYSTEMS` 加一条 → `src/styles/design/<id>.css` 里 `[data-design='<id>']` 覆写 `--design-*` → `index.css` 加一行 `@import`。三处，完。
+
+### 节日主题
+
+到日子自动换，不需要重新构建：跨年、换天都靠浏览器自己按当天日期判断。
+
+| 节日 | 日期口径 | 主题色 | 首页图案 | 特效 |
+| --- | --- | --- | --- | --- |
+| 元旦 | 12-31 – 01-01 | `#4f52b2` | 礼花筒 | 雪 |
+| 春节 | 除夕 – 正月初六（2025–2045 公历表，按七天假期算） | `#c50f1f` | 红灯笼 | 雪 |
+| 平安夜 · 圣诞 | 12-24 – 12-25 | `#107c10` | 圣诞树 | 雪 |
+| 万圣节 | 10-31 | `#ca5010` | 南瓜灯 | 雨 |
+| 购物季 | 06-16 – 06-18 · 11-09 – 11-11 · 11 月第 4 个星期五 | `#e3008c` | 购物袋 | 无 |
+| 国庆节 | 10-01 – 10-07（七天假期） | `#a4262c` | 彩球拉炮 | 无 |
+
+- **目录**：`src/lib/festivals.mjs`，一项节日 = 名字 + 配色 + 图案 + 特效 + 日期。固定日期写 `annual`（`['12-24','12-25']`，首尾倒过来就是跨年区间），农历或星期类写 `windows`（按年算好的 ISO 区间）。同一天命中多个时，目录里靠前的优先。
+- **图案**：`public/brand/festival/<id>.png` —— 直接取微软官方 Fluent Emoji 的 3D 素材（`microsoft/fluentui-emoji`，MIT）：厚塑料质感的高光、单侧投影、无描边，和 Fluent 2 的材质语言同源。以前这里是自绘的 48 栅格线稿 + 一块方形底板，怎么调都像网页 icon，已整体换掉：没有底板、没有名字标签，只有一张悬空的物件 + 背后一层品牌色光晕 + 12 秒一循环的浮沉。
+- **只下载命中的那张**：组件里只留一个空 `<img>`，运行时拿到今天命中的节日才把 `data-mark-base` 拼成路径塞进去，没节日的页面一个字节都不下。
+- **运行时**：`scripts/festival-runtime.mjs`（`predev` / `prebuild` 调）把配置编译成 `public/brand/festival.json`，每个节日的色阶在这里一次算好；后台保存设置时重写同一份文件，前台刷新即生效。
+- **接管方式**：`BaseLayout.astro` 的内联脚本同时取 `/brand/theme.json` 和 `/brand/festival.json`，命中节日时**节日色优先于站点主题色**，同时点亮首页右上角图案、派一个 `festival:weather` 事件；`FestivalWeather.astro` 收到后挂上自己那块 canvas。退出节日窗口自动回到站点主题色。
+- **天气层**：全站只有一块 `<canvas class="festival-canvas">`（`FestivalWeather.astro`，`position: fixed` + `pointer-events: none`），雪片 / 雨丝 / 碎雪 / 雪雾 / 水珠 / 水花环共用一套粒子，上限 320 颗，每帧 `maintain()` 补足目标数。风每 3.5–7 秒换一次方向与强度，雨丝倾角（最大约 ±14°）、雨量与雪片横飘都跟着它走；密度按视口宽度分档（雪 116/84/50、雨 96/70/40 再乘风力系数）。画布按 `devicePixelRatio`（上限 2）放大，`prefers-reduced-motion` 时不挂载。
+- **积雪是堆出来的**：每张卡（`[data-snow-surface]`）按 6px 分桶记一条积雪高度曲线（`Float32Array`）。雪片撞到卡片上边线（`hitSurface` 判上下帧跨越 `rect.top`）时，以落点为中心按余弦权重把这一段加厚（`deposit`，半径 5 桶），**单桶上限 9px**——只求边上薄薄一层，不堆成雪檐；没有新雪时按 0.05px/s 缓慢塌陷。绘制时按 x 在桶之间线性取样，再叠两段低频波做雪包，脊线用二次曲线连成缓坡。
+- **圆角上不落雪**：卡片是圆角矩形，雪只堆在两条圆角之间的直边上。`readRadius()` 读 `border-top-left-radius` 得到半径（按百分比写的会换算成 px），`deposit` 直接丢掉落在圆角段的雪片，绘制时雪脊从 `left + r` 起、到 `right - r` 止，两端各用 10px 收成零高，薄霜也只铺这一段——圆角保持干净，不会被雪包住。
+- **雪体的厚度感**：雪体压进卡面 4px，是自上而下的冷调渐变（下缘偏灰蓝），脊线补一道极淡的冷色描边（白卡面上靠它读出轮廓）、内侧压一道白色高光，剪进雪体再撒一层雪粒，最后从边线往下垫 12px 化开的薄霜。
+- **滚轮风扇雪**：滚动时按**滚动速度**（`|deltaY| / 间隔`）而不是滚了多少算风蚀——每秒 550px 以下一点雪都不掉，快甩才起风：风蚀强度 `erode` 累积到上限 7，每帧按 `erode × 3.2px/s` 把整卡积雪一起削薄、并在 0.3 秒内衰减，同时从边线上抖落碎雪，读起来是「雪被风卷走」而不是「被抹掉」。慢慢滚不会把雪扫光。
+- **横拖剥雪**：只在手贴着上沿 90px 内、横向位移大于 8px 且压过竖向 1.2 倍时才接管手势（竖划仍交给页面滚动，`touch-action: pan-y`）。卡片按三倍阻尼做橡皮筋位移（最多 ±22px），剥离量按 `|vx| / 900` 归一：慢拖只削掉一点、掉几粒雪屑（`crumb`），快拖才把接触区转成雪雾（`mist`，预生成的径向软贴图，浅色主题用冷灰蓝）；碎雪与雪雾都受重力与空气阻力。松手 340ms 回弹；拖动过就吞掉随后的 click，免得误开文章。刮雪期间这张卡暂停堆积，不然刚刮开的缺口会被新雪立刻补平。浏览器原生的「拖图片」会在手势中途 `pointercancel`，所以下雪时关掉卡内图片 / 链接的 `-webkit-user-drag` 并拦 `dragstart`。
+- **雨水花**：雨点落在卡片上边线时一处画四件——3–5 粒水珠（受重力 780 与阻力抛起再落回）、一圈压扁后往外摊开的水花环（`ripple`，只给 55% 的落点配，否则边线上会排出一串规律的同心圈）、一层随雨量变厚的积水膜（`wet` 每次 +0.55，越湿越厚、上缘一线高光、按 0.22/s 蒸发）、以及水膜上跟着落点走的一段白光反光。
+- **雨水花**：`.fx-splash` 由运行时定时生成，落点就是卡片的**上边线**（`getBoundingClientRect().top`），水一半在卡外、一半压在边上。一个落点画三件：一片很快散掉的湿痕 `.fx-splash__wet`（700ms）、沿边线向两侧铺开的水膜 `.fx-splash__edge`（`scaleX` 0.12→1）、四粒先抛起再落回的水珠 `.fx-splash__drop`（620ms，`--dx/--dy` 各不同）。早先那版是描边椭圆，读起来像胶囊不像水，已换掉。同一时刻最多 14 个，都带 `pointer-events: none`。
+- **雪片的层次**：每片雪按 `depth` 决定半径（1.1–3.4px）、透明度（0.32–0.82）与下落速度（52–118px/s），画的是 32px 的径向渐变贴图而不是实心圆，近处大而虚、远处小而实，画面才有前后两层。
+- **后台**：「节日」页（`/api/festivals`）三态 —— 跟随日期 / 固定某个节日 / 全部关闭，另有总开关和每个节日的单独开关；固定模式适合提前看效果或截图。
+- **减弱动态**：`prefers-reduced-motion: reduce` 时 canvas 直接不挂载（CSS 也隐藏），只留图案与配色，没有任何循环动画。
+- **加节日**：往目录里加一项，图放一张 256×256 的透明 PNG 到 `public/brand/festival/<id>.png`，保存一次即出现在后台清单，前台自动跟着走。
 
 ### 图片灯箱
 
@@ -427,10 +486,29 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 ### 收藏与分享
 
 - `src/components/PostTools.astro` 放在文章页 hero 底部（和标签同一行），两个按钮：收藏、分享。
-- 收藏只存在浏览器里：`localStorage` 的 `pir-bookmarks`，每条 `{ id, title, category, date, minutes, savedAt }`，按 `id`（文章路径）去重。不上传、不跨设备，换浏览器就没了——这是刻意为之，本站没有账号体系。
-- 收藏页 `/bookmarks/`（`src/pages/bookmarks/index.astro`）在客户端读同一份数据渲染，支持单条取消和一键清空，空态给了回首页的入口。
-- 分享：触屏设备走 `navigator.share` 拉起系统面板；桌面直接复制链接（桌面 Chrome 也有 `navigator.share`，但弹的是 Windows 分享窗，多数人只想要一条链接）。`clipboard` 失败再退一层 `textarea + execCommand`，保证按钮一定有反馈。
+- 收藏按「来人是谁」分两种，判断靠一次带凭据的 `GET /api/bookmarks`（`credentials:'include'`）：
+  - **博主**（浏览器里带着后台会话）：点收藏写进后台的 `data/bookmarks.json`（`{ slug, title, category, date, minutes, at }`），`/bookmarks/` 列出全部，可单条取消、一键清空；换浏览器、换设备都还在。
+  - **访客**：浏览器不允许网页替用户打开「添加书签」，所以点击只弹一张说明卡（`<dialog>`），告诉访客按 `Ctrl/⌘ + D` 或右键「添加书签」，并存进浏览器自己的书签。弹层里有「复制链接」，点遮罩或 `Esc` 关闭。
+- **收藏页对所有人开放**：`/bookmarks/` 不再是「博主私页」——任何人进来都能看到作者收了哪些文章。`GET /api/bookmarks` 一律回 `{ admin, items }`，`admin` 只表示「你是不是本人」，页面靠它决定要不要显示「取消 / 清空」；访客看到的是只读列表，下面多一张讲 `Ctrl/⌘ + D` 的说明卡。写操作（加、删、清空）仍然只认本人。
+- 接口在后台 `admin/lib/bookmarks.mjs` + `admin/server.mjs`：`POST /api/bookmarks` 要本机 Origin 且登录着（跨端口的 `127.0.0.1` 与 `localhost` 都放行，其它来源 403，没登录回「只有作者本人能改收藏夹」）。
+- 站点用 `127.0.0.1` 打开前后台时，两边的 cookie 才算同一个站点；一个用 `localhost`、一个用 `127.0.0.1` 会被判成访客。启动器（`launcher/`）里统一走 `127.0.0.1`，所以正常用不会有这个问题。
+- **分享面板**：点「分享」弹一张 `<dialog>`，六个平台一行 —— 微信、微博、X、Telegram、豆瓣、复制链接。每个平台是一块品牌色圆角方块 + 白色单笔图标 + 一行小字，和 Fluent 的「品牌按钮」同一套做法；手机上 520px 以下掉成 3×2。
+  - **微信**不跳转，点开出二维码（`qrcode-generator` 动态 import，`createSvgTag()` 出 SVG，衬底固定白，深色模式也能扫）；库没加载上就退成一行文字提示，不会变成空白框。
+  - **系统分享**：`navigator.share` 存在时才显示这个按钮；触屏设备点「分享」直接拉系统面板（那才是手机上「分享到哪儿」的标准入口），桌面才开面板。
+  - 打开面板时焦点落在第一个平台块上，而不是「关闭」——默认操作不该是「关掉它」；底部两个按钮在手机上并排等宽，不竖着堆。
+  - 复制仍是 `clipboard` → `textarea + execCommand` 三档降级，保证按钮一定有反馈。
 
+### 公告
+
+写到首页顶部的公告条，后台「公告」页维护。**构建时数据 + 运行时 JSON 混合**：真相在 `data/announcements.json`，后台每存一次就重写 `public/brand/announcements.json`（`dist/` 存在时同步写一份），和 `theme.json` / `festival.json` 是同一套做法——**发布即生效，不用重新构建**。
+
+- **字段**：`id`、`title`（≤80）、`body`（≤600，换行保留）、`image`（媒体库路径）、`url` + `urlLabel`（站内 `/posts/…` 或站外完整地址）、`pinned`（是否置顶到首页）、`startAt` / `endAt`（`YYYY-MM-DDTHH:mm`，都可留空）、`createdAt` / `updatedAt`。
+- **到点自动下线**：状态不落库成布尔值，而是浏览器端按 `startAt` / `endAt` 现算（`announcementState()` → `live | scheduled | ended | off`），所以过期不需要回后台点一下、也不需要重新构建；`pinned` 关掉就只是「存着但不置顶」。
+- **首页卡片**（`src/components/AnnouncementCard.astro`）：取 `/brand/announcements.json`，只渲染 `live` 的，最多 3 条；左侧一道 3px 品牌色条 + 6% 品牌色径向渐变，标题、正文 3 行截断、可选配图（16:10）、可选按钮；右上角 × 关闭后按 id 记进 `localStorage`（`announce-dismissed`），不再出现；「全部公告」链到 `/archive/#announcements`。
+- **归档页**：构建时用 node `fs` 直接读 `data/announcements.json`，新老公告全列、可展开看正文与配图，过期的标「已结束」——首页只留正在公告的，归档负责记住说过什么。一条都没有时整节不渲染（不显示「公告 0 条」）。锚点补了 `scroll-margin-top`，从首页跳过来不会被 sticky 顶栏盖住。
+- **接口**：`GET /api/announcements`（带 `state` 与统计）、`POST /api/announcements`、`PUT|DELETE /api/announcements/:id`；写入校验「结束时间要晚于开始时间」，落盘走 tmp + rename 原子写，坏文件先备份成 `.broken-<时间戳>`。
+- **后台**：「公告」页有置顶中 / 待开始 / 已结束 / 不置顶四个计数、公告行（状态徽章 + 时间段 + 配图与外链标记）、右抽屉编辑器（正文带字数、配图从媒体库选、开始/结束用 `datetime-local`、置顶开关），删除走 `dangerDialog` 的三秒倒计时。
+- **两处容易踩的坑**（记在这里免得再犯）：公告卡是 JS 拼 `innerHTML`，Astro 的 scoped 样式加不上 `data-astro-cid-*`，样式必须 `is:global` 且选择器锁在 `.announce` 下；`.announce { display:block }` 会盖掉 `hidden` 的 `display:none`，要补一条 `.announce[hidden]{display:none}`。
 ### 移动端导航抽屉
 
 `src/components/NavBurger.astro`（触发钮）+ `src/components/MobileNav.astro`（面板与脚本）+ `src/styles/drawer.css`。
@@ -539,6 +617,25 @@ frontmatter 里写根路径（`/media/...`），组件会用 `asset()` 自动补
 
 当前仓库里的 `demo.mp4` / `demo.mp3` / `sample.pdf` / `*.svg` 都是演示用的占位资源，可以直接删掉。
 
+### 图片的响应式管线
+
+原图是 4K 截图，单张 800KB+。每次构建都现转太慢，所以拆成「前置脚本 + 渲染期挂插件」两半：
+
+| 角色 | 文件 | 干什么 |
+| --- | --- | --- |
+| 前置脚本 | `scripts/media-optimize.mjs` | 把 `public/media/images` 下的照片转成 640 / 960 / 1440 三档 WebP（q80），落在 `public/media/variants/`，并写清单 `src/lib/generated/media-variants.json` |
+| 正文 | `src/lib/rehype-responsive-images.mjs` | 渲染 Markdown 时读清单，给 `<img>` 补 `srcset` / `sizes` / `width` / `height` / `loading=lazy` |
+| 组件 | `src/lib/images.ts` 的 `responsiveImage()` | 给卡片封面这类组件图生成同样的 srcset（`PostCard` 已接） |
+
+挂法在 `astro.config.mjs` 的 `markdown.processor`：Astro 7 起顶层 `markdown.rehypePlugins` 已废弃，要写 `unified({ rehypePlugins: [...] })`（来自 `@astrojs/markdown-remark`）。
+
+几个刻意的取舍：
+
+- **前置而不是构建期**：按源文件 `mtime + size` 缓存（`node_modules/.cache/media-opt.json`），只有改过的图才重转，正常一次不到 1 秒
+- **小于 760px 宽的图、多帧图跳过**：放大没意义，动图转 WebP 会只剩第一帧
+- **产出不进 git**：`public/media/variants/` 与 `src/lib/generated/` 都在 `.gitignore` 里，`predev` / `prebuild` 会自动补齐
+- **`width`/`height` 是原图尺寸**：浏览器在图片到达前就能把版面占住，长文不会边读边跳
+
 ### 以后扩展成独立的资源分享板块
 
 现有结构已经留好口子：
@@ -577,8 +674,15 @@ npm pack @fluentui/tokens && tar -xzf fluentui-tokens-*.tgz
 
 ### 换品牌色
 
-Fluent 2 默认品牌色是 `#0f6cbd` 蓝。品牌色是主题级变量，换色要整组覆盖，
-在 `src/styles/theme.css` 末尾有注释模板。
+品牌色只有一处真相：`src/data/site.json` 的 `themeColor`。整套色阶由 `src/lib/brand-core.mjs`（纯 JS，`brand-core.d.mts` 给类型）算出来，`src/lib/brand.ts` 只是给前台用的薄封装——前台、后台、构建脚本共用同一份台阶，不会出现两套算法。
+
+- 构建时：`BaseLayout` 把色阶作为内联 `<style>` 注入（首屏不闪），`theme-color` meta 跟着变。
+- 运行时：`scripts/theme-runtime.mjs`（`predev` / `prebuild` 自动跑）和后台保存主题色时都会写 `public/brand/theme.json`（`themeColor / css / meta / ramp`）。前台加载后再 `fetch('/brand/theme.json', { cache: 'no-store' })`，颜色和注入的不一样就换掉 `<style id="brand-runtime">`、改 `data-brand`、更新两个 `theme-color` meta。
+- 所以 **改完刷新前台就生效，不用重新构建**：后台「设置 → 外观」点色即预览（换 `#brand-theme` 样式表，走后台现算的 `/assets/brand-theme.css?hex=`），450ms 防抖后自动落盘，状态行会显示「已保存 · 前台刷新即生效」。
+
+直接改 `src/data/site.json` 也可以，那种情况跑一次 `npm run build` 或 `npm run dev` 把 `theme.json` 重新生成即可。深浅两套值都由同一个色值算出来，不用再手填一堆 `--colorBrandBackground2`；`src/styles/theme.css` 末尾那份注释模板仍保留，用于需要把某一档手动钉死的场合。
+
+站点名、副标题、描述、作者头像与简介、GitHub / 邮箱 / 抖音、归档与收藏是否进导航，同样在 `src/data/site.json` 里，也可以在后台「个人」页改——那份文件就是站点身份的唯一数据源。
 
 ### 站点标识
 
@@ -609,13 +713,29 @@ X:\Programs\dotnet\dotnet.exe run --project scripts/brand-icons -- "D:\path\to\l
 
 ---
 
-## 八、以后上线
+## 八、上线准备（还没上线时就能做完的部分）
 
-1. `astro.config.mjs` 里改 `site` 为真实域名
-2. 如果仓库名不是 `<用户名>.github.io`，GitHub Pages 会把站点放在 `/<仓库名>/` 子路径下：
-   取消 `base` 的注释并填上仓库名。站内链接都由 `src/lib/url.ts` 生成，不用全站搜替换。
-3. 部署：GitHub Actions 里跑 `npm ci && npm run build`，把 `dist/` 发布到 Pages。
-   需要时我可以补一份 workflow。
+代码里**没有一个硬编码域名**，只剩一个开关：
+
+```ini
+# .env
+SITE_URL=https://你的域名          # 不要带结尾斜杠
+# BASE_PATH=/仓库名                # 只有 GitHub Pages 子路径部署才需要
+```
+
+没配 `SITE_URL` 时构建会打一条警告、回退到 `https://example.com`，站点本身照常跑 —— 这样「还没上线」和「已经上线」只差 `.env` 里一行。`astro.config.mjs` 用 `loadEnv` 读它（配置文件比 Vite 早执行，拿不到 `import.meta.env`），之后 canonical、`og:url`、sitemap、robots、RSS 会一起改过来。
+
+| 上线时自动就有的东西 | 怎么来的 |
+| --- | --- |
+| `/sitemap.xml` | `src/pages/sitemap.xml.ts`：首页与分页、分类/标签/归档/收藏/关于、五个分类页、全部标签页、每篇文章；`lastmod` 取 `updatedDate ?? pubDate` |
+| `/robots.txt` | `src/pages/robots.txt.ts`：放行全站，关掉 `/admin/` 与 `/pagefind/`，末尾写上 sitemap 的绝对地址 |
+| JSON-LD | `src/lib/seo.ts` 造 `BlogPosting` + `BreadcrumbList`（文章页）、`WebSite` + `Person`（首页）、`Person` + `BreadcrumbList`（关于页），`@id` 统一指向首页的 `#author` / `#website`，多个页面不会互相打架 |
+| 分享卡 | `/og/<slug>.png`：构建时用 sharp 把一段 SVG 光栅化成 1200×630 的 PNG，配色跟文章分类走（命中节日时用节日色），共 22 张（每篇文章 + 一张站点默认卡） |
+| 订阅源 | `/rss.xml` 全文（含 `content:encoded`、封面、音频 `enclosure`、分类与标签）、`/categories/<slug>/rss.xml` 五个分类源、`/comments/rss.xml` 最新评论（`approved`、剥掉邮箱/IP/设备、最多 50 条） |
+
+页面 `<head>` 里 OG / Twitter 是成套的：`og:image` 带 `width`/`height`/`alt`/`locale`，Twitter 用 `summary_large_image`。`alt` 不写空串 —— 微信、Slack、Discord 里裂图时显示的就是它。
+
+部署本身（GitHub Pages / Nginx）仍然只是「发布 `dist/`」：构建跑 `npm ci && npm run build`，Pagefind 索引和 `og/` 会一起产出。
 
 ---
 
@@ -655,15 +775,20 @@ npm run admin
 
 | 页面 | 能干什么 |
 | --- | --- |
-| 仪表盘 | 篇数/字数/草稿/媒体体积四个指标、近半年版面热力图、分类与标签分布、最近编辑 |
-| 数据 | 总阅读 / 今日 / 近 7 天 / 近 30 天四张卡、近 30 天趋势折线（手写 SVG，带描线动画）、Top 10 阅读排行（点行进编辑器）、一键导出 JSON 备份 |
-| 文章 | 列表 + 搜索 + 按分类/状态筛选 + 四种排序，新建、复制、删除 |
-| 评论 | 待审/已通过/垃圾三个筛选、搜索、按文章筛选、勾选后批量通过/标垃圾/删除、行内编辑昵称与正文、抽屉里回复、删除、一键切换人工/自动审核；每行显示「N 赞」「被举报 N」；导航上有待审数徽章 |
+| 仪表盘 | 篇数/字数/草稿/媒体体积四个指标、写作节奏热力图（近 28 周）、分类与标签分布、最近编辑；两张图卡共用行高，底部留白用归档与体检提示补齐 |
+| 个人 | 改前台头像、称呼、一句话简介、所在地与三项联系方式，右侧是顶栏头像卡的实时预览；归档/收藏是否进导航、按年份的归档统计都在这 |
+| 数据 | 总阅读 / 今日 / 近 7 天 / 近 30 天四张卡，阅读趋势可选近 30 天 / 本季度 / 近一年，带环比与同比、日均、峰值（手写 SVG，有描线动画）；Top 10 阅读排行、一键导出 JSON 备份 |
+| 文章 | 列表 + 搜索 + 按分类/状态筛选 + 四种排序；勾选后批量发布、转草稿、改分类、删除；新建、复制 |
+| 评论 | 待审/已通过/垃圾三个筛选、搜索、按文章筛选、批量通过/标垃圾/删除（批量条常驻，不需要先勾选才出现）、行内编辑昵称与正文、抽屉里回复、删除、一键切换人工/自动审核；每行显示「N 赞」「被举报 N」；导航上有待审数徽章 |
 | 编辑器 | 左边写 Markdown、右边实时预览；frontmatter 表单（标题/摘要/分类/标签/日期/草稿/目录/封面/附件）；`Ctrl+S` 保存 |
-| 分类 / 标签 | 五分类的引用数与字数分布、标签云、体检提示（摘要缺失、分类不在五类内等） |
-| 媒体库 | 拖拽上传到 `public/media/{images,audio,video,files}`，复制路径、删除 |
+| 分类 / 标签 | 五分类的引用数与字数分布、标签云、体检提示（摘要缺失、分类不在五类内等）；分类可「隐藏」——只从导航、分类菜单、首页分类带和总览撤下入口，文章、分类页与 RSS 不动 |
+| 媒体库 | 拖拽上传到 `public/media/{images,audio,video,files}`，搜索 + 类型筛选 + 分页，多选与全选删除；点开单个媒体可在抽屉里预览大图、复制路径、替换文件 |
+| 公告 | 首页顶部的公告条：标题、正文、配图、外链与按钮文字、开始/结束时间、是否置顶；四个状态计数（置顶中/待开始/已结束/不置顶），保存即重写 `/brand/announcements.json`，首页刷新就出现，到点自己下线，旧的留在归档 |
+| 节日 | 今天命中哪个节日、生效的色/图案/特效；三态（跟随日期 / 固定某个节日 / 全部关闭）+ 总开关 + 每个节日的单独开关，保存即重写 `/brand/festival.json`，前台刷新就换主题 |
 | 构建与发布 | 一键 `astro build`（实时日志）、看 git 变更摘要、写提交信息后提交、再推送 |
-| 设置 | 运行信息、快捷键、数据都在哪、打开前台 |
+| 设置 | 站点身份（站名/副标题/描述）、外观（预设色 + 自定义十六进制 + 取色器 + 色阶预览 + 深浅色切换，点色即预览、自动落盘，前台刷新就生效）、运行信息、数据文件、评论、账号、快捷键、数据都在哪；卡片按内容自然高度排成两列，不强行等高 |
+
+删除评论、文章、媒体这类不可逆操作一律走 `dangerDialog`：红色标题、列出受影响的条目、**3 秒倒计时结束才允许点确认**，误触不会直接删掉东西。
 
 「数据」页的导出走 `GET /api/admin/export`：把文章元信息、`views.json`、`comments.json` 和审核设置打成一份 JSON 下载（文件名 `pirrorism-backup-<日期>.json`）。正文本身在 git 里，所以不重复打包。
 
@@ -692,20 +817,25 @@ Pirrorism_Blog/
 ├── tools/PirrorismLauncher/  启动器发布产物（双击 PirrorismLauncher.exe 即可）
 ├── scripts/
 │   ├── version.mjs           版本号与 tag
+│   ├── media-optimize.mjs    图片响应式管线：三档 WebP + 清单（predev / prebuild）
+│   ├── theme-runtime.mjs     把 site.json 的主题色写成 public/brand/theme.json（predev / prebuild）
+│   ├── festival-runtime.mjs  把节日配置编译成 public/brand/festival.json（predev / prebuild）
 │   ├── giscus.mjs            giscus 配置生成（旧方案留档）
 │   └── brand-icons/          站点标识导出器（源图 → favicon / 后台 / 启动器图标）
-├── data/                     评论数据（不入库）
+├── data/                     评论、阅读量、收藏、公告等运行时数据（不入库）
 ├── admin/                    本地后台（不参与构建）
 │   ├── server.mjs            HTTP + 路由 + API + 静态资源
-│   ├── lib/                  env / auth / content / media / ops / stats / http
+│   ├── lib/                  env / auth / content / media / ops / stats / views / profile / theme / festivals / announcements / bookmarks / design / http
 │   └── ui/                   index.html + admin.css + admin.js（原生 ESM，无框架）
 ├── public/
-│   ├── brand/                站点标识（favicon 各尺寸 PNG + 白色标记）
+│   ├── brand/                站点标识（favicon 各尺寸 PNG + 白色标记）+ theme.json / festival.json / announcements.json（运行时，生成物）+ festival/（六张 Fluent Emoji 3D 图案）
 │   ├── favicon.ico           多尺寸图标（16–256）
 │   ├── site.webmanifest      Web App Manifest
 │   └── media/                图片 / 音频 / 视频 / 附件
 └── src/
-    ├── config.ts             站点信息（作者 / 头像 / 联系方式）、导航、分类体系
+    ├── data/site.json        站点身份数据源（站名 / 作者 / 联系方式 / 主题色 / 页面开关 / 隐藏分类）
+    ├── data/festivals.json   节日开关（enabled / mode / fixed / overrides），后台「节日」页写这份
+    ├── config.ts             从 site.json 派生站点信息、导航、可见分类
     ├── content.config.ts     内容集合 schema
     ├── env.d.ts              自定义元素 + 环境变量类型
     ├── content/blog/         Markdown 文章
@@ -722,6 +852,9 @@ Pirrorism_Blog/
     │   ├── CategoryMenu.astro   导航里的分类下拉窗
     │   ├── CategoryIcon.astro   五类图标（描边）
     │   ├── PageHero.astro / Reveal.astro / BackToTop.astro
+    │   ├── AnnouncementCard.astro 首页顶部公告卡（取 /brand/announcements.json，只显示进行中的）
+    │   ├── FestivalMark.astro   首页右上角的节日图案（八种，运行时点亮一个）
+    │   ├── FestivalWeather.astro canvas 天气物理层（雪堆积 / 手势剥离 / 雨水花）
     │   ├── SearchDialog.astro   Pagefind 搜索弹窗
     │   ├── Giscus.astro         giscus iframe（自管加载 + 高度 + 主题 + metadata）
     │   ├── CommentSection.astro 评论区外壳：分层卡片 / 计数 / 分享 / 跳到评论与返回
@@ -729,6 +862,18 @@ Pirrorism_Blog/
     │   └── media/               VideoPlayer / AudioPlayer / PodcastDock / ImageFigure / AttachmentList / MediaIcon
     ├── lib/
     │   ├── posts.ts          取文章、分类聚合（getCategoryFeed）、媒体类型判定、分页、前后篇
+    │   ├── brand-core.mjs    色阶算法（纯 JS，前后台与脚本共用）+ brand-core.d.mts 类型声明
+    │   ├── brand.ts          品牌色阶的 TS 薄封装（hover / pressed / selected / 描边 / meta 色）
+    │   ├── festivals.mjs     节日目录与日期解析（annual / windows）+ festivals.d.mts
+    │   ├── announcements.mjs 公告的共享口径（字段归一、状态现算、排序）+ announcements.d.mts
+    │   ├── festival-marks.mjs 八种节日图案 SVG + festival-marks.d.mts
+    │   ├── design.mjs        界面风格目录与 --design-* 契约（前后台、脚本共用）+ design.d.mts
+    │   ├── design.ts         上面那层的 TS re-export（只为了让 `import type` 拿到类型）
+    │   ├── seo.ts            JSON-LD 构建器（BlogPosting / BreadcrumbList / WebSite / Person / 封面图）
+    │   ├── feed.ts           RSS 公共层：XML 转义、站内地址绝对化、正文渲染、rssDocument()
+    │   ├── images.ts         组件用的 srcset 生成（读媒体清单）
+    │   ├── rehype-responsive-images.mjs  正文图片补 srcset / sizes / 宽高
+    │   ├── generated/        媒体清单（构建产物，不入库）
     │   ├── url.ts            站内链接与资源路径（处理 base 和尾部斜杠）
     │   └── format.ts         日期格式化、阅读时长估算
     ├── pages/
@@ -737,13 +882,19 @@ Pirrorism_Blog/
     │   ├── posts/[...id].astro
     │   ├── categories/       分类总览 + 单分类
     │   ├── tags/             标签总览 + 单标签
-    │   ├── bookmarks/index.astro 收藏页（读本机 localStorage）
+    │   ├── bookmarks/index.astro 收藏页（列表对所有人可见，只有本人能改）
     │   ├── about.astro
     │   ├── 404.astro
-    │   └── rss.xml.ts        RSS（无插件）
+    │   ├── rss.xml.ts        全文 RSS（content:encoded + 封面 + 音频）
+    │   ├── categories/[category]/rss.xml.ts  分类订阅源（五个）
+    │   ├── comments/rss.xml.ts               最新评论订阅源（剥掉隐私字段）
+    │   ├── og/[slug].png.ts  分享卡：SVG → sharp 光栅化成 1200×630 PNG
+    │   ├── sitemap.xml.ts    站点地图
+    │   └── robots.txt.ts     robots（放行全站、关掉 /admin/ 与 /pagefind/）
     └── styles/
-        ├── global.css        入口（按顺序 import 下面十三层）
+        ├── global.css        入口（按顺序 import 下面十五层）
         ├── fluent-tokens.css 官方 token 全量
+        ├── design/           界面风格层：index.css + fluent2（基线）/ material3 / oneui / liquidglass
         ├── theme.css         Tailwind 语义映射
         ├── base.css          基础样式 + Acrylic / Mica
         ├── prose.css         Markdown 排版
@@ -755,7 +906,8 @@ Pirrorism_Blog/
         ├── podcast.css       播放本期药丸 + 右下角播放卡片
         ├── persona.css       顶栏头像与联系卡片
         ├── lightbox.css      图片灯箱（固定深底亮字）
-        └── drawer.css        移动端导航抽屉 + 汉堡钮
+        ├── drawer.css        移动端导航抽屉 + 汉堡钮
+        └── festival.css      节日图案、canvas 天气层、剥雪手势（reduced-motion 关闭）
 ```
 
 ---
@@ -764,5 +916,6 @@ Pirrorism_Blog/
 
 - **代码**（`src/`、`admin/`、`launcher/`、`scripts/` 与构建配置）：[MIT](LICENSE)。可以自由使用、修改、分发，保留版权声明即可。
 - **文章正文、图片、音频**（`src/content/`、`public/media/`）：版权归作者 Allen Lau 所有，**不随代码一起授权**。转载、引用、做二次创作前请先联系；播客音频不要剪辑后另作他用。
+- **节日图案**（`public/brand/festival/`）：取自 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)，同为 MIT 许可，© Microsoft Corporation。
 - **第三方依赖**各自遵循原许可：Astro（MIT）、Tailwind CSS（MIT）、Pagefind（MIT）、Video.js（Apache-2.0）、.NET 与 Windows App SDK（MIT）、Fluent 2 设计 token（MIT，取自微软公开的设计系统）。
 - 文章里引用的书目、外部图片素材，如涉及版权问题，联系 `aeolian20071@foxmail.com` 处理。

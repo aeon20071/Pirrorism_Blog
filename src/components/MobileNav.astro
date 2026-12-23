@@ -11,7 +11,7 @@
  * 分类不再平铺在「关于」下面：它是「分类」这一项自己的子级，点右侧箭头才展开。
  * 触发钮在 NavBurger.astro，和面板同处左侧。
  */
-import { CATEGORIES, NAV, SITE } from '@/config';
+import { VISIBLE_CATEGORIES, NAV, SITE } from '@/config';
 import { categoryUrl, url } from '@/lib/url';
 
 const pathname = Astro.url.pathname;
@@ -98,7 +98,7 @@ const NAV_ICONS: Record<string, string> = {
                 <div class="drawer__expand" id="drawer-categories" inert={!categoriesOpen}>
                   <div class="drawer__expand-inner">
                     <ul class="drawer__sublist">
-                      {CATEGORIES.map((cat) => (
+                      {VISIBLE_CATEGORIES.map((cat) => (
                         <li>
                           <a
                             href={categoryUrl(cat.slug)}

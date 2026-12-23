@@ -1,0 +1,35 @@
+/**
+ * Fluent 2 —— 基线，也是兜底。
+ *
+ * 这一份不新建设计，只是把站点已经在用的 Fluent token 收进 --design-* 这一组
+ * 中性名字里。其它风格只覆写同名的变量，组件一处都不用改。
+ *
+ * 为什么还留 [data-design='fluent2'] 这个选择器：显式声明比「什么都不写、靠
+ * :root 继承」更容易读，也让后加的风格文件有统一的对照组。
+ */
+
+:root,
+[data-design='fluent2'] {
+  /* 形状 */
+  --design-radius-control: var(--borderRadiusMedium);
+  --design-radius-card: var(--borderRadiusLarge);
+  --design-radius-pill: var(--borderRadiusCircular);
+
+  /* 层次：Fluent 用光影而不是描边来分层 */
+  --design-elevation-card: var(--shadow2);
+  --design-elevation-card-hover: var(--shadow4);
+  --design-elevation-flyout: var(--shadow16);
+
+  /* 动效：快进慢出，短、轻、不弹 */
+  --design-motion-standard: var(--curveEasyEase);
+  --design-motion-enter: var(--curveDecelerateMid);
+  --design-duration-fast: var(--durationFast);
+  --design-duration-base: var(--durationNormal);
+
+  /* 状态叠色：Fluent 的做法是前景色叠一层半透明，而不是换一个背景色 */
+  --design-state-hover: var(--colorSubtleBackgroundHover);
+  --design-state-pressed: var(--colorSubtleBackgroundPressed);
+
+  /* 字体 */
+  --design-font-ui: var(--fontFamilyBase);
+}

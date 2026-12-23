@@ -1186,3 +1186,104 @@
     animation: none;
   }
 }
+
+/* ───────────── 博主视角：置顶与删除 ─────────────
+   阅读顺序不变：访客完全看不到下面这几条规则作用的对象。
+   置顶用一条 2px 的品牌色脊线做标识，不用整块底色 —— 评论区一屏很多条，
+   整块上色会把「哪条是正文」搞乱。 */
+
+.comment-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--borderRadiusSmall);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+  font-size: 0.625rem;
+  line-height: 1rem;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.comment-pin::before {
+  content: '';
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: currentColor;
+}
+
+.comment.is-pinned {
+  border-color: var(--colorBrandStroke2);
+  box-shadow: inset 2px 0 0 var(--colorBrandBackground);
+}
+
+.comment.is-pinned:hover {
+  border-color: var(--colorBrandStroke1);
+  box-shadow:
+    inset 2px 0 0 var(--colorBrandBackground),
+    var(--shadow2);
+}
+
+.comment--reply.is-pinned {
+  box-shadow: inset 2px 0 0 var(--colorBrandBackground);
+}
+
+.comment-action--owner {
+  color: var(--colorNeutralForeground3);
+}
+
+.comment-action--owner:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorBrandForeground1);
+}
+
+.comment-action--owner.is-on {
+  color: var(--colorBrandForeground1);
+  background-color: var(--colorBrandBackground2);
+  border-color: var(--colorBrandStroke2);
+}
+
+.comment-action--danger:hover {
+  background-color: var(--colorPaletteRedBackground1);
+  color: var(--colorPaletteRedForeground1);
+}
+
+/* 上膛态：红底红字 + 每秒减一的倒计时，3 秒后自动复位。
+   只做底色呼吸，不做位移或缩放，免得在一屏评论里太抢眼。 */
+.comment-action--danger.is-armed {
+  color: var(--colorPaletteRedForeground1);
+  background-color: var(--colorPaletteRedBackground1);
+  border-color: var(--colorPaletteRedBorder1);
+  font-variant-numeric: tabular-nums;
+  animation: comment-armed 900ms var(--curveEasyEase) infinite;
+}
+
+@keyframes comment-armed {
+  0%,
+  100% {
+    border-color: var(--colorPaletteRedBorder1);
+  }
+  50% {
+    border-color: var(--colorPaletteRedBorder2);
+    background-color: var(--colorPaletteRedBackground2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-action--danger.is-armed {
+    animation: none;
+  }
+}
+
+/* 移动端：动作栏本来就换行，博主按钮单独靠右，免得和「举报」挤在一起 */
+@media (max-width: 640px) {
+  .comment-action--owner {
+    margin-inline-start: auto;
+  }
+
+  .comment-action--owner + .comment-action--owner {
+    margin-inline-start: 0;
+  }
+}
+

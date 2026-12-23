@@ -36,4 +36,22 @@ scripts/brand-icons/bin/
 scripts/brand-icons/obj/
 
 # 评论数据与配置（只在本机/服务器，绝不入库）
-data/
+# 前面加斜杠：只忽略仓库根下的 data/。写成 `data/` 会连 src/data/ 一起吞掉，
+# 而 src/data/site.json、festivals.json 是站点身份与节日开关的真相，必须入库。
+/data/
+
+# 主题运行时色板（scripts/theme-runtime.mjs 与后台保存主题色时生成，predev / prebuild 会自动重建）
+public/brand/theme.json
+
+# 节日运行时目录（scripts/festival-runtime.mjs 与后台保存节日设置时生成，predev / prebuild 会自动重建）
+public/brand/festival.json
+
+# 公告运行时快照（后台保存公告时重写，带 updatedAt，入库只会制造无意义 diff）
+public/brand/announcements.json
+
+# 界面风格运行时快照（scripts/design-runtime.mjs 与后台切换风格时生成，predev / prebuild 会自动重建）
+public/brand/design.json
+
+# 图片响应式产物（scripts/media-optimize.mjs 生成，predev / prebuild 会自动重建）
+public/media/variants/
+src/lib/generated/

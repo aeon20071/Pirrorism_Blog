@@ -6,7 +6,7 @@
  * - 构建是子进程，日志进内存环形缓冲，前端轮询拿增量，不搞 WebSocket。
  */
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
@@ -338,4 +338,35 @@ export function projectInfo() {
     /* 配置读不到就不显示，不影响其它功能 */
   }
   return { name: pkg.name, version: pkg.version, description: pkg.description, siteUrl, base };
+}
+
+const fileInfo = (rel) => {
+  const full = join(paths.root, rel);
+  if (!existsSync(full)) return { path: rel, size: 0, modified: 0, exists: false };
+  const stat = statSync(full);
+  return { path: rel, size: stat.size, modified: stat.mtimeMs, exists: true };
+};
+
+/**
+ * 设置页「运行时」卡片用的只读信息。
+ * 都是能直接读到的事实：Node/Astro 版本、端口、数据文件大小。
+ */
+export function runtimeInfo({ port = 4322, devPort = 4321, posts = 0, media = null } = {}) {
+  let astro = '';
+  try {
+    astro = JSON.parse(
+      readFileSync(join(paths.root, 'node_modules', 'astro', 'package.json'), 'utf8'),
+    ).version;
+  } catch {
+    astro = '未安装';
+  }
+  return {
+    node: process.version,
+    platform: `${process.platform}-${process.arch}`,
+    astro,
+    ports: { admin: port, dev: devPort, preview: 4331 },
+    posts,
+    media: media || { count: 0, total: 0 },
+    data: ['data/comments.json', 'data/views.json', 'data/comments.throttle.json'].map(fileInfo),
+  };
 }

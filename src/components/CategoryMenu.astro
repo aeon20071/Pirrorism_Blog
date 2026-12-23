@@ -9,7 +9,7 @@
  * 配色按 Fluent 2 的 Menu 规范：中性面板 + 中性图标与计数，只有「当前所在分类」和
  * 底部「全部分类」用品牌色。五个分类的强调色留给分类页本身，不在导航里重复上色。
  */
-import { CATEGORIES } from '@/config';
+import { VISIBLE_CATEGORIES } from '@/config';
 import { categoryUrl, url } from '@/lib/url';
 import { getPosts } from '@/lib/posts';
 import CategoryIcon from './CategoryIcon.astro';
@@ -61,7 +61,7 @@ const panelId = `catmenu-${variant}`;
   <div class:list={['catmenu__panel', `catmenu__panel--${variant}`]} id={panelId} data-catmenu-panel inert>
     <ul class="catmenu__list">
       {
-        CATEGORIES.map((item) => (
+        VISIBLE_CATEGORIES.map((item) => (
           <li>
             <a
               class="catmenu__item"
