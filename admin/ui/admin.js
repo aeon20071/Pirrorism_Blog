@@ -26,6 +26,7 @@ const icons = {
   category: S('<path d="M2.8 5.2A1.2 1.2 0 0 1 4 4h3.4l1.4 1.8h7.2A1.2 1.2 0 0 1 17.2 7v7.8A1.2 1.2 0 0 1 16 16H4a1.2 1.2 0 0 1-1.2-1.2z"/>'),
   tag: S('<path d="M9.6 2.8H16a1.2 1.2 0 0 1 1.2 1.2v6.4L10 17.6 2.4 10z"/><circle cx="12.6" cy="6.4" r="1.1"/>'),
   media: S('<rect x="2.6" y="3.6" width="14.8" height="12.8" rx="1.6"/><circle cx="7.2" cy="8" r="1.3"/><path d="M3 13.4l3.9-3.4 3.1 2.6 2.6-2.2 4.4 3.7"/>'),
+  link: S('<path d="M8.4 11.6a2.8 2.8 0 0 0 3.9 0l1.9-1.9a2.75 2.75 0 0 0-3.9-3.9L9.4 6.7"/><path d="M11.6 8.4a2.8 2.8 0 0 0-3.9 0L5.8 10.3a2.75 2.75 0 0 0 3.9 3.9l.9-.9"/>'),
   publish: S('<path d="M10 13.2V3.2"/><path d="M6.4 6.6L10 3l3.6 3.6"/><path d="M3.4 12.4v3.2a1.2 1.2 0 0 0 1.2 1.2h10.8a1.2 1.2 0 0 0 1.2-1.2v-3.2"/>'),
   settings: S('<circle cx="10" cy="10" r="2.6"/><path d="M10 2.6v1.6M10 15.8v1.6M2.6 10h1.6M15.8 10h1.6M4.8 4.8l1.1 1.1M14.1 14.1l1.1 1.1M15.2 4.8l-1.1 1.1M5.9 14.1l-1.1 1.1"/>'),
   search: S('<circle cx="8.8" cy="8.8" r="5.2"/><path d="M12.6 12.6L17 17"/>'),
@@ -485,6 +486,7 @@ const NAV = [
   { id: 'tags', label: '标签', icon: 'tag', href: '#/tags' },
   { id: 'media', label: '媒体库', icon: 'media', href: '#/media' },
   { id: 'announcements', label: '公告', icon: 'bell', href: '#/announcements' },
+  { id: 'links', label: '友链', icon: 'link', href: '#/links' },
   { id: 'festivals', label: '节日', icon: 'sparkle', href: '#/festivals' },
   { id: 'publish', label: '构建与发布', icon: 'publish', href: '#/publish' },
   { id: 'settings', label: '设置', icon: 'settings', href: '#/settings' },
@@ -611,6 +613,7 @@ const routes = {
   tags: viewTags,
   media: viewMedia,
   announcements: viewAnnouncements,
+  links: viewLinks,
   festivals: viewFestivals,
   publish: viewPublish,
   settings: viewSettings,
@@ -1359,6 +1362,7 @@ async function viewAnalytics(route, root) {
         <span class="rank__num">${fmtNum(p.total)}</span>
         <span class="rank__sub">近 30 天 ${fmtNum(p.last30)}</span>
         <span class="rank__sub rank__sub--cmt">${fmtNum(p.comments)} 评论</span>
+        <span class="rank__sub rank__sub--like">${fmtNum(p.likes || 0)} 赞</span>
       </div>`,
       )
       .join('');
@@ -3595,6 +3599,144 @@ async function viewAnnouncements(_route, root) {
   });
 }
 
+/* ============================== 友链 ============================== */
+
+/**
+ * 友链页。
+ * 表单直接铺在页面上而不是抽屉：字段短、条目少，改一列再统一保存比一条条开弹层快。
+ * 存到 src/data/links.json，前台 /links/ 重新构建后生效。
+ */
+async function viewLinks(_route, root) {
+  setCrumbs(['后台', '友链']);
+  const data = await api.get('/api/owner/links');
+  let items = data.items || [];
+
+  const blank = () => ({ name: '', url: '', desc: '', avatar: '', rss: '', since: '' });
+
+  const rowHtml = (item) => `
+    <div class="lk-row" data-row>
+      <label class="field">
+        <span class="field__label">站点名</span>
+        <input class="input" data-k="name" maxlength="40" value="${esc(item.name)}" placeholder="Fluent 2 Design System" />
+      </label>
+      <label class="field">
+        <span class="field__label">地址</span>
+        <input class="input" data-k="url" maxlength="300" value="${esc(item.url)}" placeholder="https://example.com/" />
+      </label>
+      <label class="field lk-row__desc">
+        <span class="field__label">一句话</span>
+        <input class="input" data-k="desc" maxlength="120" value="${esc(item.desc)}" placeholder="它到底解决了什么问题" />
+      </label>
+      <label class="field">
+        <span class="field__label">头像（可空）</span>
+        <input class="input" data-k="avatar" maxlength="300" value="${esc(item.avatar)}" placeholder="/media/… 或 https://…" />
+      </label>
+      <label class="field">
+        <span class="field__label">RSS（可空）</span>
+        <input class="input" data-k="rss" maxlength="300" value="${esc(item.rss)}" placeholder="https://…/rss.xml" />
+      </label>
+      <button class="iconbtn lk-row__del" type="button" data-drop aria-label="删掉这一条" title="删掉">${icons.trash}</button>
+    </div>`;
+
+  root.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">友链</h1>
+        <p class="page-lead">前台 <code>/links/</code> 那一页。头像留空就用站点名首字生成色块，不去抓外站 favicon；填了 RSS 才显示「有订阅源」。</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--secondary" id="lk-site">${icons.external}<span>看前台</span></button>
+        <button class="btn btn--primary" id="lk-save">${icons.check}<span>保存全部</span></button>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">全部友链</h2>
+        <span class="card__meta">共 <b data-count>${items.length}</b> 个 · 写在 <code>src/data/links.json</code></span>
+      </div>
+      <div class="lk-list" id="lk-list"></div>
+      <div class="empty" id="lk-empty" ${items.length ? 'hidden' : ''}>
+        ${icons.link}<strong>还没有友链</strong><span>加一条，填名字和地址就能用。</span>
+      </div>
+      <div class="lk-foot">
+        <button class="btn btn--secondary" id="lk-add">${icons.plus}<span>加一条</span></button>
+        <p class="field__hint">保存后需要重新构建前台才看得到。站点按这里的顺序展示。</p>
+      </div>
+    </section>`;
+
+  const list = $('#lk-list', root);
+
+  const paint = () => {
+    list.innerHTML = items.map(rowHtml).join('');
+    $('#lk-empty', root).hidden = items.length > 0;
+    $('[data-count]', root).textContent = items.length;
+  };
+  paint();
+
+  const collect = () =>
+    $$('[data-row]', list).map((row) => {
+      const read = (key) => $(`[data-k="${key}"]`, row)?.value.trim() ?? '';
+      return {
+        name: read('name'),
+        url: read('url'),
+        desc: read('desc'),
+        avatar: read('avatar'),
+        rss: read('rss'),
+        since: read('since'),
+      };
+    });
+
+  $('#lk-add', root).addEventListener('click', () => {
+    items = [...collect(), blank()];
+    paint();
+    const rows = $$('[data-row]', list);
+    $('[data-k="name"]', rows[rows.length - 1])?.focus();
+  });
+
+  list.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-drop]');
+    if (!btn) return;
+    const row = btn.closest('[data-row]');
+    const rows = $$('[data-row]', list);
+    const index = rows.indexOf(row);
+    const name = $('[data-k="name"]', row)?.value.trim();
+    if (name) {
+      const confirmed = await confirmDialog({
+        title: `删掉「${name}」？`,
+        body: '<p>只从友链里移除，不影响对方站点。保存全部之后才会写进 src/data/links.json。</p>',
+        confirmText: '删掉',
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
+    items = collect();
+    items.splice(index, 1);
+    paint();
+    toast(name ? `已移除「${name}」，记得点保存` : '已移除一行');
+  });
+
+  $('#lk-save', root).addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    try {
+      const next = collect().filter((item) => item.name && item.url);
+      const res = await api.put('/api/owner/links', { items: next });
+      items = res.items || next;
+      paint();
+      toast(`已保存 ${items.length} 个友链，重新构建后前台生效`);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#lk-site', root).addEventListener('click', () => {
+    window.open(siteHref('links/'), '_blank', 'noopener');
+  });
+}
+
 /* ============================== 节日 ============================== */
 
 const FESTIVAL_EFFECT_TEXT = { snow: '下雪', rain: '下雨', none: '无特效' };
@@ -3810,11 +3952,14 @@ async function viewSettings(route, root) {
     api.get('/api/profile'),
     api.get('/api/design'),
   ]);
+  /* 通知是可选能力：接口挂了也不该让整页设置打不开 */
+  const notify = await api.get('/api/owner/notify').catch(() => null);
   const info = infoRes.info || {};
   const runtime = infoRes.runtime || {};
   const s = state.settings || {};
   const profile = profileRes.profile || infoRes.profile || {};
   const site = info.siteUrl && !info.siteUrl.includes('example.com') ? info.siteUrl : 'http://127.0.0.1:4321/';
+  const notifyReady = Boolean(notify?.ready);
   const kv = (k, v) => `<div class="kv__row"><span class="kv__k">${esc(k)}</span><span class="kv__v">${v}</span></div>`;
 
   const PRESETS = [
@@ -4019,6 +4164,24 @@ async function viewSettings(route, root) {
       </section>
 
       <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">评论通知</h2>
+          <span class="chip ${notifyReady ? 'chip--ok' : 'chip--off'}">${notifyReady ? '已接通' : '未配置'}</span>
+        </div>
+        <div class="kv">
+          ${kv('通道', notifyReady ? notify.channels.map((c) => `${esc(c.label)} <span class="muted">${esc(c.detail)}</span>`).join('<br />') : '<span class="muted">没有配置，评论只会留在后台</span>')}
+          ${kv('触发', '新评论 · 新回复 · 新举报 · 进了待审核')}
+          ${kv('失败记录', notify?.log ? `${fmtBytes(notify.log)}（<code>data/notify.log</code>）` : '还没有失败记录')}
+        </div>
+        <p class="field__hint" style="margin-top:12px">${esc(notify?.hint || '在 .env 里配置通知通道，重启后台生效。')}</p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn--secondary btn--sm" id="set-notify-test" ${notifyReady ? '' : 'disabled'}>${icons.bell}<span>发一条测试</span></button>
+          <span class="spacer"></span>
+          <span class="field__hint">通知走后台进程，前台提交评论不会因为推送慢而变慢。</span>
+        </div>
+      </section>
+
+      <section class="card">
         <div class="card__head"><h2 class="card__title">账号</h2><span class="card__meta">只监听本机</span></div>
         <div class="kv">
           ${kv('账号', esc(state.user || '—'))}
@@ -4149,6 +4312,20 @@ async function viewSettings(route, root) {
   $('#set-color-text').addEventListener('input', (e) => {
     const hex = normalize(e.target.value);
     if (hex && hex !== chosen) queue(hex, false);
+  });
+
+  /* ---------------- 通知测试 ---------------- */
+  $('#set-notify-test')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await api.post('/api/owner/notify', {});
+      toast(`已发到 ${res.channels?.join(' / ') || '通知通道'}`);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   /* ---------------- 导出 ---------------- */

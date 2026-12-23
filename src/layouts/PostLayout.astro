@@ -25,6 +25,8 @@ import PostNav from '@/components/PostNav.astro';
 import PostTools from '@/components/PostTools.astro';
 import CommentSection from '@/components/CommentSection.astro';
 import SeriesCard from '@/components/SeriesCard.astro';
+import PostLicense from '@/components/PostLicense.astro';
+import ReadingSettings from '@/components/ReadingSettings.astro';
 
 interface Props {
   post: Post;
@@ -266,6 +268,14 @@ const ld = [
       </article>
 
         <section class="post-foot mt-xxxl">
+          {/* 版权声明紧跟正文：它是文章的一部分，不该被系列卡和前后篇挤到看不见的地方 */}
+          <PostLicense
+            title={title}
+            path={Astro.url.pathname}
+            published={formatDate(pubDate)}
+            updated={showUpdated ? formatDate(updatedDate!) : undefined}
+          />
+
           {inSeries && <SeriesCard series={inSeries.series} index={inSeries.index} />}
 
           <PostNav newer={newer} older={older} />
@@ -303,6 +313,9 @@ const ld = [
         </section>
     </div>
   </div>
+
+  {/* 右下角那个 Aa 按钮：字号 / 行距 / 衬线，只作用于正文列 */}
+  <ReadingSettings />
 
   {
     podcastAudio && (

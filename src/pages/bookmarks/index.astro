@@ -1,10 +1,11 @@
 ---
 /**
- * 收藏。
+ * 收藏（书单）。
  *
- * 这一页对所有人开放：作者收了哪些文章，访客也能看完。
+ * 这一页对所有人开放：作者收了哪些文章、各自归在哪个书单，访客也能看完。
  *   - 列表来自后台 /api/bookmarks，存在 data/bookmarks.json，换设备也还在；
- *   - 列表只读：只有登录着后台的作者本人能取消单条或清空；
+ *   - 分组来自 data/bookmarks.json 的 collections（标题 + 一句导语），顺序就是展示顺序；
+ *   - 只读：只有登录着后台的作者本人能移出、换组、改书单、清空；
  *   - 访客想留住某一篇，浏览器不允许网页替他点「添加书签」，
  *     所以页面给一条 Ctrl / ⌘ + D 的提示，收藏落在浏览器自己的书签里。
  *
@@ -16,27 +17,35 @@ import { COMMENTS } from '@/config';
 import { url } from '@/lib/url';
 ---
 
-<BaseLayout title="收藏" description="作者收藏的文章都在这里；想自己留着，交给浏览器书签。">
+<BaseLayout title="收藏" description="作者收藏的文章，按书单分组；想自己留着，交给浏览器书签。">
   <div class="content-width page">
     <PageHero
       compact
       eyebrow="Bookmarks"
       title="收藏"
-      lead="作者读过、留下来想再看的文章。这一页对所有人开放；想把某篇留在自己这边，按 Ctrl / ⌘ + D 存进浏览器书签。"
+      lead="作者读过、留下来想再看的文章，按主题分成了几份书单。这一页对所有人开放；想把某篇留在自己这边，按 Ctrl / ⌘ + D 存进浏览器书签。"
     >
       <ul class="hero__meta">
         <li><strong data-bookmark-count>0</strong> 篇</li>
+        <li><strong data-collection-count>0</strong> 份书单</li>
         <li data-bookmark-scope>正在读取</li>
       </ul>
     </PageHero>
 
     <div class="bookmarks" data-bookmarks data-api={COMMENTS.api}>
       <div class="bookmarks__bar" data-bookmarks-bar hidden>
-        <p class="bookmarks__hint" data-bookmarks-hint>按收藏时间从新到旧</p>
-        <button type="button" class="bookmarks__clear" data-bookmarks-clear hidden>清空收藏</button>
+        <p class="bookmarks__hint" data-bookmarks-hint>按书单分组，组内按收藏时间从新到旧</p>
+        <div class="bookmarks__actions">
+          <button type="button" class="bookmarks__clear bookmarks__manage" data-bookmarks-manage hidden>
+            管理书单
+          </button>
+          <button type="button" class="bookmarks__clear" data-bookmarks-clear hidden>清空收藏</button>
+        </div>
       </div>
 
-      <ol class="bookmarks__list" data-bookmarks-list></ol>
+      <div class="bookmarks__groups" data-bookmarks-groups></div>
+
+      <ol class="bookmarks__list" data-bookmarks-list hidden></ol>
 
       <div class="bookmarks__empty" data-bookmarks-empty hidden>
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -60,7 +69,7 @@ import { url } from '@/lib/url';
             </svg>
           </span>
           <div>
-            <h2 class="bookmarks__note-title">这些是作者的收藏，这里只读</h2>
+            <h2 class="bookmarks__note-title">这些是作者的书单，这里只读</h2>
             <p class="bookmarks__note-text">
               浏览器不允许网页替你打开「添加书签」，所以你的收藏存在自己的浏览器里：
             </p>
@@ -82,6 +91,24 @@ import { url } from '@/lib/url';
       </p>
     </div>
   </div>
+
+  {/* 书单管理：后台也有，但改标题、加一句导语这种事在收藏页顺手做更自然 */}
+  <dialog class="bm-dialog bm-manage" data-bookmarks-dialog aria-labelledby="bm-manage-title">
+    <form method="dialog" class="bm-dialog__body bm-manage__form" data-bm-manage-form>
+      <header class="bm-dialog__head">
+        <h2 class="bm-dialog__title" id="bm-manage-title">管理书单</h2>
+        <button type="button" class="bm-manage__close" data-bm-manage-close aria-label="关闭">×</button>
+      </header>
+      <p class="bm-dialog__hint">
+        书单按这里的顺序展示；改了标题，下面文章的分组跟着变。id 用小写字母和连字符，留空会自动从标题生成。
+      </p>
+      <div class="bm-manage__rows" data-bm-manage-rows></div>
+      <button type="button" class="bm-manage__add" data-bm-manage-add>+ 加一份书单</button>
+      <footer class="bm-dialog__foot">
+        <button type="submit" class="bm-dialog__btn bm-dialog__btn--primary" data-bm-manage-save>保存书单</button>
+      </footer>
+    </form>
+  </dialog>
 </BaseLayout>
 
 <script>
@@ -90,58 +117,128 @@ import { url } from '@/lib/url';
     /** 构建时注入的评论服务地址，也就是后台那台机器 */
     const API = (root.dataset.api ?? '').replace(/\/+$/, '');
 
+    type Item = {
+      slug: string;
+      title: string;
+      category: string;
+      date: string;
+      minutes: number;
+      collection?: string;
+    };
+    type Collection = { id: string; title: string; lead: string };
+
     const guest = root.querySelector<HTMLElement>('[data-bm-guest]')!;
     const offline = root.querySelector<HTMLElement>('[data-bm-offline]')!;
     const list = root.querySelector<HTMLElement>('[data-bookmarks-list]')!;
+    const groups = root.querySelector<HTMLElement>('[data-bookmarks-groups]')!;
     const empty = root.querySelector<HTMLElement>('[data-bookmarks-empty]')!;
     const emptyText = root.querySelector<HTMLElement>('[data-bookmarks-empty-text]')!;
     const bar = root.querySelector<HTMLElement>('[data-bookmarks-bar]')!;
     const hint = root.querySelector<HTMLElement>('[data-bookmarks-hint]')!;
     const count = document.querySelector<HTMLElement>('[data-bookmark-count]')!;
+    const collectionCount = document.querySelector<HTMLElement>('[data-collection-count]')!;
     const scope = document.querySelector<HTMLElement>('[data-bookmark-scope]')!;
     const clear = root.querySelector<HTMLButtonElement>('[data-bookmarks-clear]')!;
+    const manage = root.querySelector<HTMLButtonElement>('[data-bookmarks-manage]')!;
+    const dialog = document.querySelector<HTMLDialogElement>('[data-bookmarks-dialog]')!;
+    const rows = dialog?.querySelector<HTMLElement>('[data-bm-manage-rows]');
+    const form = dialog?.querySelector<HTMLFormElement>('[data-bm-manage-form]');
 
-    type Item = { slug: string; title: string; category: string; date: string; minutes: number };
+    let state: { items: Item[]; collections: Collection[]; admin: boolean } = {
+      items: [],
+      collections: [],
+      admin: false,
+    };
 
     const esc = (text: string) =>
       text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
-    /** admin 指「你是不是作者本人」，只决定能不能删，不影响能不能看 */
-    const render = (items: Item[], admin: boolean) => {
+    const itemHtml = (item: Item, admin: boolean, index: number) => `<li class="bookmark" style="--i:${Math.min(index, 8)}">
+      <a class="bookmark__link" href="${esc(item.slug)}">
+        <span class="bookmark__cat">${esc(item.category || '文章')}</span>
+        <span class="bookmark__title">${esc(item.title || item.slug)}</span>
+        <span class="bookmark__meta">${esc(item.date || '')}${
+          item.minutes ? ` · ${Number(item.minutes)} 分钟` : ''
+        }</span>
+      </a>
+      ${
+        admin
+          ? `<div class="bookmark__tools">
+        <select class="bookmark__select" data-collection-for="${esc(item.slug)}" aria-label="所属书单">
+          <option value="">未分组</option>
+          ${state.collections
+            .map(
+              (c) =>
+                `<option value="${esc(c.id)}"${c.id === item.collection ? ' selected' : ''}>${esc(c.title)}</option>`,
+            )
+            .join('')}
+        </select>
+        <button type="button" class="bookmark__remove" data-remove="${esc(item.slug)}" aria-label="取消收藏">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>`
+          : ''
+      }
+    </li>`;
+
+    /** 按书单分组渲染；书单为空时退回一列平铺，别让读者看到一堆空标题 */
+    const render = (items: Item[], collections: Collection[], admin: boolean) => {
+      state = { items, collections, admin };
       count.textContent = String(items.length);
-      list.innerHTML = items
-        .map(
-          (item, index) => `<li class="bookmark" style="--i:${Math.min(index, 8)}">
-            <a class="bookmark__link" href="${esc(item.slug)}">
-              <span class="bookmark__cat">${esc(item.category || '文章')}</span>
-              <span class="bookmark__title">${esc(item.title || item.slug)}</span>
-              <span class="bookmark__meta">${esc(item.date || '')}${
-                item.minutes ? ` · ${Number(item.minutes)} 分钟` : ''
-              }</span>
-            </a>
-            ${
-              admin
-                ? `<button type="button" class="bookmark__remove" data-remove="${esc(item.slug)}" aria-label="取消收藏">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
-              </svg>
-            </button>`
-                : ''
-            }
-          </li>`,
-        )
-        .join('');
+      collectionCount.textContent = String(collections.length);
       empty.hidden = items.length > 0;
       bar.hidden = items.length === 0;
       emptyText.textContent = admin
         ? '在文章标题下面点「收藏」，就会出现在这里。'
         : '作者还没收文章，过阵子再来看看。';
+
+      const grouped = collections.length > 0;
+      groups.hidden = !grouped;
+      list.hidden = grouped;
+      groups.innerHTML = '';
+      list.innerHTML = '';
+
+      if (!grouped) {
+        list.innerHTML = items.map((item, index) => itemHtml(item, admin, index)).join('');
+        return;
+      }
+
+      for (const collection of collections) {
+        const mine = items.filter((item) => item.collection === collection.id);
+        if (!mine.length) continue;
+        const section = document.createElement('section');
+        section.className = 'bm-group';
+        section.innerHTML = `
+          <header class="bm-group__head">
+            <h2 class="bm-group__title">${esc(collection.title)}</h2>
+            <span class="bm-group__count">${mine.length} 篇</span>
+          </header>
+          ${collection.lead ? `<p class="bm-group__lead">${esc(collection.lead)}</p>` : ''}
+          <ol class="bookmarks__list">${mine.map((item, index) => itemHtml(item, admin, index)).join('')}</ol>`;
+        groups.appendChild(section);
+      }
+
+      const loose = items.filter((item) => !item.collection || !collections.some((c) => c.id === item.collection));
+      if (loose.length) {
+        const section = document.createElement('section');
+        section.className = 'bm-group bm-group--loose';
+        section.innerHTML = `
+          <header class="bm-group__head">
+            <h2 class="bm-group__title">未分组</h2>
+            <span class="bm-group__count">${loose.length} 篇</span>
+          </header>
+          <ol class="bookmarks__list">${loose.map((item, index) => itemHtml(item, admin, index)).join('')}</ol>`;
+        groups.appendChild(section);
+      }
     };
 
     const showOffline = () => {
       offline.hidden = false;
       scope.textContent = '没连上后台';
       count.textContent = '0';
+      collectionCount.textContent = '0';
       bar.hidden = true;
       empty.hidden = true;
     };
@@ -157,51 +254,132 @@ import { url } from '@/lib/url';
         const admin = Boolean(data.admin);
         // 列表对所有人可见，只有本人能改
         guest.hidden = admin;
-        hint.textContent = admin ? '按收藏时间从新到旧，存在 data/bookmarks.json' : '作者本人收的文章，这一页只读';
+        hint.textContent = admin
+          ? '按书单分组，组内按收藏时间从新到旧 · 存在 data/bookmarks.json'
+          : '作者本人收的文章，这一页只读';
         clear.hidden = !admin;
+        manage.hidden = !admin;
         scope.textContent = admin ? '存在项目里' : '作者收藏';
-        render(data.items ?? [], admin);
+        render(data.items ?? [], data.collections ?? [], admin);
       } catch {
         showOffline();
       }
     };
 
+    const post = async (payload: Record<string, unknown>) => {
+      const res = await request({
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+
     const remove = async (slug: string) => {
       try {
-        const res = await request({
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ slug, on: false }),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        const data = await res.json();
-        render(data.items ?? [], true);
+        const data = await post({ slug, on: false });
+        render(data.items ?? [], data.collections ?? state.collections, true);
       } catch {
         offline.hidden = false;
       }
     };
 
-    list?.addEventListener('click', (event) => {
+    root.addEventListener('click', (event) => {
       const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
       if (!btn) return;
       event.preventDefault();
       void remove(btn.dataset.remove ?? '');
     });
 
+    root.addEventListener('change', async (event) => {
+      const select = (event.target as HTMLElement).closest<HTMLSelectElement>('[data-collection-for]');
+      if (!select) return;
+      try {
+        const data = await post({
+          action: 'collection',
+          slug: select.dataset.collectionFor ?? '',
+          collection: select.value,
+        });
+        render(data.items ?? [], data.collections ?? state.collections, true);
+      } catch {
+        offline.hidden = false;
+      }
+    });
+
     clear?.addEventListener('click', async () => {
       clear.disabled = true;
       try {
-        const res = await request({
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ clear: true }),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        render([], true);
+        const data = await post({ clear: true });
+        render([], data.collections ?? state.collections, true);
       } catch {
         offline.hidden = false;
       } finally {
         clear.disabled = false;
+      }
+    });
+
+    /* ---------- 书单管理弹层 ---------- */
+    const rowHtml = (collection: Collection) => `<div class="bm-manage__row">
+      <label class="bm-manage__field">
+        <span>标题</span>
+        <input type="text" data-bm-title maxlength="60" value="${esc(collection.title)}" placeholder="Fluent 2 必读" />
+      </label>
+      <label class="bm-manage__field">
+        <span>导语（可空）</span>
+        <input type="text" data-bm-lead maxlength="160" value="${esc(collection.lead)}" placeholder="一句话说清这组收什么" />
+      </label>
+      <label class="bm-manage__field bm-manage__field--id">
+        <span>id</span>
+        <input type="text" data-bm-id maxlength="40" value="${esc(collection.id)}" placeholder="自动" />
+      </label>
+      <button type="button" class="bookmark__remove" data-bm-drop aria-label="删掉这份书单">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>`;
+
+    const paintRows = (collections: Collection[]) => {
+      if (!rows) return;
+      rows.innerHTML = collections.map(rowHtml).join('');
+      if (!collections.length) rows.innerHTML = '<p class="bm-manage__empty">还没有书单，先加一份。</p>';
+    };
+
+    manage?.addEventListener('click', () => {
+      paintRows(state.collections);
+      dialog?.showModal();
+    });
+
+    rows?.addEventListener('click', (event) => {
+      if (!(event.target as HTMLElement).closest('[data-bm-drop]')) return;
+      const row = (event.target as HTMLElement).closest<HTMLElement>('.bm-manage__row');
+      row?.remove();
+      if (rows && !rows.querySelector('.bm-manage__row')) {
+        rows.innerHTML = '<p class="bm-manage__empty">还没有书单，先加一份。</p>';
+      }
+    });
+
+    dialog?.querySelector('[data-bm-manage-add]')?.addEventListener('click', () => {
+      if (!rows) return;
+      if (rows.querySelector('.bm-manage__empty')) rows.innerHTML = '';
+      rows.insertAdjacentHTML('beforeend', rowHtml({ id: '', title: '', lead: '' }));
+      rows.querySelector<HTMLInputElement>('.bm-manage__row:last-child [data-bm-title]')?.focus();
+    });
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const payload = [...(rows?.querySelectorAll<HTMLElement>('.bm-manage__row') ?? [])].map((row) => ({
+        id: row.querySelector<HTMLInputElement>('[data-bm-id]')?.value ?? '',
+        title: row.querySelector<HTMLInputElement>('[data-bm-title]')?.value ?? '',
+        lead: row.querySelector<HTMLInputElement>('[data-bm-lead]')?.value ?? '',
+      }));
+      try {
+        const data = await post({ collections: payload });
+        render(data.items ?? [], data.collections ?? [], true);
+        dialog?.close();
+      } catch {
+        offline.hidden = false;
       }
     });
 

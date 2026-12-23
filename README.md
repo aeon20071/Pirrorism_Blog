@@ -339,6 +339,15 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - **强调色**：系列在 `series.json` 里挑 `blue / lavender / pink / marigold / teal`，沿用分类页那套 `data-accent` 变量，浅深主题自动翻转。当前篇的底色用 `color-mix` 兑掉一半，深色模式下不会亮成「选中态」。
 - **后台**：文章编辑器多了「系列（专栏）」一张卡，下拉选归属（选项来自 `src/data/series.json` + 现有文章的聚合）、数字框填序号；留空就不写这两行，老文章保存后 diff 仍然只有一行。
 
+### 友链
+
+`/links/` 是「这一站从哪些地方学东西」的那一页，数据在 `src/data/links.json`，读取在 `src/lib/links.ts`（构建期读文件，只认 `http(s)` 开头的地址，脏数据直接跳过，不会让构建挂掉）。
+
+- **卡片**：头像（给 `avatar` 就用图，留空用站点名首字生成品牌色块）、站点名 + 外链箭头、一句话说明它解决什么问题、`hostname` 小字；填了 `rss` 才多一枚「有订阅源」徽章。不做 favicon 抓取 —— 外站挂了会让本页一直等一下去。
+- **页脚**：底部一张「关于这里放什么」，写清楚只放真会点的站、互换友链的规矩，邮箱取 `SITE.links.mail`。
+- **后台**：「友链」页（`#/links`）按顺序列出全部条目，每行五个输入框（站点名 / 地址 / 一句话 / 头像 / RSS）+ 删除（走 `confirmDialog`），底部「加一条」与「保存全部」，写 `PUT /api/owner/links`，落盘 `src/data/links.json`。前台是构建期读的，所以改完要重新构建才看得到，页面上直接写了这句。
+- sitemap 里有 `/links/`；顶栏与页脚都有入口。
+
 ### 订阅页与订阅源
 
 `/subscribe/` 是「我有哪些源、分别收什么」的说明页，纯静态：
@@ -396,7 +405,10 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 - 中文分词：Pagefind 1.6 的 extended 版用 ICU4X 分词，索引端和浏览器端（`Intl.Segmenter`）策略对齐，中文搜索可直接用。
 - **键盘**：`↑` / `↓` 循环选择（到头绕回），`Enter` 打开选中项（没选就打开第一条），`Esc` 关闭。输入法组合中的回车不算（`isComposing`），中文输入时不会误跳。
 - **分类过滤**：结果回来后在客户端按 `meta.category` 筛，出现过的分类才给 chip，带各自的条数；再点一次同一个 chip 取消。筛的是已取回的 24 条，不会为了筛分类再多打一次索引。
-- **空态**：没输入时列最近五篇（构建期算好，塞进 `<dialog data-suggestions>`），搜不到时同一份数据换个标题再列一遍 —— 不让人对着一句「没有找到」发呆。
+- **标签过滤**：构建期把每篇的 `tags` 与 `url` 一起塞进 `<dialog>` 的 `data-pool`，标签 chip 取前 8 个高频（虚线描边 `#tag`，与实线的分类 chip 区分）。分类 × 标签两把筛子可以叠加，结果行的 meta 也会补前两个 `#tag`。
+- **最近搜索**：搜到结果、或点开某条结果时把关键词记进 `localStorage.pb-recent-search`（最多 5 条、去重、最新的在前）；空态里列成一行 chip，可单点重搜，也可以「清除」。
+- **空态**：没输入时列最近五篇（构建期算好，塞进 `<dialog data-suggestions>`），搜不到时同一份数据换个标题再列一遍 —— 不让人对着一句「没有找到」发呆。真的一条都没命中时，改调 `GET /api/heat` 用「阅读 + 评论×8」挑三篇热门顶上，接口不通就退回最近发布。
+- **窄屏**：≤640px 时分类与标签 chips 收成一行横滑（`flex-wrap: nowrap` + 隐藏滚动条），分隔字「标签」直接不显示 —— 三行 chips 会把结果区挤到只剩两条。
 - 键位提示那条只在有指针/悬停的设备上显示（`@media (hover: none)` 里收掉），手机上不占地方。
 
 ### 音视频（Video.js 10）
@@ -462,6 +474,16 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 
 1. **同域反代（推荐）**：让 `/api/*` 打到 Node 服务，`PUBLIC_COMMENTS_API` 留空（走同源）。没有 CORS、没有跨站 Cookie 问题。
 2. **独立子域**：把 `PUBLIC_COMMENTS_API` 改成公网地址。服务端已经允许跨源，但要在反代上限流，别让验证码接口被刷。
+
+#### 评论通知（Telegram / Webhook）
+
+`admin/lib/notify.mjs`。不开后台就永远不知道有人回复、有人举报，这一环补上的就是它。
+
+- **通道**：Telegram Bot（`NOTIFY_TELEGRAM_BOT_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID`），或任意 Webhook（`NOTIFY_WEBHOOK_URL`，用 `NOTIFY_WEBHOOK_FORMAT` 选 `plain` / `feishu` / `dingtalk` / `wecom` / `bark` / `serverchan`，各家的 body 形状不一样，这里替你拼好）。两个都配就都发。
+- **触发点**：新评论、新回复（`kind: reply`）、新举报、评论进了待审核。发送是 `void notify(...)`，不 `await` —— 前台提交不能因为机器人慢而变慢。
+- **失败不埋坑**：单次 6 秒超时，失败只追加一行到 `data/notify.log`（256KB 轮转），页面上该成功的评论照样成功。通知永远不会回滚业务写入。
+- **后台**：「设置 → 评论通知」显示已接通 / 未配置、走哪些通道、失败记录大小、`.env` 该写什么，还有一个「发一条测试」（`POST /api/owner/notify`，没配就回 502）。`GET /api/owner/notify` 只报「配了没、哪几条通道」，不回 token。
+- 变量样例写在 `.env.example`，改完要重启后台进程。
 
 ### 主题切换
 
@@ -540,6 +562,34 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
   - **系统分享**：`navigator.share` 存在时才显示这个按钮；触屏设备点「分享」直接拉系统面板（那才是手机上「分享到哪儿」的标准入口），桌面才开面板。
   - 打开面板时焦点落在第一个平台块上，而不是「关闭」——默认操作不该是「关掉它」；底部两个按钮在手机上并排等宽，不竖着堆。
   - 复制仍是 `clipboard` → `textarea + execCommand` 三档降级，保证按钮一定有反馈。
+- **书单分组**：收藏不再是平铺一串链接。`data/bookmarks.json` 多一个 `collections: [{ id, title, lead }]`，每条收藏带 `collection` 字段指向其中一份；前台 `/bookmarks/` 按书单渲染（标题 + 一句导语 + 篇数），没有归属的落在最后一份虚线「未分组」里。
+  - 本人视角每行右侧有一个书单下拉（`POST /api/bookmarks { action: 'collection', slug, collection }`，选完立即生效，不用重新构建），以及「管理书单」弹层：每份书单可改标题 / 导语 / id（留空自动生成），可增可删，保存走 `POST { collections: [...] }`；删掉一份书单时里面的收藏不会消失，只是回到「未分组」。
+  - 访客视角同一页、同样分组，只是没有下拉和删除按钮 —— 书单本身就是公开的阅读路线。
+
+### 点赞
+
+- `POST /api/likes { slug }`，`admin/lib/likes.mjs` 存在 `data/likes.json`：`posts[slug] = { total, days: { 'YYYY-MM-DD': n }, ips: [hash] }`。
+- **双去重**：服务端按 IP 的 `sha256` 前 16 位判重（每篇最多记 2000 条），浏览器再记一条 `localStorage.pb-liked:<slug>`；重复点只回当前数字，`counted: false`，不会把计数刷上去。
+- 日粒度只留 400 天，写盘时顺手裁掉，文件不会无限长。
+- 按钮在文章页 hero 底部的工具条里，已赞是品牌红（深色模式换浅一档），点下去有一次 320ms 的缩放反馈，文案从「赞」变「已赞」，`aria-pressed` 跟着走。
+- `GET /api/likes` 一次回全部计数，列表页不用逐篇请求；后台「数据」页的排行里也会带一行「N 赞」。
+
+### 阅读设置
+
+`src/components/ReadingSettings.astro`，右下角那颗「Aa」——位置在「回到顶部」上面一格，不跟它抢。
+
+- 三组开关：**字号**（小 / 标准 / 大）、**行距**（标准 / 宽松）、**字体**（无衬线 / 衬线）。取的是 `zoom`（0.94 / 1 / 1.08）而不是改 `font-size`，因为正文里混着图片、代码、表格，改字号只会把它们一起弄乱；行距与衬线走 CSS 变量覆盖。
+- 存在 `localStorage.pb-reading`，只影响这台浏览器；`<html data-read-*>` 承载状态，`BaseLayout.astro` 里一段 `is:inline` 的早期脚本先把值写回去，避免「先按默认排版、再跳一下」。
+- 面板从按钮上方展开，正常滚动时自动收起（放大字号后它会顶出屏幕）。
+- ⚠ 踩过的坑：`<html>` 上也挂着 `data-read-size` / `data-read-leading` / `data-read-serif`，所以按钮的选择器必须写成 `.read-seg__btn[data-read-serif]`。用裸的 `[data-read-serif]` 时，`closest()` 会一路找到 `<html>`，三组按钮全被当成「改字号」，改行距和字体没有任何反应。
+
+### 版权与转载声明
+
+`src/components/PostLicense.astro`，挂在文末、系列卡之前：
+
+- 上半是作者行（头像、名字、一句 bio）与「关于作者 →」；下半是 `CC BY-NC-SA 4.0` 徽章（链到 creativecommons 的 deed 页）+ 一句「转载请注明作者与原文链接，不得商用，改作需同许可共享」+ 原文地址与发布 / 更新时间。
+- 原文地址用 `SITE.url` 拼，域名一换全站跟着换；没配域名时是 `example.com`，上线前记得改。
+- 只吃构建期数据，不额外请求。
 
 ### 公告
 
@@ -556,7 +606,7 @@ node scripts/version.mjs 1.0.0 --allow-release --commit --tag
 
 `src/components/NavBurger.astro`（触发钮）+ `src/components/MobileNav.astro`（面板与脚本）+ `src/styles/drawer.css`。
 
-- 断点：**< 1024px 用抽屉，≥ 1024px 用顶栏横排导航**。768 那档六个入口已经挤到贴边，所以断点放在 `lg`，不是 `md`。
+- 断点：**< 1024px 用抽屉，≥ 1024px 用顶栏横排导航**。顶栏现在七项（首页 / 分类 / 标签 / 系列 / 归档 / 收藏 / 友链），768 那档早就挤到贴边，所以断点放在 `lg`，不是 `md`。
 - 触发钮在顶栏**最左**：面板从左侧推出，按钮跟着放左边才不反直觉（Fluent 的移动端导航也是左上角汉堡）。两者拆成两个组件，脚本靠 `[data-nav-open]` 全局找按钮。
 - 面板里有全部导航项（当前页带实心卡选中态和 `aria-current`）与底部的「切换外观」。**分类不再平铺在「关于」下面**，而是「分类」这一项的子级：点右侧箭头展开（`grid-template-rows: 0fr → 1fr` 过渡，不写死高度），在分类相关页面上进来就默认展开；父项只有停在 `/categories/` 索引页时才是激活卡，进到具体分类时只高亮子项，避免两张实心卡叠在一起。
 - 视觉照后台侧栏抄，不是另设计一套：同一份 acrylic-strong（`blur(40px) saturate(1.4)` + 半透明底 + 噪点）、左上角同一束品牌光、列表 2px 间距 + `radiusLarge`、选中项是「实心卡片 + `shadow2` + 左侧 3px 品牌竖条」而不是品牌淡色块、遮罩是中性反色 26% + `blur(8px)`。改后台 `.nav` 的配方时，这里要跟着改，两边才不会被改出差异。
@@ -827,9 +877,10 @@ npm run admin
 | 分类 / 标签 | 五分类的引用数与字数分布、标签云、体检提示（摘要缺失、分类不在五类内等）；分类可「隐藏」——只从导航、分类菜单、首页分类带和总览撤下入口，文章、分类页与 RSS 不动 |
 | 媒体库 | 拖拽上传到 `public/media/{images,audio,video,files}`，搜索 + 类型筛选 + 分页，多选与全选删除；点开单个媒体可在抽屉里预览大图、复制路径、替换文件 |
 | 公告 | 首页顶部的公告条：标题、正文、配图、外链与按钮文字、开始/结束时间、是否置顶；四个状态计数（置顶中/待开始/已结束/不置顶），保存即重写 `/brand/announcements.json`，首页刷新就出现，到点自己下线，旧的留在归档 |
+| 友链 | 按顺序维护 `src/data/links.json`：站点名、地址、一句话、头像、RSS；行内删除（`confirmDialog`）、底部「加一条」与「保存全部」，写 `PUT /api/owner/links`，前台重新构建后生效 |
 | 节日 | 今天命中哪个节日、生效的色/图案/特效；三态（跟随日期 / 固定某个节日 / 全部关闭）+ 总开关 + 每个节日的单独开关，保存即重写 `/brand/festival.json`，前台刷新就换主题 |
 | 构建与发布 | 一键 `astro build`（实时日志）、看 git 变更摘要、写提交信息后提交、再推送 |
-| 设置 | 站点身份（站名/副标题/描述）、外观（预设色 + 自定义十六进制 + 取色器 + 色阶预览 + 深浅色切换，点色即预览、自动落盘，前台刷新就生效）、运行信息、数据文件、评论、账号、快捷键、数据都在哪；卡片按内容自然高度排成两列，不强行等高 |
+| 设置 | 站点身份（站名/副标题/描述）、外观（预设色 + 自定义十六进制 + 取色器 + 色阶预览 + 深浅色切换，点色即预览、自动落盘，前台刷新就生效）、评论通知（通道 / 触发点 / 失败记录 / `POST /api/owner/notify` 发测试）、运行信息、数据文件、评论、账号、快捷键、数据都在哪；卡片按内容自然高度排成两列，不强行等高 |
 
 删除评论、文章、媒体这类不可逆操作一律走 `dangerDialog`：红色标题、列出受影响的条目、**3 秒倒计时结束才允许点确认**，误触不会直接删掉东西。
 
@@ -868,7 +919,7 @@ Pirrorism_Blog/
 ├── data/                     评论、阅读量、收藏、公告等运行时数据（不入库）
 ├── admin/                    本地后台（不参与构建）
 │   ├── server.mjs            HTTP + 路由 + API + 静态资源
-│   ├── lib/                  env / auth / content / media / ops / stats / views / profile / theme / festivals / announcements / bookmarks / design / http
+│   ├── lib/                  env / auth / content / media / ops / stats / views / profile / theme / festivals / announcements / bookmarks / design / likes / notify / links / http
 │   └── ui/                   index.html + admin.css + admin.js（原生 ESM，无框架）
 ├── public/
 │   ├── brand/                站点标识（favicon 各尺寸 PNG + 白色标记）+ theme.json / festival.json / announcements.json（运行时，生成物）+ festival/（六张 Fluent Emoji 3D 图案）
@@ -880,6 +931,7 @@ Pirrorism_Blog/
     ├── data/site.json        站点身份数据源（站名 / 作者 / 联系方式 / 主题色 / 页面开关 / 隐藏分类）
     ├── data/festivals.json   节日开关（enabled / mode / fixed / overrides），后台「节日」页写这份
     ├── data/series.json      系列的中文名与一句话说明（frontmatter 里只写 slug）
+    ├── src/data/links.json       友链（站点名 / 地址 / 一句话 / 头像 / RSS），后台「友链」页写这份
     ├── config.ts             从 site.json 派生站点信息、导航、可见分类
     ├── content.config.ts     内容集合 schema
     ├── env.d.ts              自定义元素 + 环境变量类型
@@ -891,7 +943,9 @@ Pirrorism_Blog/
     │   ├── Header.astro / Footer.astro / ThemeToggle.astro / MobileNav.astro
     │   ├── AuthorCard.astro      顶栏头像 + 联系方式浮层
     │   ├── PostCard.astro / PostList.astro / PostNav.astro
-    │   ├── PostTools.astro       文章页的收藏 / 分享按钮
+    │   ├── PostTools.astro       文章页的点赞 / 收藏 / 分享按钮
+    │   ├── ReadingSettings.astro 右下角 Aa：字号 / 行距 / 衬线，存 localStorage
+    │   ├── PostLicense.astro     文末作者卡 + CC BY-NC-SA 4.0 转载声明
     │   ├── Lightbox.astro        图片灯箱（正文图与封面可点开）
     │   ├── Pagination.astro / TableOfContents.astro
     │   ├── CategoryMenu.astro   导航里的分类下拉窗
@@ -916,6 +970,7 @@ Pirrorism_Blog/
     │   ├── festival-marks.mjs 八种节日图案 SVG + festival-marks.d.mts
     │   ├── design.mjs        界面风格目录与 --design-* 契约（前后台、脚本共用）+ design.d.mts
     │   ├── design.ts         上面那层的 TS re-export（只为了让 `import type` 拿到类型）
+    │   ├── links.ts          友链：构建期读 src/data/links.json 并校验地址
     │   ├── seo.ts            JSON-LD 构建器（BlogPosting / BreadcrumbList / WebSite / Person / 封面图）
     │   ├── feed.ts           RSS 公共层：XML 转义、站内地址绝对化、正文渲染、rssDocument()
     │   ├── images.ts         组件用的 srcset 生成（读媒体清单）
@@ -931,6 +986,7 @@ Pirrorism_Blog/
     │   ├── categories/       分类总览 + 单分类
     │   ├── tags/             标签总览 + 单标签
     │   ├── series/           系列总览 + 单个系列（按 seriesOrder 串成阅读路径）
+    │   ├── links/index.astro 友链页（构建期读 src/data/links.json）
     │   ├── subscribe/index.astro 订阅说明页（全文 / 分类 / 评论共七个源）
     │   ├── offline.astro     离线页（service worker 回落目标，noindex）
     │   ├── bookmarks/index.astro 收藏页（列表对所有人可见，只有本人能改）

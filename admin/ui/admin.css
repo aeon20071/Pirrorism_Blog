@@ -4702,3 +4702,71 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ============================== 友链 ==============================
+ * 一列一组输入，字段短、条目少，不用抽屉；窄屏两列变一列。
+ */
+.lk-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.lk-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 2.6fr) minmax(0, 0.85fr)
+    minmax(0, 0.95fr) auto;
+  align-items: end;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: color-mix(in oklab, var(--colorNeutralBackground2) 62%, transparent);
+}
+
+.lk-row__del {
+  margin-bottom: 0.125rem;
+}
+
+.lk-row .field {
+  min-width: 0;
+}
+
+.lk-row .input {
+  font-size: 0.8125rem;
+}
+
+.lk-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.875rem;
+}
+
+.lk-foot .field__hint {
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .lk-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lk-row__desc {
+    grid-column: 1 / -1;
+  }
+  .lk-row__del {
+    justify-self: end;
+  }
+}
+
+/* 次级说明（评论通知卡里通道的细节）与获赞数 */
+.muted {
+  color: var(--colorNeutralForeground3);
+  font-size: 0.75rem;
+}
+
+.rank__sub--like {
+  color: color-mix(in oklab, #c50f1f 72%, var(--colorNeutralForeground3));
+  font-variant-numeric: tabular-nums;
+}

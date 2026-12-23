@@ -1,0 +1,161 @@
+---
+/**
+ * 阅读设置：字号 / 行距 / 字体。
+ *
+ * 挂在文章页右下角，和「返回顶部」同一列（它在上面那格）。
+ * 三个选项写进 localStorage（`pb-reading`），进下一篇文章照旧生效；
+ * 首屏前用内联脚本把值写回 <html data-read-*>，避免先按默认排版、再跳一下。
+ *
+ * 实现上不重写 prose.css 的尺寸表：字号靠 `.post-main` 的 zoom 整体缩放
+ * （标题、列表、表格的比例因此不会散），行距和字体只覆盖正文段落与标题。
+ * 关掉 JS 或清掉 localStorage，回到 17px / 1.76 / 无衬线这组本来定的值。
+ */
+---
+
+<div class="read-fab" data-read-fab>
+  <button
+    type="button"
+    class="read-fab__btn"
+    data-read-toggle
+    aria-expanded="false"
+    aria-controls="read-panel"
+    aria-label="阅读设置"
+    title="阅读设置"
+  >
+    <span aria-hidden="true">Aa</span>
+  </button>
+
+  <div class="read-panel" id="read-panel" data-read-panel hidden>
+    <div class="read-panel__head">
+      <h2 class="read-panel__title">阅读设置</h2>
+      <button type="button" class="read-panel__reset" data-read-reset>恢复默认</button>
+    </div>
+
+    <div class="read-group" role="group" aria-label="字号">
+      <span class="read-group__label">字号</span>
+      <div class="read-seg">
+        <button type="button" class="read-seg__btn" data-read-size="s">小</button>
+        <button type="button" class="read-seg__btn" data-read-size="m">标准</button>
+        <button type="button" class="read-seg__btn" data-read-size="l">大</button>
+      </div>
+    </div>
+
+    <div class="read-group" role="group" aria-label="行距">
+      <span class="read-group__label">行距</span>
+      <div class="read-seg">
+        <button type="button" class="read-seg__btn" data-read-leading="normal">标准</button>
+        <button type="button" class="read-seg__btn" data-read-leading="loose">宽松</button>
+      </div>
+    </div>
+
+    <div class="read-group" role="group" aria-label="字体">
+      <span class="read-group__label">字体</span>
+      <div class="read-seg">
+        <button type="button" class="read-seg__btn" data-read-serif="off">无衬线</button>
+        <button type="button" class="read-seg__btn" data-read-serif="on">衬线</button>
+      </div>
+    </div>
+
+    <p class="read-panel__foot">只影响这台浏览器，存在本地。</p>
+  </div>
+</div>
+
+<script>
+  const KEY = 'pb-reading';
+  type Prefs = { size: 's' | 'm' | 'l'; leading: 'normal' | 'loose'; serif: boolean };
+  const DEFAULT: Prefs = { size: 'm', leading: 'normal', serif: false };
+
+  const read = (): Prefs => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+      return {
+        size: ['s', 'm', 'l'].includes(raw.size) ? raw.size : DEFAULT.size,
+        leading: raw.leading === 'loose' ? 'loose' : 'normal',
+        serif: Boolean(raw.serif),
+      };
+    } catch {
+      return { ...DEFAULT };
+    }
+  };
+
+  // 只认面板里的按钮：<html> 上也有 data-read-* 三件套，不能用裸属性选择器
+  const btnSel = (key: string) => `.read-seg__btn[${key}]`;
+  const apply = (prefs: Prefs) => {
+    const root = document.documentElement;
+    root.dataset.readSize = prefs.size;
+    root.dataset.readLeading = prefs.leading;
+    root.dataset.readSerif = prefs.serif ? 'on' : 'off';
+    document.querySelectorAll<HTMLElement>(btnSel('data-read-size')).forEach((btn) => {
+      const on = btn.dataset.readSize === prefs.size;
+      btn.dataset.active = String(on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    document.querySelectorAll<HTMLElement>(btnSel('data-read-leading')).forEach((btn) => {
+      const on = btn.dataset.readLeading === prefs.leading;
+      btn.dataset.active = String(on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    document.querySelectorAll<HTMLElement>(btnSel('data-read-serif')).forEach((btn) => {
+      const on = (btn.dataset.readSerif === 'on') === prefs.serif;
+      btn.dataset.active = String(on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  };
+
+  const save = (prefs: Prefs) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(prefs));
+    } catch {
+      /* 隐私模式：这次能用，下次回到默认 */
+    }
+  };
+
+  const fab = document.querySelector<HTMLElement>('[data-read-fab]');
+  if (fab) {
+    const toggle = fab.querySelector<HTMLButtonElement>('[data-read-toggle]')!;
+    const panel = fab.querySelector<HTMLElement>('[data-read-panel]')!;
+    let prefs = read();
+    apply(prefs);
+
+    const setOpen = (open: boolean) => {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      // 面板从按钮上方展开：先放出来再标记，过渡才有起点
+      if (open) requestAnimationFrame(() => panel.classList.add('is-open'));
+      else panel.classList.remove('is-open');
+    };
+
+    toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setOpen(panel.hidden);
+    });
+
+    panel.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const size = target.closest<HTMLElement>('.read-seg__btn[data-read-size]')?.dataset.readSize;
+      const leading = target.closest<HTMLElement>('.read-seg__btn[data-read-leading]')?.dataset.readLeading;
+      const serif = target.closest<HTMLElement>('.read-seg__btn[data-read-serif]')?.dataset.readSerif;
+      if (size) prefs = { ...prefs, size: size as Prefs['size'] };
+      else if (leading) prefs = { ...prefs, leading: leading as Prefs['leading'] };
+      else if (serif) prefs = { ...prefs, serif: serif === 'on' };
+      else if (target.closest('[data-read-reset]')) prefs = { ...DEFAULT };
+      else return;
+      apply(prefs);
+      save(prefs);
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!fab.contains(event.target as Node)) setOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !panel.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    // 放大字号时面板可能顶出屏幕，滚动一下就收起来
+    window.addEventListener('scroll', () => setOpen(false), { passive: true });
+  }
+</script>

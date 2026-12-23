@@ -12,7 +12,7 @@
  * 触发钮在 NavBurger.astro，和面板同处左侧。
  */
 import { VISIBLE_CATEGORIES, NAV, SITE } from '@/config';
-import { categoryUrl, url } from '@/lib/url';
+import { asset, categoryUrl, url } from '@/lib/url';
 
 const pathname = Astro.url.pathname;
 const categoryHref = url('categories/');
@@ -33,6 +33,8 @@ const NAV_ICONS: Record<string, string> = {
   标签: 'M10.4 3.4H4.4a1 1 0 0 0-1 1v6l6.9 6.9a1 1 0 0 0 1.4 0l5.1-5.1a1 1 0 0 0 0-1.4Zm-3.5 4a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z',
   归档: 'M3.4 4.6h13.2v3.2H3.4zM4.6 7.8h10.8v7.2a1 1 0 0 1-1 1H5.6a1 1 0 0 1-1-1zM8.2 10.4h3.6',
   收藏: 'M6.2 3.4h7.6a1 1 0 0 1 1 1v12.2L10 13.4l-4.8 3.2V4.4a1 1 0 0 1 1-1Z',
+  系列: 'M4 5.2h4.6a1 1 0 0 1 1 1v3.4H4zM4 11h4.6v4.8H4zM11.4 5.2H16a1 1 0 0 1 1 1v10.6h-5.6z',
+  友链: 'M8.2 11.8a2.6 2.6 0 0 0 3.6 0l2-2a2.55 2.55 0 0 0-3.6-3.6l-1 1M11.8 8.2a2.6 2.6 0 0 0-3.6 0l-2 2a2.55 2.55 0 0 0 3.6 3.6l1-1',
   关于: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM10 9v4.4M10 6.6v.1',
 };
 ---
@@ -42,7 +44,9 @@ const NAV_ICONS: Record<string, string> = {
 
   <nav class="drawer__panel" aria-label="主导航（移动端）">
     <div class="drawer__head">
-      <span class="drawer__mark" aria-hidden="true"></span>
+      <span class="drawer__mark" aria-hidden="true">
+        <img src={asset('/brand/mark-white.png')} alt="" width="22" height="22" decoding="async" />
+      </span>
       <div class="drawer__brand">
         <p class="drawer__name">{SITE.title}</p>
         <p class="drawer__tagline">{SITE.tagline}</p>

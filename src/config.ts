@@ -58,8 +58,11 @@ export const NAV: NavItem[] = [
   { label: '首页', href: url('') },
   { label: '分类', href: url('categories/') },
   { label: '标签', href: url('tags/') },
+  /* 系列原先只挂在页脚，读者找不到入口 —— 2026-12 提到顶栏 */
+  { label: '系列', href: url('series/') },
   ...(PROFILE.pages.archive ? [{ label: '归档', href: url('archive/') }] : []),
   ...(PROFILE.pages.bookmarks ? [{ label: '收藏', href: url('bookmarks/') }] : []),
+  { label: '友链', href: url('links/') },
   /* 「关于」不再进顶栏：头像浮层底部的「关于我」是唯一入口，省得两处重复 */
 ];
 

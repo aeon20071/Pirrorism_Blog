@@ -53,6 +53,7 @@ export const GET: APIRoute = async ({ site }) => {
   push(url('tags/'), day(now), '0.6');
   push(url('series/'), day(now), '0.7');
   push(url('subscribe/'), day(now), '0.5');
+  push(url('links/'), day(now), '0.4');
   if (PROFILE.pages.archive) push(url('archive/'), day(now), '0.6');
   if (PROFILE.pages.bookmarks) push(url('bookmarks/'), day(now), '0.5');
   push(url('about/'), day(now), '0.5');

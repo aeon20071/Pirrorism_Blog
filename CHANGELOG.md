@@ -2,6 +2,35 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.13.0] - 2026-12-23
+
+上一版把功能做齐了，但入口没露、社交闭环缺两环。这一版是**把已经做好的东西摆到台面上，并补齐「读的人能回应、作者能知道」**：系列进顶栏、点赞、评论通知、收藏变书单、搜索能按标签筛、友链页、阅读设置、文末转载声明。
+
+### 新增
+
+- **顶栏入口补齐**：导航从五项变七项（首页 / 分类 / 标签 / 系列 / 归档 / 收藏 / 友链），移动端抽屉同步加「系列」（格子）与「友链」（链条）两个图标，页脚加「友链」。上一版系列页只挂在页脚，等于藏起来了。
+- **文章点赞**：`admin/lib/likes.mjs` + `GET|POST /api/likes`，存 `data/likes.json`（`total` / `days` / `ips`）。IP 的 `sha256` 前 16 位去重（每篇最多 2000 条），浏览器再记 `pb-liked:<slug>`；重复点只回数字、`counted: false`。日粒度留 400 天。按钮进 `PostTools`，已赞是品牌红（深色换浅一档），320ms 缩放反馈，`aria-pressed` 跟着走；后台数据页排行补「N 赞」。
+- **评论通知**：`admin/lib/notify.mjs`，Telegram Bot 或任意 Webhook（`plain` / `feishu` / `dingtalk` / `wecom` / `bark` / `serverchan` 六种格式）。触发点是新评论、新回复、新举报、进待审核；`void notify()` 不阻塞提交，6 秒超时，失败只追加 `data/notify.log`（256KB 轮转）。后台设置页新增「评论通知」卡（通道 / 触发点 / 失败记录 / `.env` 提示 / 发测试），`GET /api/owner/notify` 只报配置状态不回 token。
+- **收藏书单**：`data/bookmarks.json` 增 `collections: [{ id, title, lead }]`，每条收藏带 `collection`。`/bookmarks/` 按书单分组（标题 + 导语 + 篇数），没归属的落进末尾虚线「未分组」（该组空着就不渲染）。本人每行多一个书单下拉（选完即生效）与「管理书单」弹层（改标题/导语/id、增删、保存）；删书单不删收藏，只回到未分组。访客看同样的分组，没有操作按钮。
+- **搜索补标签与最近**：构建期把 `tags` 与 `url` 塞进 `data-pool`，标签 chip 取前 8 个高频（虚线描边，与实线分类 chip 区分），分类 × 标签可叠加；`localStorage.pb-recent-search` 记最近 5 条，空态给 chip 与「清除」；真搜不到时用 `/api/heat` 挑三篇热门顶上，接口不通退回最近发布。
+- **`/links/` 友链页**：`src/data/links.json` + `src/lib/links.ts`（构建期读 + 只认 http(s)）。卡片是头像或首字色块、站点名与外链箭头、一句话、`hostname`，有 `rss` 才显示「有订阅源」；底部「关于这里放什么」与交换友链的邮箱。首批六条都是真在看的站（Fluent 2、Astro、Tailwind、Pagefind、MDN、少数派）。后台新增「友链」页，行内五个输入框 + 删除（`confirmDialog`）+ 保存全部（`PUT /api/owner/links`）。数据放 `src/data/` 而不是被忽略的根 `data/`：这一页是构建期渲染的，放根 `data/` 换台机器构建出来就是空页。
+- **阅读设置**：`ReadingSettings.astro`，右下角「Aa」（在回到顶部上面一格）。字号 小/标准/大、行距 标准/宽松、字体 无衬线/衬线；存 `pb-reading`，`<html data-read-*>` 承载，`BaseLayout` 的 `is:inline` 脚本首屏前回填，不闪。字号用 `zoom`（0.94/1/1.08）而不是改 `font-size` —— 正文里混着图、代码、表格，改字号会一起乱。
+- **版权与转载声明**：`PostLicense.astro` 挂在文末、系列卡之前 —— 作者行 + 「关于作者 →」、`CC BY-NC-SA 4.0` 徽章（链 deed 页）、一句转载规矩、原文地址与发布/更新时间。
+
+### 变更
+
+- 文章页工具条从「收藏 / 分享」两个变三个（点赞、收藏、分享）。
+- `.bookmarks__groups` 改成 `grid-template-columns: minmax(0, 1fr)` 并给 `.bm-group` 加 `min-width: 0`：标题 `nowrap` 时单列 grid 会被 min-content 撑宽，手机上整页横向溢出。
+- 窄屏书单标题改成两行 `line-clamp`，比省略号有用；≤640px 搜索的 chips 收成一行横滑（隐藏滚动条与「标签」分隔字），三行 chips 会把结果区挤到只剩两条；触摸设备不再显示键位提示。
+- 移动端抽屉的品牌标识换成顶栏那张 `mark-white.png`（原来是一条 `clip-path` 手画的近似字形，放大看像「F」，和顶栏不是同一个东西）。
+- 后台友链行重排列宽（一句话 2.6fr），120 字的说明不再被压成一截；补 `.muted` 与 `.rank__sub--like` 两条遗漏的样式。
+- `sitemap.xml` 补 `/links/`；README 新增「友链」「点赞」「阅读设置」「版权与转载声明」「评论通知」五节，扩写「搜索」「收藏与分享」，后台页面表补「友链」与通知卡，目录结构补新增文件。
+
+### 修复
+
+- **阅读设置只有字号生效**：`<html>` 上也挂着 `data-read-size/-leading/-serif`，按钮用裸属性选择器时 `closest()` 会一路匹配到 `<html>`，三组按钮全走「改字号」分支，行距和字体点了没反应。选择器收紧到 `.read-seg__btn[data-read-*]`，`apply()` 的遍历同步收窄。
+- 书单页窄屏横向溢出（见上），顺带修好组导语被裁掉。
+
 ## [0.12.0] - 2026-12-23
 
 P0 解决了「能不能被找到、被转发、被订阅」，这一版往下走一层：**让人愿意按顺序读，且读得下去** —— 系列成组、正文有图注和外链标记、搜索引擎能用键盘、断网也能翻、七个订阅源摊在明面上。

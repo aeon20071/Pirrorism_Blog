@@ -32,6 +32,23 @@ const { slug, title, category, date, minutes } = Astro.props;
 <div class="post-tools" data-post-tools data-api={COMMENTS.api}>
   <button
     type="button"
+    class="post-tool post-tool--like"
+    data-like
+    data-slug={slug}
+    aria-pressed="false"
+    aria-label="给这篇文章点赞"
+  >
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path
+        d="M10 16.4 4.6 11a3.4 3.4 0 0 1 4.8-4.8l.6.6.6-.6A3.4 3.4 0 0 1 15.4 11L10 16.4Z"
+        stroke-linejoin="round"></path>
+    </svg>
+    <span data-like-label>赞</span>
+    <span class="post-tool__count" data-like-count hidden>0</span>
+  </button>
+
+  <button
+    type="button"
     class="post-tool"
     data-bookmark
     data-slug={slug}
@@ -294,6 +311,92 @@ const { slug, title, category, date, minutes } = Astro.props;
 
     paint();
     void detect();
+
+    /* ---------- 点赞 ----------
+     * 两层去重：服务端按 IP 哈希（清缓存再点也加不上去），
+     * 客户端按 localStorage（按钮停在按下的样子，不用等接口回来）。
+     * 不给「取消赞」—— 赞是一次性的态度，不是开关。
+     */
+    const likeBtn = tools.querySelector<HTMLButtonElement>('[data-like]');
+    const likeLabel = likeBtn?.querySelector<HTMLElement>('[data-like-label]');
+    const likeCount = likeBtn?.querySelector<HTMLElement>('[data-like-count]');
+    const likeKey = `pb-liked:${id}`;
+    const paintLike = (count: number, liked: boolean) => {
+      if (!likeBtn) return;
+      likeBtn.classList.toggle('is-on', liked);
+      likeBtn.setAttribute('aria-pressed', String(liked));
+      likeBtn.setAttribute('aria-label', liked ? '已经赞过这篇文章' : '给这篇文章点赞');
+      if (likeLabel) likeLabel.textContent = liked ? '已赞' : '赞';
+      if (likeCount) {
+        likeCount.hidden = !count;
+        likeCount.textContent = String(count);
+      }
+    };
+
+    if (likeBtn) {
+      let liked = false;
+      try {
+        liked = localStorage.getItem(likeKey) === '1';
+      } catch {
+        liked = false;
+      }
+      paintLike(0, liked);
+
+      // 进页面先问一次现有数字；拿不到就保持 0（不显示），不猜
+      fetch(`${api}/api/likes`, { credentials: 'omit' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data?.posts) return;
+          paintLike(Number(data.posts[id] || 0), liked);
+        })
+        .catch(() => {
+          /* 统计服务没起，按钮照样能点 */
+        });
+
+      likeBtn.addEventListener('click', async () => {
+        if (liked) {
+          if (likeLabel) {
+            likeLabel.textContent = '赞过了';
+            window.setTimeout(() => paintLike(Number(likeCount?.textContent || 0), true), 1400);
+          }
+          return;
+        }
+        likeBtn.disabled = true;
+        try {
+          const res = await fetch(`${api}/api/likes`, {
+            method: 'POST',
+            headers: { 'content-type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify({ slug: id }),
+          });
+          if (!res.ok) throw new Error(String(res.status));
+          const data = await res.json();
+          liked = true;
+          try {
+            localStorage.setItem(likeKey, '1');
+          } catch {
+            /* 隐私模式下写不进去，下一次再点服务端也会拦住 */
+          }
+          paintLike(Number(data.likes || 0), true);
+          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            likeBtn.animate(
+              [
+                { transform: 'scale(1)' },
+                { transform: 'scale(1.14)' },
+                { transform: 'scale(1)' },
+              ],
+              { duration: 320, easing: 'cubic-bezier(0.33, 0, 0.67, 1)' },
+            );
+          }
+        } catch {
+          if (likeLabel) {
+            likeLabel.textContent = '没连上';
+            window.setTimeout(() => paintLike(Number(likeCount?.textContent || 0), false), 1500);
+          }
+        } finally {
+          likeBtn.disabled = false;
+        }
+      });
+    }
 
     mark.addEventListener('click', () => {
       if (mode === 'admin') void toggle();

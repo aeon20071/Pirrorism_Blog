@@ -135,21 +135,21 @@ html.is-drawer {
 
 .drawer__mark {
   position: relative;
+  display: grid;
+  place-items: center;
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--colorBrandBackground) 0%, #4f9be8 100%);
+  background: var(--colorBrandBackground);
   box-shadow: var(--shadow2);
 }
 
-.drawer__mark::after {
-  content: '';
-  position: absolute;
-  inset: 9px 8px;
-  background: #fff;
-  clip-path: polygon(0 0, 100% 0, 100% 18%, 40% 18%, 40% 42%, 88% 42%, 88% 60%, 40% 60%, 40% 100%, 0 100%);
-  opacity: 0.92;
+/* 和顶栏同一个标识文件，别再各画一版矢量近似 */
+.drawer__mark img {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .drawer__brand {

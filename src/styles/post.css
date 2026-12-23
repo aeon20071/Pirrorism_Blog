@@ -654,6 +654,39 @@
   fill-opacity: 0.16;
 }
 
+/* 点赞：数字单独一档小字，按下去是无底色的实心红 —— 它是态度，不跟品牌色抢 */
+.post-tool--like .post-tool__count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
+  opacity: 0.75;
+}
+
+.post-tool--like.is-on {
+  border-color: color-mix(in oklab, #c50f1f 46%, var(--colorNeutralStroke2));
+  background-color: color-mix(in oklab, #c50f1f 14%, transparent);
+  color: #c50f1f;
+}
+
+.post-tool--like.is-on svg {
+  fill: currentColor;
+  fill-opacity: 0.9;
+}
+
+@media (prefers-color-scheme: dark) {
+  .post-tool--like.is-on {
+    border-color: color-mix(in oklab, #ff99a4 42%, var(--colorNeutralStroke2));
+    background-color: color-mix(in oklab, #ff99a4 16%, transparent);
+    color: #ff99a4;
+  }
+}
+
+[data-theme='dark'] .post-tool--like.is-on {
+  border-color: color-mix(in oklab, #ff99a4 42%, var(--colorNeutralStroke2));
+  background-color: color-mix(in oklab, #ff99a4 16%, transparent);
+  color: #ff99a4;
+}
+
 @media (max-width: 640px) {
   .post-hero__foot {
     justify-content: flex-start;
@@ -665,6 +698,336 @@
   .post-tool {
     flex: 1;
     justify-content: center;
+  }
+}
+
+/* ---------- 阅读设置（右下角 Aa） ----------
+ * 与 .to-top 同一列：固定 1.25rem / 2rem 的右下角，Aa 在它上面一格。
+ * 面板往上展开（下面就是屏幕边缘），宽 17.5rem，Acrylic 材质。
+ */
+.read-fab {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + 2.75rem + 0.625rem);
+  z-index: 31;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .read-fab {
+    right: 2rem;
+    bottom: calc(2rem + 2.75rem + 0.625rem);
+  }
+}
+
+.read-fab__btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  box-shadow: var(--shadow8);
+  color: var(--colorNeutralForeground2);
+  font-family: var(--fontFamilyBase);
+  font-size: 0.9375rem;
+  font-weight: var(--fontWeightSemibold);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.read-fab__btn:hover {
+  background-color: var(--colorNeutralBackgroundAlpha);
+  color: var(--colorBrandForeground1);
+}
+
+.read-fab__btn[aria-expanded='true'] {
+  border-color: var(--colorBrandStroke2);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.read-panel {
+  width: 16.5rem;
+  padding: 0.875rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: var(--colorNeutralBackgroundAlpha2);
+  box-shadow: var(--shadow16);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+  opacity: 0;
+  transform: translateY(0.375rem) scale(0.98);
+  transform-origin: bottom right;
+  transition:
+    opacity var(--durationFast) var(--curveEasyEase),
+    transform var(--durationFast) var(--curveEasyEase);
+}
+
+.read-panel.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.read-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.read-panel__title {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-size: 0.8125rem;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.read-panel__reset {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--colorBrandForeground1);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+
+.read-panel__reset:hover {
+  text-decoration: underline;
+}
+
+.read-group + .read-group {
+  margin-top: 0.625rem;
+}
+
+.read-group__label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+}
+
+.read-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: color-mix(in oklab, var(--colorNeutralBackground3) 60%, transparent);
+}
+
+.read-seg__btn {
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  border-radius: var(--borderRadiusSmall);
+  background: none;
+  color: var(--colorNeutralForeground2);
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    box-shadow var(--durationFast) var(--curveEasyEase);
+}
+
+.read-seg__btn:hover {
+  background-color: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
+}
+
+.read-seg__btn[data-active='true'] {
+  background-color: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow2);
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.read-panel__foot {
+  margin: 0.625rem 0 0;
+  color: var(--colorNeutralForeground4);
+  font-size: 0.625rem;
+}
+
+/* ---------- 阅读设置作用到正文 ----------
+ * 字号用 zoom 整体缩放：标题 / 列表 / 表格 / 代码块的相对比例一起走，
+ * 不用把 prose.css 里的每一档 font-size 都改成变量。
+ */
+html[data-read-size='s'] .post-main {
+  zoom: 0.94;
+}
+
+html[data-read-size='l'] .post-main {
+  zoom: 1.08;
+}
+
+html[data-read-leading='loose'] .post-main :is(p, li, dd, blockquote, figcaption) {
+  line-height: 2.05;
+}
+
+html[data-read-serif='on'] .post-main :is(p, li, dd, blockquote, figcaption, h2, h3, h4) {
+  font-family: 'Georgia', 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  letter-spacing: 0.01em;
+}
+
+@media print {
+  .read-fab {
+    display: none;
+  }
+}
+
+/* ---------- 文末版权与转载 ---------- */
+
+.license {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem 1.5rem;
+  padding: 1.125rem 1.25rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background-color: color-mix(in oklab, var(--colorNeutralBackground2) 72%, transparent);
+}
+
+.license__who {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  grid-column: 1 / -1;
+  padding-bottom: 0.875rem;
+  border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStroke3);
+}
+
+.license__avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--borderRadiusCircular);
+  object-fit: cover;
+}
+
+.license__id {
+  min-width: 0;
+}
+
+.license__name {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  font-size: 0.9375rem;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.license__bio {
+  margin: 0.125rem 0 0;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+}
+
+.license__terms {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.license__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: fit-content;
+  padding: 0.1875rem 0.5rem 0.1875rem 0.1875rem;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusCircular);
+  color: var(--colorNeutralForeground2);
+  font-size: 0.6875rem;
+  text-decoration: none;
+  transition: border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.license__badge:hover {
+  border-color: var(--colorNeutralStroke1);
+}
+
+.license__badge-mark {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralForeground1);
+  color: var(--colorNeutralBackground1);
+  font-size: 0.5625rem;
+  font-weight: var(--fontWeightBold);
+  letter-spacing: 0;
+}
+
+.license__badge-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.license__text {
+  margin: 0;
+  color: var(--colorNeutralForeground2);
+  font-size: 0.8125rem;
+  line-height: 1.625rem;
+}
+
+.license__text strong {
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.license__meta {
+  margin: 0;
+  color: var(--colorNeutralForeground4);
+  font-size: 0.6875rem;
+  line-height: 1.375rem;
+  word-break: break-all;
+}
+
+.license__meta a {
+  color: var(--colorBrandForeground1);
+  text-decoration: none;
+}
+
+.license__meta a:hover {
+  text-decoration: underline;
+}
+
+.license__more {
+  align-self: end;
+  color: var(--colorBrandForeground1);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.license__more:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .license {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .license__more {
+    justify-self: start;
   }
 }
 

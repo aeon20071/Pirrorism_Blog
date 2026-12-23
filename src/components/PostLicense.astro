@@ -1,0 +1,69 @@
+---
+/**
+ * 文末的版权与转载声明。
+ *
+ * 和作者身份合成一张卡：左边头像 + 署名 + 一句话，右边 CC 徽章与「转载请先问」一行。
+ * 不写成一段灰色小字 —— 设计类长文被整段搬走时，这一块是唯一能证明出处的地方。
+ */
+import { SITE } from '@/config';
+import { asset, url } from '@/lib/url';
+
+interface Props {
+  title: string;
+  /** 原文地址（绝对路径即可，页面里再补 origin） */
+  path: string;
+  published: string;
+  updated?: string;
+}
+
+const { title, path, published, updated } = Astro.props;
+const origin = Astro.site ?? Astro.url;
+const canonical = new URL(path, origin).href;
+---
+
+<aside class="license" aria-label="版权与转载说明" data-reveal>
+  <div class="license__who">
+    <img
+      class="license__avatar"
+      src={asset(SITE.avatar)}
+      alt=""
+      width="44"
+      height="44"
+      loading="lazy"
+      decoding="async"
+    />
+    <div class="license__id">
+      <p class="license__name">{SITE.author}</p>
+      <p class="license__bio">{SITE.authorBio}</p>
+    </div>
+  </div>
+
+  <div class="license__terms">
+    <a
+      class="license__badge"
+      href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans"
+      target="_blank"
+      rel="noopener noreferrer license"
+    >
+      <span class="license__badge-mark" aria-hidden="true">CC</span>
+      <span class="license__badge-text">BY-NC-SA 4.0</span>
+    </a>
+    <p class="license__text">
+      本文《{title}》采用 CC BY-NC-SA 4.0 许可：<strong>转载请注明作者与原文链接</strong>，不得商用，改作需同许可共享。
+    </p>
+    <p class="license__meta">
+      原文 <a href={canonical} rel="bookmark">{canonical.replace(/^https?:\/\//, '')}</a>
+      <span aria-hidden="true">·</span> 发布于 {published}
+      {updated && (
+        <>
+          <span aria-hidden="true">·</span> 更新于 {updated}
+        </>
+      )}
+    </p>
+  </div>
+
+  <a class="license__more" href={url('about/')}>
+    关于作者
+    <span aria-hidden="true">→</span>
+  </a>
+</aside>

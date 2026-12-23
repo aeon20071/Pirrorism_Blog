@@ -1,0 +1,97 @@
+---
+/**
+ * 友链。
+ *
+ * 独立博客之间互相指路的地方，也是这一站唯一「不按文章组织」的页面。
+ *   - 数据在 src/data/links.json，后台「友链」页增删改；
+ *   - 卡片给头像、一句话、最近更新（有 RSS 才显示，取不到就不显示，不编时间）；
+ *   - 头像留空时用名字首字生成色块：不去抓外站 favicon，省一次第三方请求。
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHero from '@/components/PageHero.astro';
+import { SITE } from '@/config';
+import { links } from '@/lib/links';
+import { asset, url } from '@/lib/url';
+
+const items = links();
+/* 想交换友链的入口：有邮箱就直接写，没有就退到关于页 */
+const contact = SITE.links.mail ? `mailto:${SITE.links.mail}` : url('about/');
+const mailLabel = SITE.links.mail || '关于页';
+const letters = items.map((item) => item.name.trim().slice(0, 1).toUpperCase());
+---
+
+<BaseLayout
+  title="友链"
+  description="常去看的站点：设计系统、框架、工具与中文写作，逐个写清为什么值得看。"
+>
+  <div class="content-width page">
+    <PageHero
+      compact
+      eyebrow="Links"
+      title="友链"
+      lead="这一站从哪些地方学东西：设计规范、框架、检索工具和几份中文写作。每张卡片留一句话，说明它到底解决了什么问题。"
+    >
+      <ul class="hero__meta">
+        <li><strong>{items.length}</strong> 个站点</li>
+        <li><a href={contact}>想交换友链</a></li>
+      </ul>
+    </PageHero>
+
+    {
+      items.length > 0 ? (
+        <ul class="links-grid">
+          {items.map((item, index) => (
+            <li class="link-card" style={`--i:${Math.min(index, 8)}`} data-reveal>
+              <a class="link-card__hit" href={item.url} target="_blank" rel="noopener noreferrer">
+                {item.avatar ? (
+                  <img
+                    class="link-card__avatar"
+                    src={item.avatar.startsWith('/') ? asset(item.avatar) : item.avatar}
+                    alt=""
+                    width="48"
+                    height="48"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <span class="link-card__avatar link-card__avatar--letter" aria-hidden="true">
+                    {letters[index]}
+                  </span>
+                )}
+                <span class="link-card__body">
+                  <span class="link-card__head">
+                    <strong class="link-card__name">{item.name}</strong>
+                    <span class="link-card__arrow" aria-hidden="true">
+                      ↗
+                    </span>
+                  </span>
+                  <span class="link-card__desc">{item.desc}</span>
+                  <span class="link-card__host">
+                    {new URL(item.url).hostname.replace(/^www\./, '')}
+                    {item.rss && <span class="link-card__rss">有订阅源</span>}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="links-empty">
+          <strong>还没有友链</strong>
+          <p>想交换的话，写信给 <a href={contact}>{mailLabel}</a>，附上站点地址和一句介绍。</p>
+        </div>
+      )
+    }
+
+    <section class="links-note" data-reveal>
+      <h2 class="links-note__title">关于这里放什么</h2>
+      <p>
+        只放我自己真的会点开的站点 —— 设计规范、框架文档、检索工具，以及几份中文长文写得好的地方。不做互刷流量的链接墙，也不接受纯 SEO 站。
+      </p>
+      <p>
+        交换原则：站点有持续更新的原创内容、能正常访问、没有弹窗广告。把地址和一句介绍发到
+        <a href={contact}>这里</a>，合适的话我会加上。
+      </p>
+    </section>
+  </div>
+</BaseLayout>

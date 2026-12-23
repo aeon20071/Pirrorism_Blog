@@ -42,6 +42,10 @@ import {
 } from './lib/media.mjs';
 import { profilePath, readProfile, saveProfile } from './lib/profile.mjs';
 import { clearBookmarks, listBookmarks, setBookmark } from './lib/bookmarks.mjs';
+import { listCollections, saveCollections, setBookmarkCollection } from './lib/bookmarks.mjs';
+import { addLike, likeCounts } from './lib/likes.mjs';
+import { readLinks, saveLinks } from './lib/links.mjs';
+import { notify, notifyStatus, notifyTest } from './lib/notify.mjs';
 import { themeCss, writeThemeRuntime } from './lib/theme.mjs';
 import { designOverview, saveDesign } from './lib/design.mjs';
 import { festivalOverview, saveFestivalConfig } from './lib/festivals.mjs';
@@ -202,6 +206,7 @@ async function handleApi(req, res, path, method, url) {
     path === '/api/comments' ||
     path === '/api/comments/challenge' ||
     path === '/api/views' ||
+    path === '/api/likes' ||
     path === '/api/heat' ||
     /^\/api\/comments\/[\w-]{1,32}\/(like|report)$/.test(path)
   ) {
@@ -373,8 +378,10 @@ async function handleApi(req, res, path, method, url) {
     const report = viewsReport({ days: 30, range });
     const titles = new Map(listPosts({ includeDraft: true }).map((p) => [`/posts/${p.slug}`, p]));
     const comments = countsByPost();
+    const likes = likeCounts();
     return ok(res, {
       ...report,
+      totals: { ...report.totals, likes: Object.values(likes).reduce((n, v) => n + v, 0) },
       posts: report.posts.map((p) => {
         const meta = titles.get(p.slug);
         return {
@@ -383,6 +390,7 @@ async function handleApi(req, res, path, method, url) {
           category: meta?.category || '',
           draft: Boolean(meta?.draft),
           comments: comments.get(p.slug) || 0,
+          likes: likes[p.slug] || 0,
         };
       }),
     });
@@ -390,6 +398,28 @@ async function handleApi(req, res, path, method, url) {
 
   if (path === '/api/taxonomy' && method === 'GET') {
     return ok(res, { taxonomy: taxonomy(), hiddenCategories: readProfile().hiddenCategories });
+  }
+
+  // 友链：前台 /links/ 构建时读 data/links.json，后台整份覆盖写
+  if (path === '/api/owner/links') {
+    if (method === 'GET') return ok(res, { items: readLinks().items });
+    if (method === 'PUT' || method === 'POST') {
+      const payload = await readJson(req, 64 * 1024);
+      const saved = await saveLinks(payload.items);
+      return ok(res, saved);
+    }
+    return fail(res, 405, '方法不支持');
+  }
+
+  // 评论通知：状态只回「配了没」，测试按钮发一条真实消息
+  if (path === '/api/owner/notify') {
+    if (method === 'GET') return ok(res, notifyStatus());
+    if (method === 'POST') {
+      const result = await notifyTest();
+      if (!result.sent) return fail(res, 502, result.error || '没发出去，检查通道配置');
+      return ok(res, result);
+    }
+    return fail(res, 405, '方法不支持');
   }
 
   // 数据导出：把评论、阅读量、文章元信息打成一个 JSON 文件下载。
@@ -405,6 +435,9 @@ async function handleApi(req, res, path, method, url) {
       },
       posts: listPosts({ includeDraft: true }),
       views: readViews(),
+      likes: likeCounts(),
+      links: readLinks().items,
+      bookmarks: { items: listBookmarks(), collections: listCollections() },
       comments: readStore(),
       commentsConfig: getConfig(),
     };
@@ -693,6 +726,19 @@ async function publicComments(req, res, path, method, url) {
     return ok(res, result);
   }
 
+  // 文章点赞：同一 IP 对同一篇只算一次，前端还有一层 localStorage
+  if (path === '/api/likes') {
+    if (method === 'GET') return ok(res, { posts: likeCounts() });
+    if (method === 'POST') {
+      const payload = await readJson(req, 4 * 1024);
+      const profile = requestProfile(req);
+      const result = await addLike({ slug: payload.slug, ipHash: profile.ipHash });
+      if (!result) return fail(res, 400, '文章标识不对');
+      return ok(res, result);
+    }
+    return fail(res, 405, '方法不支持');
+  }
+
   // 首页排序用的汇总：每篇的阅读数与已通过评论数
   if (path === '/api/heat' && method === 'GET') {
     const views = viewCounts();
@@ -725,6 +771,18 @@ async function publicComments(req, res, path, method, url) {
     if (!gate.ok) return fail(res, 429, '举报太频繁了，先歇一会儿');
     const result = await reportComment(id, { ipHash: profile.ipHash, reason: payload.reason });
     if (!result) return fail(res, 404, '评论不存在');
+    // 举报是「你不开后台就永远不知道」的那类事，顺手推一条；没配通道就只落日志
+    if (!result.already) {
+      const target = findComment(id);
+      void notify({
+        kind: 'report',
+        title: target?.postTitle || target?.postSlug || '一篇文章',
+        name: target?.name || '匿名',
+        content: target?.content,
+        extra: `累计 ${result.reports} 次举报${result.status === 'pending' ? '，已自动转入待审核' : ''}`,
+        url: target?.postSlug,
+      });
+    }
     return ok(res, { ...result, accepted: true });
   }
 
@@ -777,6 +835,22 @@ async function publicComments(req, res, path, method, url) {
       ipHash: profile.ipHash,
       region,
       device: profile.device,
+    });
+
+    // 通知：新评论 / 新回复 / 进了待审核，三种都值得知道。
+    // 不 await —— 通知慢不该让访客多等，失败也只落日志。
+    void notify({
+      kind: parentId ? 'reply' : 'comment',
+      title: saved.postTitle || saved.postSlug,
+      name: saved.name,
+      content: saved.content,
+      extra:
+        saved.status === 'pending'
+          ? '状态：待审核（后台通过后才会显示）'
+          : saved.status === 'spam'
+            ? '状态：被判为垃圾，已收进后台待处理'
+            : '状态：已直接发布',
+      url: saved.postSlug,
     });
 
     return ok(res, {
@@ -848,7 +922,11 @@ async function publicBookmarks(req, res, path, method) {
   if (method === 'GET') {
     // 收藏页对所有人开放：任何人进来都能看到博主收了哪些文章。
     // admin 只用来告诉页面「你是不是本人」——决定要不要显示取消 / 清空按钮。
-    return ok(res, { admin: Boolean(session), items: listBookmarks() });
+    return ok(res, {
+      admin: Boolean(session),
+      items: listBookmarks(),
+      collections: listCollections(),
+    });
   }
 
   if (method !== 'POST') return fail(res, 405, '方法不支持');
@@ -858,10 +936,23 @@ async function publicBookmarks(req, res, path, method) {
   if (origin && !LOOPBACK_ORIGIN.test(origin)) return fail(res, 403, '来源不可信');
   if (!session) return fail(res, 401, '只有作者本人能改收藏夹');
 
-  const payload = await readJson(req, 8 * 1024);
+  const payload = await readJson(req, 32 * 1024);
   if (payload.clear) {
     await clearBookmarks();
-    return ok(res, { admin: true, cleared: true, items: [] });
+    return ok(res, { admin: true, cleared: true, items: [], collections: listCollections() });
+  }
+
+  // 管理书单：整份覆盖写（标题 + 导语 + 顺序）
+  if (Array.isArray(payload.collections)) {
+    const saved = await saveCollections(payload.collections);
+    return ok(res, { admin: true, ...saved });
+  }
+
+  // 给某一篇换书单
+  if (payload.action === 'collection') {
+    const result = await setBookmarkCollection(String(payload.slug || ''), payload.collection);
+    if (result.error) return fail(res, 400, result.error);
+    return ok(res, { admin: true, ...result });
   }
 
   const result = await setBookmark(payload, payload.on === undefined ? true : Boolean(payload.on));

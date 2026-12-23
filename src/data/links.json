@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "name": "Fluent 2 Design System",
+      "url": "https://fluent2.microsoft.design/",
+      "desc": "整个站点的设计依据：色阶、圆角、层级、动效曲线都从这里抄。",
+      "avatar": "",
+      "rss": "",
+      "since": ""
+    },
+    {
+      "name": "Astro",
+      "url": "https://astro.build/",
+      "desc": "把博客编译成一堆静态 HTML 的框架，也是这个站唯一的前端依赖。",
+      "avatar": "",
+      "rss": "https://astro.build/rss.xml",
+      "since": ""
+    },
+    {
+      "name": "Tailwind CSS",
+      "url": "https://tailwindcss.com/",
+      "desc": "语义 token 之外的那点间距和布局，交给它。",
+      "avatar": "",
+      "rss": "",
+      "since": ""
+    },
+    {
+      "name": "Pagefind",
+      "url": "https://pagefind.app/",
+      "desc": "构建期生成索引的静态搜索，搜索弹窗里那套中文分词就是它。",
+      "avatar": "",
+      "rss": "",
+      "since": ""
+    },
+    {
+      "name": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/zh-CN/",
+      "desc": "写 canvas 天气特效时翻得最多的地方，比任何教程都准。",
+      "avatar": "",
+      "rss": "",
+      "since": ""
+    },
+    {
+      "name": "少数派",
+      "url": "https://sspai.com/",
+      "desc": "中文数码与效率写作里排版最讲究的一档，长文结构值得学。",
+      "avatar": "",
+      "rss": "https://sspai.com/feed",
+      "since": ""
+    }
+  ]
+}

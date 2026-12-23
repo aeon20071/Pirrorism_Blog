@@ -121,6 +121,22 @@ const designId = design.id;
     {prevPath && <link rel="prev" href={abs(prevPath)} />}
     {nextPath && <link rel="next" href={abs(nextPath)} />}
 
+    {/*
+      阅读设置的早期应用：文章页右下角那个 Aa 按钮改的是 <html data-read-*>，
+      这里在样式表之前先把存过的值写上，避免「先按默认字号排一遍、再跳一下」。
+    */}
+    <script is:inline>
+      (function () {
+        try {
+          var prefs = JSON.parse(localStorage.getItem('pb-reading') || '{}');
+          var root = document.documentElement;
+          root.dataset.readSize = ['s', 'm', 'l'].indexOf(prefs.size) >= 0 ? prefs.size : 'm';
+          root.dataset.readLeading = prefs.leading === 'loose' ? 'loose' : 'normal';
+          root.dataset.readSerif = prefs.serif ? 'on' : 'off';
+        } catch (err) {}
+      })();
+    </script>
+
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:type" content={type} />
     <meta property="og:locale" content="zh_CN" />
