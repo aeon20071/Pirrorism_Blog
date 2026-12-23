@@ -2,6 +2,33 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.14.0] - 2026-12-23
+
+上一版补齐了「读者能回应、作者能知道」，这一版回头看**写作者这一侧**：文章改坏了能不能退回去、发出去有没有死链、草稿能不能先给人看排版、图片是不是白白胖着、到点的稿子还要不要我记着手点。顺手修了两个挡路的界面缺陷。
+
+### 新增
+
+- **修订历史与回滚**：`admin/lib/history.mjs`，`GET /api/posts/:slug/history`（`git log --follow`，给 hash/short/日期/作者/标题）、`GET /api/posts/:slug/history/:sha`（先用 `git cat-file -e` 与 `git log -1 sha -- 文件` 双重校验这一版确实改过这篇，再取 `git show sha:文件` 与 `--unified=3` 的 diff）、`POST /api/posts/:slug/restore`（先把当前文件备份到 `data/restore-backup/`，再 tmp+rename 原子写回，**不自动提交**）。编辑器工具栏「修订历史」抽屉：左列提交、右列 diff（`+++`/`---`/`@@`/`+`/`-` 分别上色、不折行横向滚），恢复走 `dangerDialog`。
+- **内容体检**：`admin/lib/health.mjs` + `GET /api/health?refresh=1`，扫全站出九类问题 —— 死链、封面丢失、图片缺替代文本（Markdown 空 alt 与 `<img>` 缺 alt 都算）、摘要过长（>120 字）、缺摘要、标题重复（去空格标点后比对）、孤岛文章、日期在未来却已发布、frontmatter 损坏；给分数（按篇数归一的加权扣分），后台新增「内容体检」页：评分环、三档严重度计数（可点筛选）、code chips、问题清单每行直接跳去改。
+- **草稿预览链接**：`admin/lib/preview.mjs`，`GET|POST /api/previews`、`DELETE /api/previews/:token`、公开的 `GET /preview/:token`。令牌 9 字节随机串当凭据，正文存 `data/previews/<token>.html`，默认 72 小时（可选 24/168），过期返 410、不存在 404，响应带 `noindex` 与严格 CSP。编辑器「预览链接」抽屉取的是**编辑器里当前内容**（含未保存改动），不是磁盘上的旧版。
+- **媒体处理管线**：`admin/lib/image-pipeline.mjs` + `POST /api/media/optimize`，`sharp` 按质量与 640/960/1440 三档宽度生成 webp，只往小了做（比原图还宽的档跳过），可选原地重编码覆盖（jpeg 用 mozjpeg、png 用 compressionLevel 9）。媒体库批量栏与预览抽屉各有一个入口，结果行显示 before → after 与 −N%。
+- **定时构建**：`admin/lib/scheduler.mjs` + `GET|PUT|POST /api/scheduler`、`POST /api/scheduler/run`。语义是 `draft: true` + 新字段 `scheduled: true` + 发布日期 ≤ 今天 → 转正式并跑构建；后台 60 秒一跳、启动 8 秒首探，状态存 `data/scheduler.json`。设置页新增「定时构建」卡（开关、时间、下一次/上次/到点清单、最近 3 条日志、保存、「现在检查一次」）。
+- **`scheduled` 字段**：`content.config.ts` 加 `scheduled: z.boolean().default(false)`，站点本身不读它，只给后台判断「这篇是计划好的，不是残篇」。为什么不做成「所有草稿到点都发」—— 草稿里常年躺着没写完的东西，日期多是随手填的，那样等于把垃圾桶倒在首页上。
+- **`ADMIN_LAN=1`**：可选环境变量，开了后台改听 `0.0.0.0` 并把预览链接换成局域网 IP，方便把草稿发给同网段的人看；默认仍只听 `127.0.0.1`。
+
+### 修复
+
+- **「管理书单」弹窗关不掉**：`<form method="dialog">` 的提交被拦下来自己 POST，`×` 是 `type="button"` 又没绑监听，点遮罩也没人管 —— 于是只有 Esc 能关。补 `closeManage()` 并绑到 `×`、给 dialog 加「点到遮罩（`event.target === dialog`）就关」。
+- **文章页两个浮动钮叠在一起**：「Aa」与「跳评论」几乎同坐标。改成右下角自下而上三格（返回顶部 → Aa → 跳评论），并在阅读设置面板打开时让评论钮淡出（面板从 Aa 往上展开，会正好盖住它）。
+- 体检页的评语从「没有死链了…」改成按错误/提醒/建议分级说话；修订历史的 diff 改成不折行（折了看不出缩进与长度）；预览链接的结果从被截断的输入框改成整条可见、可整选的文本框；媒体优化抽屉里长文件名用省略号压回一行（完整名在 `title` 里）。
+
+### 变更
+
+- 后台导航新增「内容体检」（放在「节日」与「构建与发布」之间）；编辑器草稿开关下面补一句规则说明与「到点自动发布」开关。
+- `admin/lib/media.mjs` 的 `resolveMediaPath` 改为导出，供图片管线复用同一套路径校验。
+- `admin.css` 追加约 500 行（体检 / 历史 / 预览 / 优化 / 定时构建 / 宽抽屉）。
+- README 后台页面表补三行与「五个后台工具怎么用」一节，`.env.example` 补 `ADMIN_LAN`。
+
 ## [0.13.0] - 2026-12-23
 
 上一版把功能做齐了，但入口没露、社交闭环缺两环。这一版是**把已经做好的东西摆到台面上，并补齐「读的人能回应、作者能知道」**：系列进顶栏、点赞、评论通知、收藏变书单、搜索能按标签筛、友链页、阅读设置、文末转载声明。

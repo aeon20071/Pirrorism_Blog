@@ -90,7 +90,7 @@ export async function deleteMedia(publicPath) {
 }
 
 /** 把公开路径解析成磁盘路径，顺带挡住 ../ 这类越界 */
-function resolveMediaPath(publicPath) {
+export function resolveMediaPath(publicPath) {
   const rel = String(publicPath || '')
     .replace(/\\/g, '/')
     .replace(/^\/+/, '')

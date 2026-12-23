@@ -89,6 +89,7 @@ export function listPosts({ includeDraft = true } = {}) {
       pubDate: iso(data.pubDate),
       updatedDate: iso(data.updatedDate),
       draft: data.draft === true,
+      scheduled: data.scheduled === true,
       toc: data.toc !== false,
       attachments: Array.isArray(data.attachments) ? data.attachments.length : 0,
       words: words.total,
@@ -119,6 +120,7 @@ export function readPost(slug) {
       pubDate: iso(data.pubDate),
       updatedDate: iso(data.updatedDate),
       draft: data.draft === true,
+      scheduled: data.scheduled === true,
       toc: data.toc !== false,
       attachments: Array.isArray(data.attachments) ? data.attachments : [],
     },
@@ -162,6 +164,8 @@ export function serialize(fm, body) {
   // 默认值不写：draft 默认 false、toc 默认 true、attachments 默认空。
   // 写了会让每篇老文章第一次保存时凭空多出三行，diff 没法看。
   if (fm.draft === true) lines.push('draft: true');
+  /* scheduled 只在勾了「到点自动发布」时出现：留草稿 + 日期到点就自动转正 */
+  if (fm.scheduled === true) lines.push('scheduled: true');
   if (fm.toc === false) lines.push('toc: false');
   const atts = Array.isArray(fm.attachments) ? fm.attachments : [];
   if (atts.length) {

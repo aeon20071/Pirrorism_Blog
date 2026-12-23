@@ -988,9 +988,10 @@
 /* ───────────── 右下角浮动按钮 ───────────── */
 .post-fab {
   position: fixed;
-  /* 让开 .to-top（2.75rem 高、right/bottom 1.25rem），两者叠在右下角一列里 */
+  /* 右下角一列，自下而上：返回顶部 → 阅读设置（Aa）→ 这篇。三者各占 2.75rem，
+     间距 0.875rem；这里要让开下面那两个，而不是和 Aa 挤在同一个坐标上 */
   right: 1.25rem;
-  bottom: 4.75rem;
+  bottom: calc(1.25rem + 2.75rem + 0.625rem + 2.75rem + 0.875rem);
   z-index: 30;
   display: grid;
   place-items: center;
@@ -1024,8 +1025,15 @@
 @media (min-width: 768px) {
   .post-fab {
     right: 2rem;
-    bottom: 5.5rem;
+    bottom: calc(2rem + 2.75rem + 0.625rem + 2.75rem + 0.875rem);
   }
+}
+
+/* 阅读设置面板从 Aa 往上展开，正好盖住这一格：面板开着时先让它淡出，
+   免得一块玻璃压在一个还能点的圆钮上 */
+html[data-read-open='1'] .post-fab {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .post-fab:hover {

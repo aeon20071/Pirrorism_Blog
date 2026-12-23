@@ -15,6 +15,7 @@
  */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { loadEnv, paths } from './lib/env.mjs';
@@ -46,6 +47,11 @@ import { listCollections, saveCollections, setBookmarkCollection } from './lib/b
 import { addLike, likeCounts } from './lib/likes.mjs';
 import { readLinks, saveLinks } from './lib/links.mjs';
 import { notify, notifyStatus, notifyTest } from './lib/notify.mjs';
+import { listHistory, readHistoryEntry, restoreHistoryEntry } from './lib/history.mjs';
+import { healthReport } from './lib/health.mjs';
+import { createPreview, listPreviews, prunePreviews, readPreview, revokePreview } from './lib/preview.mjs';
+import { optimizeImages } from './lib/image-pipeline.mjs';
+import { runScheduler, saveScheduler, schedulerStatus, startScheduler, stopScheduler } from './lib/scheduler.mjs';
 import { themeCss, writeThemeRuntime } from './lib/theme.mjs';
 import { designOverview, saveDesign } from './lib/design.mjs';
 import { festivalOverview, saveFestivalConfig } from './lib/festivals.mjs';
@@ -98,7 +104,12 @@ import { fail, json, ok, parseMultipart, readBody, readJson } from './lib/http.m
 loadEnv();
 
 const PORT = Number(process.env.ADMIN_PORT || 4322);
-const HOST = '127.0.0.1';
+/**
+ * 默认只听本机。`ADMIN_LAN=1` 时改听 0.0.0.0，为的是把草稿预览链接发给同网段的人看 ——
+ * 这时整个后台（含登录页）也一起暴露在局域网里，所以只在你需要发预览的那段时间开。
+ */
+const LAN = process.env.ADMIN_LAN === '1';
+const HOST = LAN ? '0.0.0.0' : '127.0.0.1';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -146,6 +157,11 @@ const server = createServer(async (req, res) => {
 
   try {
     if (path.startsWith('/api/')) return await handleApi(req, res, path, method, url);
+
+    // 草稿预览：链接本身就是凭据，不要求登录（要发给别人看的东西）
+    if (path.startsWith('/preview/')) {
+      return await servePreview(res, path.slice('/preview/'.length));
+    }
 
     // —— 静态资源 ——
     if (path === '/' || path === '/index.html') {
@@ -424,6 +440,104 @@ async function handleApi(req, res, path, method, url) {
 
   // 数据导出：把评论、阅读量、文章元信息打成一个 JSON 文件下载。
   // 只导出「运行时数据 + 元信息」，正文本身在 git 里，不必重复打包。
+  /* ------------------------------ 修订历史 ------------------------------ */
+
+  // 文章是 Markdown，版本表就是 git log；这里只做「列 / 看某一版 / 写回工作区」
+  const historyMatch = /^\/api\/posts\/([^/]+)\/history(?:\/([0-9a-f]{7,40}))?$/i.exec(path);
+  if (historyMatch && method === 'GET') {
+    const slug = decodeURIComponent(historyMatch[1]);
+    try {
+      if (historyMatch[2]) return ok(res, { entry: await readHistoryEntry(slug, historyMatch[2]) });
+      return ok(res, await listHistory(slug));
+    } catch (err) {
+      return fail(res, 404, err.message);
+    }
+  }
+
+  const restoreMatch = /^\/api\/posts\/([^/]+)\/restore$/.exec(path);
+  if (restoreMatch && method === 'POST') {
+    const slug = decodeURIComponent(restoreMatch[1]);
+    const payload = await readJson(req, 4 * 1024);
+    try {
+      const result = await restoreHistoryEntry(slug, String(payload.sha || ''));
+      return ok(res, result);
+    } catch (err) {
+      return fail(res, 400, err.message);
+    }
+  }
+
+  /* ------------------------------ 内容体检 ------------------------------ */
+
+  if (path === '/api/health' && method === 'GET') {
+    return ok(res, { health: healthReport() });
+  }
+
+  /* ------------------------------ 草稿预览链接 ------------------------------ */
+
+  if (path === '/api/previews') {
+    if (method === 'GET') return ok(res, { items: listPreviews(), lan: LAN, base: previewBase() });
+    if (method === 'POST') {
+      const payload = await readJson(req, 4 * 1024 * 1024);
+      try {
+        await prunePreviews();
+        const created = await createPreview(payload);
+        return ok(res, {
+          ...created,
+          url: `${previewBase()}/preview/${created.token}`,
+          lan: LAN,
+          items: listPreviews(),
+        });
+      } catch (err) {
+        return fail(res, 400, err.message);
+      }
+    }
+    return fail(res, 405, '方法不支持');
+  }
+
+  const previewMatch = /^\/api\/previews\/([\w-]{6,32})$/.exec(path);
+  if (previewMatch && method === 'DELETE') {
+    try {
+      return ok(res, { ...(await revokePreview(previewMatch[1])), items: listPreviews() });
+    } catch (err) {
+      return fail(res, 404, err.message);
+    }
+  }
+
+  /* ------------------------------ 媒体处理 ------------------------------ */
+
+  if (path === '/api/media/optimize' && method === 'POST') {
+    const payload = await readJson(req, 64 * 1024);
+    const targets = Array.isArray(payload.paths) ? payload.paths : [payload.path];
+    try {
+      const result = await optimizeImages({
+        targets,
+        quality: payload.quality,
+        widths: payload.widths,
+        replace: payload.replace,
+      });
+      return ok(res, { ...result, media: listMedia() });
+    } catch (err) {
+      return fail(res, 400, err.message);
+    }
+  }
+
+  /* ------------------------------ 定时构建 ------------------------------ */
+
+  if (path === '/api/scheduler') {
+    if (method === 'GET') return ok(res, schedulerStatus());
+    if (method === 'PUT' || method === 'POST') {
+      const payload = await readJson(req, 4 * 1024);
+      const config = await saveScheduler(payload);
+      return ok(res, { ...schedulerStatus(), config });
+    }
+    return fail(res, 405, '方法不支持');
+  }
+
+  if (path === '/api/scheduler/run' && method === 'POST') {
+    const result = await runScheduler({ force: true, reason: 'manual' });
+    return ok(res, { ...result, ...schedulerStatus() });
+  }
+
   if (path === '/api/admin/export' && method === 'GET') {
     const stamp = new Date().toISOString().slice(0, 10);
     const payload = {
@@ -1012,6 +1126,45 @@ function listRoute(res, url) {
   return ok(res, { posts, total: posts.length });
 }
 
+/* ------------------------------ 预览链接 ------------------------------ */
+
+/** 预览地址按「别人能不能打开」来给：只听本机就是 127.0.0.1，开了 ADMIN_LAN 就给网卡地址 */
+function previewBase() {
+  if (!LAN) return `http://127.0.0.1:${PORT}`;
+  for (const list of Object.values(networkInterfaces())) {
+    for (const net of list || []) {
+      if (net.family === 'IPv4' && !net.internal) return `http://${net.address}:${PORT}`;
+    }
+  }
+  return `http://127.0.0.1:${PORT}`;
+}
+
+async function servePreview(res, rawToken) {
+  const token = decodeURIComponent(rawToken.replace(/\/+$/, ''));
+  try {
+    const { html, meta } = await readPreview(token);
+    res.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+      // 预览页只允许自己内联样式与图片，别的脚本一律不执行
+      'content-security-policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src data:; media-src 'self'",
+      'referrer-policy': 'no-referrer',
+    });
+    return res.end(html);
+  } catch (err) {
+    const status = err.status || 404;
+    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+      <title>预览链接不可用</title>
+      <body style="font:14px/1.7 'Segoe UI',system-ui,sans-serif;color:#242424;display:grid;place-items:center;height:100vh;margin:0;background:#fafafa">
+      <div style="text-align:center;max-width:26rem;padding:2rem">
+        <p style="font-size:1.25rem;font-weight:600;margin:0 0 .5rem">${status === 410 ? '这个预览链接过期了' : '找不到这个预览'}</p>
+        <p style="color:#616161;margin:0">${err.message}</p>
+      </div></body></html>`);
+  }
+}
+
 /* ------------------------------ 启动 ------------------------------ */
 
 const bootstrap = await ensureCredentials();
@@ -1021,6 +1174,15 @@ server.listen(PORT, HOST, () => {
   console.log(`\n${line}`);
   console.log('  Pirrorism Blog 后台');
   console.log(`  地址   http://${HOST}:${PORT}/`);
+  if (LAN) {
+    for (const list of Object.values(networkInterfaces())) {
+      for (const net of list || []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          console.log(`  局域网 http://${net.address}:${PORT}/   ← 预览链接用这个地址发给别人`);
+        }
+      }
+    }
+  }
   console.log(`  账号   ${adminUser()}`);
   if (bootstrap.generated) {
     console.log(`  密码   ${bootstrap.generated}   ← 首次生成，已写入 .env`);
@@ -1029,13 +1191,19 @@ server.listen(PORT, HOST, () => {
   }
   console.log('  只监听本机，Ctrl+C 结束');
   console.log(`${line}\n`);
+  // 定时构建跟着后台进程走：配了时间就每分钟探一次，默认关着不会自己发东西
+  startScheduler();
 });
 
 process.on('SIGINT', () => {
+  stopScheduler();
   stopSite();
   console.log('\n后台已停止。');
   process.exit(0);
 });
 
 // 后台窗口被直接关掉时，顺手带走由它拉起的 dev server，别留孤儿进程占着 4321
-process.on('exit', stopSite);
+process.on('exit', () => {
+  stopScheduler();
+  stopSite();
+});

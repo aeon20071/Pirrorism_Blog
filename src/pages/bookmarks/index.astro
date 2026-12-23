@@ -351,6 +351,19 @@ import { url } from '@/lib/url';
       dialog?.showModal();
     });
 
+    /* 关闭：右上角 ×、点弹层外的遮罩、Esc。
+       form 是 method="dialog"，但提交被拦下来自己处理了，所以 × 不会自动关，
+       这里必须显式关一次；点在遮罩上时事件目标是 <dialog> 本身。 */
+    const closeManage = () => {
+      if (!dialog?.open) return;
+      dialog.close();
+      manage?.focus();
+    };
+    dialog?.querySelector('[data-bm-manage-close]')?.addEventListener('click', closeManage);
+    dialog?.addEventListener('click', (event) => {
+      if (event.target === dialog) closeManage();
+    });
+
     rows?.addEventListener('click', (event) => {
       if (!(event.target as HTMLElement).closest('[data-bm-drop]')) return;
       const row = (event.target as HTMLElement).closest<HTMLElement>('.bm-manage__row');

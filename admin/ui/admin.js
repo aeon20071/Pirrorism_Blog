@@ -65,6 +65,9 @@ const icons = {
   person: S('<circle cx="10" cy="6.4" r="3.1"/><path d="M3.9 16.4c.6-3.2 3-4.9 6.1-4.9s5.5 1.7 6.1 4.9"/>'),
   sparkle: S('<path d="M8.6 2.6l1.5 3.9 3.9 1.5-3.9 1.5-1.5 3.9L7.1 9.5 3.2 8l3.9-1.5z"/><path d="M14.6 12.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
   bell: S('<path d="M10 3.2a4.5 4.5 0 0 1 4.5 4.5c0 3.1 1.1 4.1 1.1 4.1H4.4s1.1-1 1.1-4.1A4.5 4.5 0 0 1 10 3.2z"/><path d="M8.4 15.1a1.7 1.7 0 0 0 3.2 0"/>'),
+  health: S('<circle cx="10" cy="10" r="7.3"/><path d="M3.2 10h3.2l1.5-3.6 2.2 7.2 1.5-3.6h5.2"/>'),
+  history: S('<path d="M3.4 10a6.6 6.6 0 1 0 2-4.7"/><path d="M3.2 4.2v3.6h3.6"/><path d="M10 6.4V10l2.4 1.6"/>'),
+  wand: S('<path d="M12.6 8.8l-7.4 7.4 1.6 1.6 7.4-7.4z"/><path d="M11.6 7.8l1.6 1.6"/><path d="M5.6 3.2l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z"/><path d="M15.2 11.4l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z"/>'),
 
 };
 
@@ -365,9 +368,10 @@ function dangerDialog({ title, body = '', facts = [], confirmText = '删除', se
   });
 }
 
-function openDrawer({ title, body, foot = '' }) {
+function openDrawer({ title, body, foot = '', wide = false }) {
   const scrim = $('#scrim');
   const drawer = $('#drawer');
+  drawer.classList.toggle('drawer--wide', Boolean(wide));
   drawer.innerHTML = `
     <div class="drawer__head">
       <h2 class="drawer__title">${esc(title)}</h2>
@@ -388,6 +392,7 @@ function openDrawer({ title, body, foot = '' }) {
       scrim.hidden = true;
       drawer.hidden = true;
       drawer.innerHTML = '';
+      drawer.classList.remove('drawer--wide');
     }, 260);
   };
   scrim.onclick = close;
@@ -488,6 +493,7 @@ const NAV = [
   { id: 'announcements', label: '公告', icon: 'bell', href: '#/announcements' },
   { id: 'links', label: '友链', icon: 'link', href: '#/links' },
   { id: 'festivals', label: '节日', icon: 'sparkle', href: '#/festivals' },
+  { id: 'health', label: '内容体检', icon: 'health', href: '#/health' },
   { id: 'publish', label: '构建与发布', icon: 'publish', href: '#/publish' },
   { id: 'settings', label: '设置', icon: 'settings', href: '#/settings' },
 ];
@@ -615,6 +621,7 @@ const routes = {
   announcements: viewAnnouncements,
   links: viewLinks,
   festivals: viewFestivals,
+  health: viewHealth,
   publish: viewPublish,
   settings: viewSettings,
 };
@@ -1718,6 +1725,7 @@ async function viewEditor(route, root) {
         pubDate: todayISO(),
         updatedDate: '',
         draft: true,
+        scheduled: false,
         toc: true,
         attachments: [],
       },
@@ -1742,6 +1750,8 @@ async function viewEditor(route, root) {
         <div class="row" style="gap:8px">
           <button class="btn btn--primary" data-save>${icons.save}<span>保存</span></button>
           <button class="btn btn--secondary" data-toggle-preview>${icons.eye}<span>预览</span></button>
+          <button class="btn btn--secondary" data-preview-link>${icons.external}<span>预览链接</span></button>
+          ${isNew ? '' : `<button class="btn btn--secondary" data-history>${icons.history}<span>修订历史</span></button>`}
           ${isNew ? '' : `<a class="btn btn--secondary" data-open-site href="${esc(siteHref(`posts/${post.slug}/`))}" target="_blank" rel="noreferrer">${icons.external}<span>看前台</span></a>`}
           <span class="spacer"></span>
           <span class="card__meta" data-status></span>
@@ -1775,6 +1785,12 @@ async function viewEditor(route, root) {
               <input type="checkbox" data-field="draft" ${post.frontmatter.draft ? 'checked' : ''} />
               <span class="switch__track"><span class="switch__thumb"></span></span>
               <span>草稿（构建时不出现）</span>
+            </label>
+            <span class="field__hint" style="margin-top:-4px">草稿 + 发布日期 + 下面那个「到点自动发布」= 定时发布：每天你设的时间（默认 08:00，在「设置 → 定时构建」里改）检查一次，日期到了自动转正式并构建。</span>
+            <label class="switch">
+              <input type="checkbox" data-field="scheduled" ${post.frontmatter.scheduled ? 'checked' : ''} />
+              <span class="switch__track"><span class="switch__thumb"></span></span>
+              <span>到点自动发布（定时）</span>
             </label>
             <label class="field">
               <span class="field__label">发布日期</span>
@@ -1891,6 +1907,7 @@ async function viewEditor(route, root) {
       })(),
       pubDate: $('[data-field=pubDate]', root).value || todayISO(),
       draft: $('[data-field=draft]', root).checked,
+      scheduled: $('[data-field=scheduled]', root).checked,
       toc: $('[data-field=toc]', root).checked,
       tags: [...root.querySelectorAll('.chip[data-tag-value]')].map((c) => c.dataset.tagValue),
     },
@@ -1966,6 +1983,254 @@ async function viewEditor(route, root) {
     const single = split.classList.contains('is-single');
     $('[data-preview-pane]', root).hidden = single;
     e.currentTarget.querySelector('span').textContent = single ? '分屏' : '预览';
+  });
+
+  /* ---------- 修订历史：git log 就是版本表 ---------- */
+  $('[data-history]', root)?.addEventListener('click', async () => {
+    const d = openDrawer({
+      title: `修订历史 · ${post.frontmatter.title || post.slug}`,
+      wide: true,
+      body: `<div class="empty">${icons.history}<strong>正在读 git 记录</strong><span>机械盘上可能要一两秒。</span></div>`,
+    });
+    const bodyEl2 = d.el.querySelector('.drawer__body');
+    let commits = [];
+    try {
+      const res = await api.get(`/api/posts/${encodeURIComponent(post.slug)}/history`);
+      commits = res.commits || [];
+    } catch (err) {
+      bodyEl2.innerHTML = `<div class="empty">${icons.warning}<strong>${esc(err.message)}</strong><span>后台需要在项目根目录、且这台机器上有 git。</span></div>`;
+      return;
+    }
+    if (!commits.length) {
+      bodyEl2.innerHTML = `<div class="empty">${icons.history}<strong>还没有提交记录</strong><span>这篇写过但没提交过，恢复功能没有参照。先在「构建与发布」提交一次。</span></div>`;
+      return;
+    }
+
+    bodyEl2.innerHTML = `
+      <p class="field__hint" style="margin:0">每篇的提交都在这里。左边选一版，右边看这次提交对这篇的改动；「恢复」只写工作区，不自动提交 —— 恢复完先去「构建与发布」看 diff。</p>
+      <div class="hist">
+        <div class="hist__list" data-hist-list>
+          ${commits
+            .map(
+              (c, i) => `<button type="button" class="hist__row${i === 0 ? ' is-active' : ''}" data-sha="${esc(c.sha)}">
+                <span class="hist__date">${esc(c.date)}</span>
+                <span class="hist__subject">${esc(c.subject)}</span>
+                <span class="hist__meta">${esc(c.short)} · ${esc(c.author)}</span>
+              </button>`,
+            )
+            .join('')}
+        </div>
+        <div class="hist__detail" data-hist-detail><div class="empty">${icons.history}<strong>选一版</strong><span>右栏显示这次提交对这篇的 diff。</span></div></div>
+      </div>`;
+
+    const listEl = $('[data-hist-list]', bodyEl2);
+    const detailEl = $('[data-hist-detail]', bodyEl2);
+
+    const diffHtml = (diff) => {
+      if (!diff.trim()) return '<p class="field__hint">这次提交只动了 frontmatter 之外的元信息，没取出 diff。</p>';
+      return `<pre class="hist__diff">${diff
+        .split('\n')
+        .slice(0, 400)
+        .map((line) => {
+          const cls = line.startsWith('+++') || line.startsWith('---')
+            ? 'hist__line hist__line--meta'
+            : line.startsWith('@@')
+              ? 'hist__line hist__line--hunk'
+              : line.startsWith('+')
+                ? 'hist__line hist__line--add'
+                : line.startsWith('-')
+                  ? 'hist__line hist__line--del'
+                  : 'hist__line';
+          return `<span class="${cls}">${esc(line) || ' '}</span>`;
+        })
+        .join('')}</pre>`;
+    };
+
+    const openEntry = async (sha, btn) => {
+      listEl.querySelectorAll('.hist__row').forEach((r) => r.classList.toggle('is-active', r === btn));
+      detailEl.innerHTML = `<div class="empty">${icons.spinner}<strong>读取中</strong></div>`;
+      try {
+        const res = await api.get(`/api/posts/${encodeURIComponent(post.slug)}/history/${sha}`);
+        const e = res.entry;
+        detailEl.innerHTML = `
+          <div class="hist__entry-head">
+            <p class="hist__entry-subject">${esc(e.subject)}</p>
+            <p class="hist__entry-meta"><code>${esc(e.short)}</code> · ${esc(e.date)} · ${esc(e.author)}</p>
+          </div>
+          ${diffHtml(e.diff || '')}
+          <div class="row" style="margin-top:12px">
+            <span class="field__hint" style="margin:0">当前文件会另存到 <code>data/restore-backup/</code></span>
+            <span class="spacer"></span>
+            <button class="btn btn--danger btn--sm" data-restore>${icons.history}<span>恢复这一版</span></button>
+          </div>`;
+        detailEl.querySelector('[data-restore]').addEventListener('click', async () => {
+          const yes = await confirmDialog({
+            title: '恢复到这一版？',
+            body: `<p><strong>${esc(post.frontmatter.title || post.slug)}</strong> 的正文与 frontmatter 会被 <code>${esc(e.short)}</code> 这一版覆盖。</p>
+              <p class="field__hint">当前内容会另存一份到 <code>data/restore-backup/</code>，git 里也留着，所以不是不可逆。恢复后别急着提交，先看 diff。</p>`,
+            confirmText: '恢复',
+            danger: true,
+          });
+          if (!yes) return;
+          try {
+            await api.post(`/api/posts/${encodeURIComponent(post.slug)}/restore`, { sha: e.sha });
+            state.cache.posts = null;
+            state.cache.stats = null;
+            d.close();
+            toast('已恢复到这一版，检查 diff 后再提交');
+            await renderRoute();
+          } catch (err) {
+            toast(err.message, 'error');
+          }
+        });
+      } catch (err) {
+        detailEl.innerHTML = `<div class="empty">${icons.warning}<strong>${esc(err.message)}</strong></div>`;
+      }
+    };
+
+    listEl.querySelectorAll('.hist__row').forEach((btn) =>
+      btn.addEventListener('click', () => openEntry(btn.dataset.sha, btn)),
+    );
+    openEntry(commits[0].sha, listEl.querySelector('.hist__row'));
+  });
+
+  /* ---------- 草稿预览链接 ---------- */
+  $('[data-preview-link]', root).addEventListener('click', async () => {
+    const d = openDrawer({
+      title: '预览链接',
+      body: `<p class="field__hint" style="margin:0">前台是静态站，草稿不进构建。这里用编辑器里当前的内容（含未保存的改动）生成一个带令牌的临时页面，谁拿到链接谁能看。</p>
+        <label class="field">
+          <span class="field__label">有效期</span>
+          <select class="select" data-prev-hours>
+            <option value="24">24 小时</option>
+            <option value="72" selected>3 天</option>
+            <option value="168">7 天</option>
+          </select>
+        </label>
+        <div class="row">
+          <button class="btn btn--primary" data-prev-create>${icons.plus}<span>生成链接</span></button>
+          <span class="spacer"></span>
+          <span class="field__hint" data-prev-hint style="margin:0"></span>
+        </div>
+        <div data-prev-result></div>
+        <div>
+          <div class="row" style="margin-bottom:6px"><strong style="font-size:13px">还在生效的链接</strong><span class="spacer"></span><span class="card__meta" data-prev-count></span></div>
+          <div class="prev-list" data-prev-list><div class="field__hint">读取中…</div></div>
+        </div>`,
+    });
+
+    const resultBox = d.el.querySelector('[data-prev-result]');
+    const listBox = d.el.querySelector('[data-prev-list]');
+    const hint = d.el.querySelector('[data-prev-hint]');
+
+    const copy = async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('链接已复制');
+      } catch {
+        toast('复制失败，浏览器不允许', 'error');
+      }
+    };
+
+    const paintList = (items) => {
+      const live = items.filter((i) => !i.expired);
+      d.el.querySelector('[data-prev-count]').textContent = `${live.length} 个`;
+      listBox.innerHTML = live.length
+        ? live
+            .map(
+              (i) => `<div class="prev-row">
+                <div class="prev-row__main">
+                  <p class="prev-row__title">${esc(i.title || i.slug || '未命名')}</p>
+                  <p class="prev-row__meta"><code>/preview/${esc(i.token)}</code> · ${fmtDateTime(i.expiresAt)} 到期</p>
+                </div>
+                <button class="iconbtn" data-prev-copy="${esc(i.token)}" title="复制链接">${icons.copy}</button>
+                <button class="iconbtn" data-prev-open="${esc(i.token)}" title="打开">${icons.external}</button>
+                <button class="iconbtn prev-row__x" data-prev-del="${esc(i.token)}" title="吊销">${icons.trash}</button>
+              </div>`,
+            )
+            .join('')
+        : '<p class="field__hint" style="margin:0">没有生效中的链接。</p>';
+    };
+
+    const baseOf = (res) => res.base || '';
+
+    const loadList = async () => {
+      try {
+        const res = await api.get('/api/previews');
+        hint.textContent = res.lan
+          ? '当前允许局域网访问，链接可直接发给同一网段的人'
+          : '后台只听本机，链接在本机浏览器打开';
+        paintList(res.items || []);
+        return res;
+      } catch (err) {
+        listBox.innerHTML = `<p class="field__hint" style="margin:0">${esc(err.message)}</p>`;
+        return { items: [], base: '' };
+      }
+    };
+
+    const meta = await loadList();
+
+    listBox.addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-prev-copy]');
+      const openBtn = e.target.closest('[data-prev-open]');
+      const delBtn = e.target.closest('[data-prev-del]');
+      if (copyBtn) return copy(`${meta.base}/preview/${copyBtn.dataset.prevCopy}`);
+      if (openBtn) return window.open(`${meta.base}/preview/${openBtn.dataset.prevOpen}`, '_blank', 'noreferrer');
+      if (delBtn) {
+        try {
+          const res = await api.del(`/api/previews/${delBtn.dataset.prevDel}`);
+          paintList(res.items || []);
+          toast('链接已吊销');
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      }
+    });
+
+    d.el.querySelector('[data-prev-create]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const data = collect();
+      if (!data.frontmatter.title) {
+        toast('先写个标题', 'error');
+        return;
+      }
+      const hours = Number(d.el.querySelector('[data-prev-hours]').value) || 72;
+      const html = buildPreviewHtml({
+        title: data.frontmatter.title,
+        description: data.frontmatter.description,
+        bodyHtml: renderMarkdown(data.body),
+        slug: post.slug || '',
+        category: data.frontmatter.category,
+        pubDate: data.frontmatter.pubDate,
+        words: countChars(data.body),
+      });
+      btn.disabled = true;
+      try {
+        const res = await api.post('/api/previews', {
+          slug: post.slug || '',
+          title: data.frontmatter.title,
+          html,
+          hours,
+        });
+        resultBox.innerHTML = `<div class="prev-made">
+          <p class="prev-made__label">链接已生成，${esc(String(res.hours))} 小时后失效</p>
+          <p class="prev-made__url" data-prev-url>${esc(res.url)}</p>
+          <div class="prev-made__row">
+            <button class="btn btn--secondary btn--sm" data-prev-copy-now>${icons.copy}<span>复制链接</span></button>
+            <button class="btn btn--secondary btn--sm" data-prev-open-now>${icons.external}<span>打开</span></button>
+          </div>
+        </div>`;
+        paintList(res.items || []);
+        resultBox.querySelector('[data-prev-copy-now]').addEventListener('click', () => copy(res.url));
+        resultBox.querySelector('[data-prev-open-now]').addEventListener('click', () =>
+          window.open(res.url, '_blank', 'noreferrer'),
+        );
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
   });
 
   // 封面选择
@@ -2710,6 +2975,7 @@ async function viewMedia(route, root) {
         </label>
         <span class="bulkbar__label" id="media-bulk-label">未选择</span>
         <span class="spacer"></span>
+        <button class="btn btn--subtle btn--sm" data-media-bulk="optimize" disabled>${icons.wand}<span>压缩 / 转 WebP</span></button>
         <button class="btn btn--subtle btn--sm bulkbar__danger" data-media-bulk="delete" disabled>${icons.trash}<span>删除</span></button>
         <button class="btn btn--subtle btn--sm" data-media-clear disabled>取消选择</button>
       </div>
@@ -2757,6 +3023,108 @@ async function viewMedia(route, root) {
       all.checked = shown.length > 0 && shown.every((m) => picked.has(m.path));
       all.indeterminate = n > 0 && !all.checked;
     }
+  };
+
+  /* ---------- 图片压缩 / 转 WebP ---------- */
+  const IMAGE_OK = /\.(jpe?g|png|webp|avif)$/i;
+
+  const openOptimize = (targets) => {
+    const pickedItems = media.items.filter((m) => targets.includes(m.path));
+    const totalBefore = pickedItems.reduce((n, m) => n + m.size, 0);
+
+    const d = openDrawer({
+      title: `优化 ${pickedItems.length} 张图`,
+      body: `
+        <p class="field__hint" style="margin:0">会在原目录旁边生成 <code>名字.webp</code> 和 <code>名字-宽度.webp</code>，原图保留；勾了「覆盖原图」才会原地重编码（格式、文件名不变，正文引用不用改）。</p>
+        <div class="kv">
+          <div class="kv__row"><span class="kv__k">文件</span><span class="kv__v">${fmtNum(pickedItems.length)} 张 · ${fmtBytes(totalBefore)}</span></div>
+          ${pickedItems
+            .slice(0, 6)
+            .map(
+              (m) =>
+                `<div class="kv__row"><span class="kv__k kv__k--trunc" title="${esc(m.name)}">${esc(m.name)}</span><span class="kv__v">${fmtBytes(m.size)}</span></div>`,
+            )
+            .join('')}
+          ${pickedItems.length > 6 ? `<div class="kv__row"><span class="kv__k">还有</span><span class="kv__v">${pickedItems.length - 6} 张</span></div>` : ''}
+        </div>
+        <label class="field">
+          <span class="field__label">质量 <b data-opt-q-label>82</b></span>
+          <input type="range" min="55" max="95" step="1" value="82" data-opt-quality style="width:100%" />
+          <span class="field__hint">60–75 适合截图，80–88 适合照片；低于 55 会出现明显色块。</span>
+        </label>
+        <div class="field">
+          <span class="field__label">额外宽度（另存为 -宽度.webp）</span>
+          <div class="opt-widths">
+            <label class="opt-width"><input type="checkbox" value="640" checked /><span>640</span></label>
+            <label class="opt-width"><input type="checkbox" value="960" checked /><span>960</span></label>
+            <label class="opt-width"><input type="checkbox" value="1440" checked /><span>1440</span></label>
+          </div>
+          <span class="field__hint">只往小了做；比原图还宽的档会跳过。</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" data-opt-replace />
+          <span class="switch__track"><span class="switch__thumb"></span></span>
+          <span>覆盖原图（路径不变）</span>
+        </label>
+        <div data-opt-result></div>`,
+      foot: `<button class="btn btn--secondary" data-opt-close>取消</button>
+        <button class="btn btn--primary" data-opt-run>${icons.wand}<span>开始处理</span></button>`,
+    });
+
+    const qInput = d.el.querySelector('[data-opt-quality]');
+    const qLabel = d.el.querySelector('[data-opt-q-label]');
+    const resultBox = d.el.querySelector('[data-opt-result]');
+    qInput.addEventListener('input', () => (qLabel.textContent = qInput.value));
+    d.el.querySelector('[data-opt-close]').addEventListener('click', () => d.close());
+
+    const run = async (e) => {
+      const btn = e.currentTarget;
+      const widths = [...d.el.querySelectorAll('.opt-width input:checked')].map((i) => Number(i.value));
+      const replace = d.el.querySelector('[data-opt-replace]').checked;
+      btn.disabled = true;
+      btn.querySelector('span').textContent = '处理中…';
+      resultBox.innerHTML = `<p class="field__hint">处理中，图多的话要等一会儿…</p>`;
+      try {
+        const res = await api.post('/api/media/optimize', {
+          paths: targets,
+          quality: Number(qInput.value),
+          widths,
+          replace,
+        });
+        const t = res.totals;
+        resultBox.innerHTML = `
+          <div class="opt-done">
+            <p class="opt-done__head">省下 <b>${fmtBytes(t.saved)}</b>（${t.ratio}%），${t.count} 张处理完${t.failed ? `，${t.failed} 张跳过` : ''}</p>
+            <p class="field__hint" style="margin:4px 0 10px">${fmtBytes(t.before)} → ${fmtBytes(t.after)} · 新生成 ${t.created} 个文件</p>
+            <div class="opt-list">
+              ${(res.items || [])
+                .map(
+                  (it) => `<div class="opt-row">
+                    <span class="opt-row__name">${esc(it.name)}</span>
+                    <span class="opt-row__nums">${it.error ? `<span class="chip chip--off">${esc(it.error)}</span>` : `${fmtBytes(it.before)} → ${fmtBytes(it.after || it.before)}`}</span>
+                    <span class="opt-row__ratio">${it.error ? '' : `−${it.ratio}%`}</span>
+                  </div>`,
+                )
+                .join('')}
+            </div>
+            <p class="field__hint" style="margin-top:10px">${replace ? '原图已按同样格式重编码，引用不用动。' : '原图没动，要用新的就把正文里的路径换成上面的 .webp。'}</p>
+          </div>`;
+        toast(`优化完成，省 ${fmtBytes(t.saved)}`);
+        state.cache.media = null;
+        d.el.querySelector('[data-opt-run]').style.display = 'none';
+        d.el.querySelector('[data-opt-close]').textContent = '关闭并刷新';
+        d.el.querySelector('[data-opt-close]').onclick = async () => {
+          d.close();
+          await viewMedia(route, root);
+        };
+      } catch (err) {
+        toast(err.message, 'error');
+        resultBox.innerHTML = `<p class="field__hint" style="color:var(--colorPaletteRedForeground1)">${esc(err.message)}</p>`;
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '开始处理';
+      }
+    };
+    d.el.querySelector('[data-opt-run]').addEventListener('click', run);
   };
 
   const bindCard = (card) => {
@@ -2824,8 +3192,14 @@ async function viewMedia(route, root) {
         </div>`,
       foot: `<button class="btn btn--subtle" data-p-open>${icons.external}<span>新标签打开</span></button>
         <span class="spacer"></span>
+        ${item.kind === 'image' && IMAGE_OK.test(item.name) ? `<button class="btn btn--subtle" data-p-opt>${icons.wand}<span>压缩 / 转 WebP</span></button>` : ''}
         <button class="btn btn--secondary" data-p-copy>${icons.copy}<span>复制路径</span></button>
         <button class="btn btn--primary" data-p-replace>${icons.upload}<span>替换文件</span></button>`,
+    });
+
+    drawer.el.querySelector('[data-p-opt]')?.addEventListener('click', () => {
+      drawer.close();
+      openOptimize([item.path]);
     });
 
     drawer.el.querySelector('[data-p-open]').addEventListener('click', () => window.open(item.path, '_blank'));
@@ -2980,6 +3354,10 @@ async function viewMedia(route, root) {
     const btn = e.target.closest('[data-media-bulk]');
     if (!btn || !picked.size) return;
     const paths = [...picked];
+    if (btn.dataset.mediaBulk === 'optimize') {
+      openOptimize(paths);
+      return;
+    }
     const bytes = media.items.filter((m) => picked.has(m.path)).reduce((n, m) => n + m.size, 0);
     const yes = await dangerDialog({
       title: `删除 ${paths.length} 个文件`,
@@ -3073,6 +3451,215 @@ async function viewMedia(route, root) {
   });
 
   render();
+}
+
+/* ============================== 内容体检 ============================== */
+
+const HEALTH_LABEL = {
+  'dead-link': '死链',
+  'dead-cover': '封面丢失',
+  'image-alt': '缺替代文本',
+  'desc-long': '摘要过长',
+  'desc-empty': '缺摘要',
+  'title-dup': '标题重复',
+  orphan: '孤岛文章',
+  'future-published': '未来日期',
+  'scheduled-published': '定时标记无效',
+  'broken-frontmatter': '结构损坏',
+};
+
+const HEALTH_LEVEL = { error: '错误', warn: '提醒', info: '建议' };
+
+async function viewHealth(route, root) {
+  setCrumbs(['后台', '内容体检']);
+  let level = route.params.get('level') || '';
+  let code = route.params.get('code') || '';
+
+  const skeleton = `
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">内容体检</h1>
+        <p class="page-lead">扫全站：死链、封面丢失、图片缺替代文本、摘要过长、标题重复、孤岛文章、未来日期。只查能判定的事实，不打文笔分。</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--secondary" data-rescan>${icons.refresh}<span>重新扫描</span></button>
+      </div>
+    </div>
+    <div class="card"><div class="empty">${icons.health}<strong>正在扫…</strong><span>几秒钟，看文件多少。</span></div></div>`;
+  root.innerHTML = skeleton;
+
+  let report = null;
+
+  const scoreColor = (score) =>
+    score >= 90
+      ? 'var(--colorPaletteGreenForeground1)'
+      : score >= 70
+        ? 'var(--colorBrandForeground1)'
+        : 'var(--colorPaletteRedForeground1)';
+
+  const ring = (score) => {
+    const r = 34;
+    const c = 2 * Math.PI * r;
+    const on = (Math.max(0, Math.min(100, score)) / 100) * c;
+    return `<svg class="health-ring" viewBox="0 0 84 84" aria-hidden="true">
+      <circle class="health-ring__track" cx="42" cy="42" r="${r}" />
+      <circle class="health-ring__value" cx="42" cy="42" r="${r}"
+        stroke="${scoreColor(score)}" stroke-dasharray="${on.toFixed(1)} ${c.toFixed(1)}" />
+    </svg>`;
+  };
+
+  const paint = () => {
+    const h = report;
+    const list = h.issues.filter(
+      (it) => (!level || it.level === level) && (!code || it.code === code),
+    );
+    const head = report.counts;
+    const verdict =
+      head.error > 0
+        ? `${head.error} 处错误会让读者点进 404，先清掉。`
+        : head.warn > 0
+          ? `没有会 404 的错，${head.warn} 处提醒是读者能忍但该补的。`
+          : head.info > 0
+            ? '剩下的都是建议项：孤岛文章、内链，属于越写越多自然会有的事。'
+            : '这一轮很干净，可以放心发。';
+
+    root.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">内容体检</h1>
+          <p class="page-lead">扫全站：死链、封面丢失、图片缺替代文本、摘要过长、标题重复、孤岛文章、未来日期。只查能判定的事实，不打文笔分。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn--secondary" data-rescan>${icons.refresh}<span>重新扫描</span></button>
+        </div>
+      </div>
+
+      <div class="health-top">
+        <section class="card health-score">
+          <div class="health-score__ring">
+            ${ring(h.score)}
+            <div class="health-score__num" style="color:${scoreColor(h.score)}">${h.score}<span>分</span></div>
+          </div>
+          <div class="health-score__side">
+            <p class="health-score__verdict">${esc(verdict)}</p>
+            <p class="health-score__meta">${fmtNum(h.totals.posts)} 篇（含 ${fmtNum(h.totals.drafts)} 篇草稿） · ${timeAgo(new Date(h.scannedAt).getTime())}扫的</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">按严重度</h2><span class="card__meta">点一下只看这一类</span></div>
+          <div class="health-levels">
+            ${['error', 'warn', 'info']
+              .map(
+                (lv) => `<button type="button" class="health-level health-level--${lv}${level === lv ? ' is-active' : ''}" data-level="${lv}">
+                  <span class="health-level__n">${fmtNum(head[lv])}</span>
+                  <span class="health-level__t">${HEALTH_LEVEL[lv]}</span>
+                </button>`,
+              )
+              .join('')}
+          </div>
+          <div class="health-codes">
+            ${(h.codes || [])
+              .map(
+                (c) => `<button type="button" class="chip health-code${code === c.code ? ' is-active' : ''}" data-code="${esc(c.code)}">
+                  ${esc(HEALTH_LABEL[c.code] || c.code)}<span class="health-code__n">${c.count}</span>
+                </button>`,
+              )
+              .join('') || '<span class="muted">没有发现问题</span>'}
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">问题清单</h2>
+          <span class="card__meta">${fmtNum(list.length)} 条${level || code ? '（已筛选）' : ''}${
+            level || code
+              ? ` · <button class="linkish" data-clear>清掉筛选</button>`
+              : ''
+          }</span>
+        </div>
+        ${
+          list.length
+            ? `<div class="health-list">${list
+                .map((it) => {
+                  const targets = (it.targets || [])
+                    .map((t) => `<code class="health-target">${esc(t)}</code>`)
+                    .join('');
+                  return `<article class="health-row health-row--${it.level}">
+                    <span class="health-row__dot" aria-hidden="true"></span>
+                    <div class="health-row__body">
+                      <p class="health-row__title">
+                        ${it.slug ? `<a href="#/editor/${encodeURIComponent(it.slug)}">${esc(it.title || it.slug)}</a>` : esc(it.title)}
+                        <span class="chip chip--off">${esc(HEALTH_LABEL[it.code] || it.code)}</span>
+                        ${it.draft ? '<span class="chip chip--draft">草稿</span>' : ''}
+                      </p>
+                      <p class="health-row__detail">${esc(it.detail)}</p>
+                      ${targets ? `<p class="health-row__targets">${targets}</p>` : ''}
+                    </div>
+                    ${
+                      it.slug
+                        ? `<a class="btn btn--subtle btn--sm" href="#/editor/${encodeURIComponent(it.slug)}">${icons.edit}<span>去改</span></a>`
+                        : ''
+                    }
+                  </article>`;
+                })
+                .join('')}</div>`
+            : `<div class="empty">${icons.check}<strong>这一类是空的</strong><span>${
+                level || code ? '换个筛选条件，或者把筛选清掉。' : '没有发现能判定为问题的地方。'
+              }</span></div>`
+        }
+      </section>`;
+
+    $$('[data-level]', root).forEach((btn) =>
+      btn.addEventListener('click', () => {
+        level = level === btn.dataset.level ? '' : btn.dataset.level;
+        sync();
+        paint();
+      }),
+    );
+    $$('[data-code]', root).forEach((btn) =>
+      btn.addEventListener('click', () => {
+        code = code === btn.dataset.code ? '' : btn.dataset.code;
+        sync();
+        paint();
+      }),
+    );
+    $('[data-clear]', root)?.addEventListener('click', () => {
+      level = '';
+      code = '';
+      sync();
+      paint();
+    });
+    $('[data-rescan]', root).addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await api.get('/api/health?refresh=1');
+        report = res.health;
+        paint();
+        toast('已重新扫描');
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+      }
+    });
+  };
+
+  const sync = () => {
+    const params = new URLSearchParams();
+    if (level) params.set('level', level);
+    if (code) params.set('code', code);
+    history.replaceState(null, '', `#/health${params.toString() ? `?${params}` : ''}`);
+  };
+
+  try {
+    const res = await api.get('/api/health?refresh=1');
+    report = res.health;
+    paint();
+  } catch (err) {
+    root.innerHTML = `<div class="empty">${icons.warning}<strong>${esc(err.message)}</strong><span>内容体检要读文章目录，检查一下后台是不是在项目根目录跑的。</span></div>`;
+  }
 }
 
 /* ============================== 构建与发布 ============================== */
@@ -3954,6 +4541,10 @@ async function viewSettings(route, root) {
   ]);
   /* 通知是可选能力：接口挂了也不该让整页设置打不开 */
   const notify = await api.get('/api/owner/notify').catch(() => null);
+  /* 定时构建同理：读不到就显示成关闭，不要让整页挂掉 */
+  const sched = await api.get('/api/scheduler').catch(() => null);
+  const schedConfig = sched?.config || { enabled: false, time: '08:00', log: [] };
+  const schedDue = sched?.due || [];
   const info = infoRes.info || {};
   const runtime = infoRes.runtime || {};
   const s = state.settings || {};
@@ -4195,6 +4786,58 @@ async function viewSettings(route, root) {
       </section>
 
       <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">定时构建</h2>
+          <span class="chip ${schedConfig.enabled ? 'chip--ok' : 'chip--off'}">${schedConfig.enabled ? '已开启' : '已关闭'}</span>
+        </div>
+        <p class="card__meta" style="margin-bottom:14px">只认勾了「到点自动发布」的草稿：每天到点检查一次，日期到了的自动转正式，然后跑一次构建。普通草稿不会被顺手发出去。构建要靠这个后台窗口，关掉它就不会发生。</p>
+        <div class="row" style="gap:12px;flex-wrap:wrap">
+          <label class="switch">
+            <input type="checkbox" id="sched-enabled" ${schedConfig.enabled ? 'checked' : ''} />
+            <span class="switch__track"><span class="switch__thumb"></span></span>
+            <span>每天自动检查</span>
+          </label>
+          <span class="spacer"></span>
+          <label class="field" style="margin:0;width:124px">
+            <span class="field__label">检查时间</span>
+            <input class="input" type="time" id="sched-time" value="${esc(schedConfig.time || '08:00')}" />
+          </label>
+        </div>
+        <div class="kv" style="margin-top:12px">
+          ${kv('下一次', sched ? esc(fmtDateTime(sched.nextRunAt)) : '—')}
+          ${kv('上次检查', schedConfig.lastCheckAt ? esc(fmtDateTime(schedConfig.lastCheckAt)) : '还没跑过')}
+          ${kv('现在到点', schedDue.length ? `<b>${schedDue.length} 篇</b>待发布` : '没有到点的草稿')}
+        </div>
+        ${
+          schedDue.length
+            ? `<ul class="sched-due">${schedDue
+                .slice(0, 6)
+                .map((p) => `<li><a href="#/editor/${encodeURIComponent(p.slug)}">${esc(p.title)}</a><span>${esc(p.pubDate)}</span></li>`)
+                .join('')}</ul>`
+            : ''
+        }
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn--primary btn--sm" id="sched-save">${icons.save}<span>保存设置</span></button>
+          <button class="btn btn--secondary btn--sm" id="sched-run">${icons.refresh}<span>现在检查一次</span></button>
+          <span class="spacer"></span>
+          <span class="field__hint" style="margin:0">手动检查会忽略开关与时间，直接把到点的草稿发出去。</span>
+        </div>
+        ${
+          schedConfig.log?.length
+            ? `<div class="sched-log">${schedConfig.log
+                .slice(0, 3)
+                .map(
+                  (l) =>
+                    `<p><span>${esc(fmtDateTime(l.at))}</span><span>${esc(l.note || '')}</span>${
+                      l.published?.length ? `<em>${l.published.map((p) => esc(p.title)).join('、')}</em>` : ''
+                    }</p>`,
+                )
+                .join('')}</div>`
+            : ''
+        }
+      </section>
+
+      <section class="card">
         <div class="card__head"><h2 class="card__title">快捷键</h2></div>
         <div class="kv">
           ${kv('保存文章', '<kbd>Ctrl</kbd> + <kbd>S</kbd>')}
@@ -4324,6 +4967,39 @@ async function viewSettings(route, root) {
     } catch (err) {
       toast(err.message, 'error');
     } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* ---------------- 定时构建 ---------------- */
+  $('#sched-save')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await api.put('/api/scheduler', {
+        enabled: $('#sched-enabled').checked,
+        time: $('#sched-time').value || '08:00',
+      });
+      toast($('#sched-enabled').checked ? '已开启，每天到点自动检查' : '已关闭定时构建');
+      state.cache.stats = null;
+      await viewSettings(route, root);
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+
+  $('#sched-run')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await api.post('/api/scheduler/run', {});
+      if (res.skipped) toast(res.skipped);
+      else if (res.published?.length) toast(`发布了 ${res.published.length} 篇，正在构建`);
+      else toast('没有到点的草稿');
+      await viewSettings(route, root);
+    } catch (err) {
+      toast(err.message, 'error');
       btn.disabled = false;
     }
   });
@@ -4522,6 +5198,82 @@ function countChars(text) {
   const cjk = (text.match(/[\u4e00-\u9fff\u3040-\u30ff]/g) || []).length;
   const latin = (text.match(/[A-Za-z0-9][A-Za-z0-9'’-]*/g) || []).length;
   return cjk + latin;
+}
+
+/**
+ * 草稿预览页的整份 HTML。
+ *
+ * 为什么要在这里拼：预览链接是发给别人的，对方打开时后台可能没登录、也不一定有
+ * 后台那套 CSS。所以样式全部内联，只跟 Fluent 2 的排版规矩对齐 —— 正文 42rem、
+ * 行高 1.75、标题 600 字重、代码块浅灰底，深浅色跟系统走。
+ */
+function buildPreviewHtml({ title, description = '', bodyHtml = '', slug = '', category = '', pubDate = '', words = 0 }) {
+  const minutes = Math.max(1, Math.round(words / 350));
+  return `<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>草稿预览 · ${esc(title)}</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#faf9f8; --surface:#ffffff; --fg:#242424; --fg2:#616161; --line:#e0e0e0;
+    --brand:#0f6cbd; --code:#f5f5f5; --radius:8px;
+    --font: "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1b1a19; --surface:#242424; --fg:#f5f5f5; --fg2:#adadad; --line:#3d3d3d; --brand:#479ef5; --code:#2d2d2d; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased}
+  .bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:10px max(16px,calc((100vw - 46rem)/2));background:color-mix(in srgb, var(--surface) 88%, transparent);border-bottom:1px solid var(--line);backdrop-filter:blur(20px)}
+  .badge{font-size:11px;font-weight:600;letter-spacing:.02em;padding:3px 8px;border-radius:999px;background:color-mix(in srgb, var(--brand) 14%, transparent);color:var(--brand);white-space:nowrap}
+  .bar__title{font-size:13px;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar__meta{margin-left:auto;font-size:11px;color:var(--fg2);white-space:nowrap}
+  main{max-width:46rem;margin:0 auto;padding:40px 20px 72px}
+  article h1{font-size:clamp(1.75rem,4vw,2.25rem);line-height:1.25;letter-spacing:-.02em;margin:0 0 12px;font-weight:600}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 28px;color:var(--fg2);font-size:13px}
+  .meta span{display:inline-flex;align-items:center;gap:6px}
+  article h2{font-size:1.375rem;margin:2em 0 .6em;font-weight:600;letter-spacing:-.01em}
+  article h3{font-size:1.125rem;margin:1.6em 0 .5em;font-weight:600}
+  article p{margin:0 0 1.1em}
+  article a{color:var(--brand);text-decoration:underline;text-underline-offset:2px}
+  article img{max-width:100%;height:auto;border-radius:var(--radius);border:1px solid var(--line)}
+  article ul,article ol{margin:0 0 1.1em;padding-left:1.4em}
+  article li{margin:.35em 0}
+  article blockquote{margin:1.4em 0;padding:.2em 1em;border-left:3px solid color-mix(in srgb, var(--brand) 55%, transparent);color:var(--fg2)}
+  article code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.9em;background:var(--code);padding:.12em .35em;border-radius:4px}
+  article pre{background:var(--code);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;overflow:auto;line-height:1.6}
+  article pre code{background:none;padding:0;font-size:.85rem}
+  article table{width:100%;border-collapse:collapse;margin:1.2em 0;font-size:.9375rem}
+  article th,article td{border:1px solid var(--line);padding:.5em .7em;text-align:left}
+  article th{background:var(--code);font-weight:600}
+  article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+  footer{max-width:46rem;margin:0 auto;padding:0 20px 56px;color:var(--fg2);font-size:12px}
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="badge">草稿预览</span>
+  <span class="bar__title">${esc(title)}</span>
+  <span class="bar__meta">未发布 · 链接到期自动失效</span>
+</header>
+<main>
+  <article>
+    <h1>${esc(title)}</h1>
+    <p class="meta">
+      ${category ? `<span>${esc(category)}</span>` : ''}
+      ${pubDate ? `<span>${esc(pubDate)}</span>` : ''}
+      <span>约 ${minutes} 分钟</span>
+      ${slug ? `<span>/posts/${esc(slug)}/</span>` : '<span>还没有 slug</span>'}
+    </p>
+    ${description ? `<p style="color:var(--fg2);margin-bottom:2em">${esc(description)}</p>` : ''}
+    ${bodyHtml}
+  </article>
+</main>
+<footer>这是 Pirrorism Blog 的临时预览页，不是正式发布的内容；排版以构建结果为准。</footer>
+</body></html>`;
 }
 
 /* ============================== 顶栏与快捷键 ============================== */

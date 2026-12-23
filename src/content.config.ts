@@ -56,6 +56,11 @@ const blog = defineCollection({
     updatedDate: z.coerce.date().optional(),
     /** 草稿：本地开发可见，生产构建隐藏 */
     draft: z.boolean().default(false),
+    /**
+     * 定时发布：草稿 + 这个开关 + 发布日期到了，后台每天到点自动转正式并构建。
+     * 站点本身不读这个字段，它只是给后台看的「这篇是计划好的，别当残篇」。
+     */
+    scheduled: z.boolean().default(false),
     /** 是否显示目录 */
     toc: z.boolean().default(true),
     /** 文末资源附件列表 */

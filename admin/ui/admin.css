@@ -4770,3 +4770,604 @@ kbd {
   color: color-mix(in oklab, #c50f1f 72%, var(--colorNeutralForeground3));
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================== 宽抽屉（修订历史 / 预览） ============================== */
+
+/* 420px 看 diff 太窄，历史这类「左列表右内容」的抽屉单独放宽 */
+.drawer--wide {
+  width: min(760px, 96vw);
+}
+
+/* ============================== 内容体检 ============================== */
+
+.health-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 900px) {
+  .health-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.health-score {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.health-score__ring {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+}
+
+.health-ring {
+  width: 96px;
+  height: 96px;
+  transform: rotate(-90deg);
+}
+
+.health-ring__track,
+.health-ring__value {
+  fill: none;
+  stroke-width: 7;
+}
+
+.health-ring__track {
+  stroke: var(--colorNeutralStroke2);
+}
+
+.health-ring__value {
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--durationSlow) var(--curveEasyEase);
+}
+
+.health-score__num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.health-score__num span {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--colorNeutralForeground3);
+  margin-left: 2px;
+}
+
+.health-score__side {
+  min-width: 0;
+}
+
+.health-score__verdict {
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  font-weight: 600;
+}
+
+.health-score__meta {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.health-level {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorNeutralBackground2);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--durationFast) var(--curveEasyEase),
+    background-color var(--durationFast) var(--curveEasyEase);
+}
+
+.health-level:hover {
+  border-color: var(--colorNeutralStroke1);
+}
+
+.health-level.is-active {
+  border-color: var(--colorBrandStroke1);
+  background-color: var(--colorBrandBackground2);
+}
+
+.health-level__n {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.health-level--error .health-level__n {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.health-level--warn .health-level__n {
+  color: var(--colorPaletteDarkOrangeForeground1, #b5560d);
+}
+
+.health-level--info .health-level__n {
+  color: var(--colorNeutralForeground2);
+}
+
+.health-level__t {
+  font-size: 0.6875rem;
+  color: var(--colorNeutralForeground3);
+}
+
+.health-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.health-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.health-code.is-active {
+  border-color: var(--colorBrandStroke1);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.health-code__n {
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--colorNeutralBackground3);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--colorNeutralForeground3);
+}
+
+.health-list {
+  display: grid;
+  margin-top: 4px;
+}
+
+.health-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--colorNeutralStroke3);
+}
+
+.health-row:first-child {
+  border-top: 0;
+}
+
+.health-row__dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background-color: var(--colorNeutralForeground4);
+}
+
+.health-row--error .health-row__dot {
+  background-color: var(--colorPaletteRedForeground1);
+}
+
+.health-row--warn .health-row__dot {
+  background-color: var(--colorPaletteYellowForeground1);
+}
+
+.health-row--info .health-row__dot {
+  background-color: var(--colorNeutralForeground3);
+}
+
+.health-row__body {
+  min-width: 0;
+}
+
+.health-row__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 3px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.health-row__title a {
+  color: var(--colorNeutralForeground1);
+  text-decoration: none;
+}
+
+.health-row__title a:hover {
+  color: var(--colorBrandForeground1);
+  text-decoration: underline;
+}
+
+.health-row__detail {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--colorNeutralForeground3);
+}
+
+.health-row__targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+
+.health-target {
+  padding: 1px 6px;
+  border-radius: var(--borderRadiusSmall);
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+  font-size: 0.6875rem;
+  font-family: var(--fontFamilyMonospace, ui-monospace, Consolas, monospace);
+}
+
+.linkish {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--colorBrandForeground1);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ============================== 修订历史 ============================== */
+
+.hist {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 22rem;
+}
+
+@media (max-width: 720px) {
+  .hist {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+}
+
+.hist__list {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.hist__row {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.hist__row:hover {
+  background-color: var(--colorNeutralBackground2);
+}
+
+.hist__row.is-active {
+  border-color: var(--colorBrandStroke2);
+  background-color: var(--colorBrandBackground2);
+}
+
+.hist__date {
+  font-size: 0.6875rem;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hist__subject {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--colorNeutralForeground1);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.hist__meta {
+  font-size: 0.625rem;
+  color: var(--colorNeutralForeground4);
+  font-family: var(--fontFamilyMonospace, ui-monospace, Consolas, monospace);
+}
+
+.hist__detail {
+  min-width: 0;
+}
+
+.hist__entry-head {
+  margin-bottom: 8px;
+}
+
+.hist__entry-subject {
+  margin: 0 0 2px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.hist__entry-meta {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--colorNeutralForeground3);
+}
+
+.hist__diff {
+  margin: 0;
+  max-height: 44vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground2);
+  font-family: var(--fontFamilyMonospace, ui-monospace, Consolas, monospace);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  /* diff 不折行：折了就看不出缩进和长度，横向滚更接近 git 的观感 */
+  white-space: pre;
+}
+
+.hist__line {
+  display: block;
+}
+
+.hist__line--meta {
+  color: var(--colorNeutralForeground3);
+}
+
+.hist__line--hunk {
+  color: var(--colorBrandForeground1);
+}
+
+.hist__line--add {
+  background-color: color-mix(in oklab, var(--colorPaletteGreenBackground1, #e9f5e9) 80%, transparent);
+  color: color-mix(in oklab, var(--colorPaletteGreenForeground1) 82%, var(--colorNeutralForeground1));
+}
+
+.hist__line--del {
+  background-color: color-mix(in oklab, var(--colorPaletteRedBackground1, #fdf3f4) 80%, transparent);
+  color: color-mix(in oklab, var(--colorPaletteRedForeground1) 82%, var(--colorNeutralForeground1));
+}
+
+/* ============================== 预览链接 ============================== */
+
+.prev-list {
+  display: grid;
+  gap: 4px;
+}
+
+.prev-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--colorNeutralStroke3);
+  border-radius: var(--borderRadiusMedium);
+}
+
+.prev-row__main {
+  min-width: 0;
+  flex: 1;
+}
+
+.prev-row__title {
+  margin: 0 0 2px;
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prev-row__meta {
+  margin: 0;
+  font-size: 0.625rem;
+  color: var(--colorNeutralForeground3);
+}
+
+.prev-row__meta code {
+  font-size: 0.625rem;
+}
+
+.prev-row__x {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.prev-made {
+  padding: 12px;
+  border: 1px solid var(--colorBrandStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorBrandBackground2);
+}
+
+.prev-made__label {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--colorBrandForeground1);
+}
+
+.prev-made__row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.prev-made__url {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  font-family: var(--fontFamilyMonospace, ui-monospace, Consolas, monospace);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  /* 令牌是随机的长串，必须整条可见，宁可折行 */
+  word-break: break-all;
+  user-select: all;
+}
+
+.prev-made__row .input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-family: var(--fontFamilyMonospace, ui-monospace, Consolas, monospace);
+}
+
+/* 文件名一长就换三行，用省略号压回一行，完整名字放 title */
+.kv__k--trunc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ============================== 媒体优化 ============================== */
+
+.opt-widths {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.opt-width {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.opt-width:has(input:checked) {
+  border-color: var(--colorBrandStroke1);
+  background-color: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+}
+
+.opt-done {
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px solid var(--colorPaletteGreenBorder2, #9fd89f);
+  border-radius: var(--borderRadiusLarge);
+  background-color: color-mix(in oklab, var(--colorPaletteGreenBackground1, #e9f5e9) 70%, transparent);
+}
+
+.opt-done__head {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.opt-list {
+  display: grid;
+  gap: 2px;
+}
+
+.opt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.2rem;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  border-top: 1px solid var(--colorNeutralStroke3);
+  font-size: 0.6875rem;
+}
+
+.opt-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opt-row__nums {
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.opt-row__ratio {
+  text-align: right;
+  color: var(--colorPaletteGreenForeground1);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ============================== 定时构建 ============================== */
+
+.sched-due {
+  margin: 10px 0 0;
+  padding: 8px 10px 8px 26px;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground2);
+  font-size: 0.75rem;
+  line-height: 1.8;
+}
+
+.sched-due li span {
+  margin-left: 8px;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.sched-log {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--colorNeutralStroke3);
+}
+
+.sched-log p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--colorNeutralForeground3);
+}
+
+.sched-log em {
+  font-style: normal;
+  color: var(--colorNeutralForeground2);
+}

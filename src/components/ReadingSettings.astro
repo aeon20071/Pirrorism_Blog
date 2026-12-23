@@ -120,6 +120,8 @@
     const setOpen = (open: boolean) => {
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
+      // 面板会盖到右侧那一列浮动按钮上，开合状态挂到 <html>，让 CSS 把评论按钮先淡出
+      document.documentElement.dataset.readOpen = open ? '1' : '0';
       // 面板从按钮上方展开：先放出来再标记，过渡才有起点
       if (open) requestAnimationFrame(() => panel.classList.add('is-open'));
       else panel.classList.remove('is-open');
