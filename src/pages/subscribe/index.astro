@@ -2,22 +2,26 @@
 /**
  * 订阅页。
  *
- * 一个纯静态站点能提供的订阅方式其实只有 RSS，问题是「有几个源、分别收什么」
- * 从来没在页面上说清楚过。这一页把现有的七个源摊开：
- *   - 全文 RSS（带封面与音频 enclosure）
- *   - 五个分类源（只收这一类）
- *   - 评论源（有人回了什么）
- * 每条都能一键复制地址，粘进任意阅读器即可。
+ * 一个纯静态站点能提供的订阅方式只有 RSS，问题在于「有哪些源、分别收什么」
+ * 从来没在页面上说清楚，而把七个源排成七张同构卡又会让人以为它们一样重要。
+ * 现在只分两层：
+ *   - 上面一张主卡：全文 RSS，带一条真正可选中、可复制的地址（不是禁用输入框的样子）
+ *   - 下面一张列表：五个分类源 + 评论源，一行一个，只留名字、一句说明、篇数和两个图标钮
+ *
+ * 地址在运行时按 location.origin 拼出来：本地预览是 127.0.0.1，
+ * 真域名就是真域名。构建时没有 SITE_URL 也不会再出现 example.com 这种假地址。
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHero from '@/components/PageHero.astro';
 import { VISIBLE_CATEGORIES, SITE } from '@/config';
 import { getPosts } from '@/lib/posts';
-import { asset } from '@/lib/url';
+import { url } from '@/lib/url';
 import { formatDate } from '@/lib/format';
 
 const origin = Astro.site ?? Astro.url;
 const abs = (path: string) => new URL(path, origin).href;
+/** 构建时没配 SITE_URL 时，退回相对路径；真正的地址由页面脚本按当前主机补全 */
+const display = (path: string) => (Astro.site ? abs(path) : url(path));
 
 const posts = await getPosts();
 const latest = posts[0];
@@ -31,17 +35,18 @@ type Feed = {
   accent?: string;
 };
 
+const main: Feed = {
+  id: 'all',
+  name: '全文 RSS',
+  desc: '所有已发布文章，带封面与播客音频附件。新文章发布当天就会进来。',
+  path: SITE.links.rss,
+  count: posts.length,
+};
+
 const feeds: Feed[] = [
-  {
-    id: 'all',
-    name: '全文 RSS',
-    desc: '所有已发布文章，带封面与播客音频附件。新文章发布当天就会进来。',
-    path: SITE.links.rss,
-    count: posts.length,
-  },
   ...VISIBLE_CATEGORIES.map((def) => ({
     id: def.slug,
-    name: `${def.name} · 分类源`,
+    name: `${def.name}`,
     desc: def.lead,
     path: `/categories/${def.slug}/rss.xml`,
     count: posts.filter((post) => post.data.category === def.name).length,
@@ -49,7 +54,7 @@ const feeds: Feed[] = [
   })),
   {
     id: 'comments',
-    name: '评论源',
+    name: '评论',
     desc: '最近通过审核的评论（已去掉邮箱与 IP）。想跟进讨论时用这个。',
     path: '/comments/rss.xml',
   },
@@ -68,44 +73,102 @@ const feeds: Feed[] = [
       lead="没有邮件列表，也没有推送打扰。这里只有 RSS —— 你想读的时候打开阅读器，文章都在。"
     >
       <ul class="hero__meta">
-        <li><strong>{feeds.length}</strong> 个订阅源</li>
+        <li><strong>{feeds.length + 1}</strong> 个订阅源</li>
         <li><strong>{posts.length}</strong> 篇文章</li>
         {latest && <li>最近更新 {formatDate(latest.data.pubDate)}</li>}
       </ul>
     </PageHero>
 
-    <ul class="feed-grid">
-      {
-        feeds.map((feed, index) => (
-          <li class="feed-card" data-accent={feed.accent} data-reveal style={`--i:${index}`}>
-            <div class="feed-card__head">
-              <span class="feed-card__badge" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
-                  <path d="M4.5 15.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" fill="currentColor" stroke="none" />
-                  <path d="M4.5 10.5a5 5 0 0 1 5 5" stroke-linecap="round" />
-                  <path d="M4.5 6a9.5 9.5 0 0 1 9.5 9.5" stroke-linecap="round" />
-                </svg>
+    <section class="feed-main" aria-labelledby="feed-main-title" data-reveal>
+      <div class="feed-main__head">
+        <span class="feed-main__badge" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="5" cy="15" r="1.4" fill="currentColor" stroke="none" />
+            <path d="M4.4 10.2a5.4 5.4 0 0 1 5.4 5.4" stroke-linecap="round" />
+            <path d="M4.4 5.4a10.2 10.2 0 0 1 10.2 10.2" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div class="feed-main__titles">
+          <h2 id="feed-main-title" class="feed-main__title">{main.name}</h2>
+          <p class="feed-main__desc">{main.desc}</p>
+        </div>
+        <span class="feed-main__count">{main.count} 篇</span>
+      </div>
+
+      <div class="feed-main__row">
+        <input
+          class="feed-main__url"
+          type="text"
+          readonly
+          value={display(main.path)}
+          data-feed-input={main.path}
+          aria-label="全文 RSS 地址"
+          spellcheck="false"
+          onfocus="this.select()"
+        />
+        <button type="button" class="feed-main__copy" data-copy={main.path}>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="7.2" y="7.2" width="8.6" height="9.6" rx="1.6" />
+            <path d="M12.4 7.2V5.2a1.6 1.6 0 0 0-1.6-1.6H5.8A1.6 1.6 0 0 0 4.2 5.2v7.2c0 .88.72 1.6 1.6 1.6h1.4" />
+          </svg>
+          <span>复制地址</span>
+        </button>
+        <a class="feed-main__open" href={url(main.path)} target="_blank" rel="noopener noreferrer">
+          打开 XML
+        </a>
+      </div>
+    </section>
+
+    <section class="feed-list" aria-labelledby="feed-list-title" data-reveal>
+      <div class="feed-list__head">
+        <h2 id="feed-list-title" class="feed-list__title">分类与评论</h2>
+        <p class="feed-list__note">只想读某一类，或只想跟进讨论时用这些。</p>
+      </div>
+
+      <ul class="feed-rows">
+        {
+          feeds.map((feed) => (
+            <li class="feed-row" data-accent={feed.accent}>
+              <span class="feed-row__dot" aria-hidden="true" />
+              <span class="feed-row__text">
+                <span class="feed-row__name">
+                  {feed.name}
+                  {feed.count != null && <span class="feed-row__count">{feed.count} 篇</span>}
+                </span>
+                <span class="feed-row__desc">{feed.desc}</span>
               </span>
-              <h2 class="feed-card__name">{feed.name}</h2>
-              {feed.count != null && <span class="feed-card__count">{feed.count} 篇</span>}
-            </div>
-
-            <p class="feed-card__desc">{feed.desc}</p>
-
-            <code class="feed-card__url">{abs(feed.path)}</code>
-
-            <div class="feed-card__actions">
-              <button type="button" class="feed-card__copy" data-copy={abs(feed.path)}>
-                复制地址
-              </button>
-              <a class="feed-card__open" href={asset(feed.path)} target="_blank" rel="noopener noreferrer">
-                打开 →
-              </a>
-            </div>
-          </li>
-        ))
-      }
-    </ul>
+              <span class="feed-row__actions">
+                <button
+                  type="button"
+                  class="feed-row__btn"
+                  data-copy={feed.path}
+                  aria-label={`复制${feed.name}订阅地址`}
+                  title="复制地址"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <rect x="7.2" y="7.2" width="8.6" height="9.6" rx="1.6" />
+                    <path d="M12.4 7.2V5.2a1.6 1.6 0 0 0-1.6-1.6H5.8A1.6 1.6 0 0 0 4.2 5.2v7.2c0 .88.72 1.6 1.6 1.6h1.4" />
+                  </svg>
+                </button>
+                <a
+                  class="feed-row__btn"
+                  href={url(feed.path)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`打开${feed.name}订阅源`}
+                  title="打开 XML"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M8.4 4.6H5.4a1.8 1.8 0 0 0-1.8 1.8v8.2a1.8 1.8 0 0 0 1.8 1.8h8.2a1.8 1.8 0 0 0 1.8-1.8v-3" />
+                    <path d="M11.4 4.6h4v4M15.2 4.8 9.6 10.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
 
     <section class="feed-note" data-reveal>
       <h2 class="feed-note__title">用什么读</h2>
@@ -116,9 +179,7 @@ const feeds: Feed[] = [
         </div>
         <div>
           <h3>浏览器直接看</h3>
-          <p>
-            不想装阅读器也行：点「打开」看到的是原始 XML，装个 RSS 预览扩展就能排版阅读。
-          </p>
+          <p>不想装阅读器也行：点「打开 XML」看到的是原始 XML，装个 RSS 预览扩展就能排版阅读。</p>
         </div>
         <div>
           <h3>不想订阅</h3>
@@ -130,153 +191,321 @@ const feeds: Feed[] = [
 </BaseLayout>
 
 <script>
+  /**
+   * 地址按当前主机的 origin 重新拼：构建时的 SITE_URL 可能没配，
+   * 预览用的又是 127.0.0.1，写死哪一种都会有一边看到假地址。
+   */
+  const absolute = (path: string) => {
+    try {
+      return new URL(path, location.origin).href;
+    } catch {
+      return path;
+    }
+  };
+
+  document.querySelectorAll<HTMLInputElement>('[data-feed-input]').forEach((input) => {
+    const path = input.dataset.feedInput || input.value;
+    input.value = absolute(path);
+    input.dataset.feedInput = input.value;
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
-    const label = button.textContent;
+    const label = button.querySelector('span')?.textContent ?? '';
+    const text = button.querySelector('span');
+
     button.addEventListener('click', async () => {
-      const text = button.dataset.copy || '';
+      const value = absolute(button.dataset.copy || '');
       try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(value);
       } catch {
         // 非 HTTPS 或没给权限时退回手选
         const area = document.createElement('textarea');
-        area.value = text;
+        area.value = value;
         document.body.append(area);
         area.select();
         document.execCommand('copy');
         area.remove();
       }
-      button.textContent = '已复制';
       button.dataset.done = 'true';
-      setTimeout(() => {
-        button.textContent = label;
+      if (text) text.textContent = '已复制';
+      window.setTimeout(() => {
         button.dataset.done = 'false';
+        if (text) text.textContent = label;
       }, 1600);
     });
   });
 </script>
 
 <style>
-  .feed-grid {
-    display: grid;
-    gap: 1rem;
-    margin: 2.5rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  @media (min-width: 720px) {
-    .feed-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .feed-grid > li:first-child {
-      grid-column: 1 / -1;
-    }
-  }
-
-  .feed-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+  /* ── 主卡：全文 RSS ── */
+  .feed-main {
+    margin-top: 2rem;
     padding: 1.25rem;
     border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
     border-radius: var(--borderRadiusXLarge);
-    background-color: var(--colorNeutralBackground1);
+    background-color: var(--colorNeutralCardBackground);
     box-shadow: var(--shadow2);
-    transition: box-shadow var(--durationNormal) var(--curveEasyEase);
   }
 
-  .feed-card:hover {
-    box-shadow: var(--shadow8);
-  }
-
-  .feed-card__head {
+  .feed-main__head {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    align-items: flex-start;
+    gap: 0.75rem;
   }
 
-  .feed-card__badge {
+  .feed-main__badge {
     display: grid;
+    flex: none;
     place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: var(--borderRadiusMedium);
-    background-color: var(--cat-tint, var(--colorBrandBackground2));
-    color: var(--cat-ink, var(--colorBrandForeground1));
+    background-color: var(--colorBrandBackground2);
+    color: var(--colorBrandForeground1);
   }
 
-  .feed-card__name {
+  .feed-main__titles {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .feed-main__title {
+    margin: 0;
     color: var(--colorNeutralForeground1);
-    font-size: 1rem;
+    font-size: 1.0625rem;
     font-weight: var(--fontWeightSemibold);
+    line-height: 1.5rem;
   }
 
-  .feed-card__count {
-    margin-left: auto;
-    color: var(--colorNeutralForeground4);
-    font-size: 0.75rem;
-  }
-
-  .feed-card__desc {
+  .feed-main__desc {
+    margin: 0.1875rem 0 0;
     color: var(--colorNeutralForeground3);
     font-size: 0.8125rem;
     line-height: 1.375rem;
   }
 
-  .feed-card__url {
-    display: block;
-    padding: 0.4375rem 0.625rem;
-    border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
-    border-radius: var(--borderRadiusMedium);
-    background-color: var(--colorNeutralBackground2);
-    color: var(--colorNeutralForeground2);
-    font-family: var(--fontFamilyMonospace);
+  .feed-main__count {
+    flex: none;
+    padding: 0 0.4375rem;
+    border-radius: var(--borderRadiusCircular);
+    background-color: var(--colorNeutralBackground3);
+    color: var(--colorNeutralForeground3);
     font-size: 0.75rem;
     line-height: 1.25rem;
-    overflow-x: auto;
-    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
-  .feed-card__actions {
+  .feed-main__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin-top: 0.25rem;
+    margin-top: 0.875rem;
   }
 
-  .feed-card__copy {
-    padding: 0.25rem 0.75rem;
+  /* 真的是一枚可选中、可全选的输入框，不是「灰底假装是输入框」 */
+  .feed-main__url {
+    min-width: 0;
+    flex: 1 1 18rem;
+    height: 2.25rem;
+    padding-inline: 0.75rem;
     border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
     border-radius: var(--borderRadiusMedium);
     background-color: var(--colorNeutralBackground1);
     color: var(--colorNeutralForeground1);
+    font-family: var(--fontFamilyMonospace);
     font-size: 0.75rem;
     line-height: 1.25rem;
+    text-overflow: ellipsis;
+  }
+
+  .feed-main__url:focus {
+    outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+    outline-offset: -1px;
+  }
+
+  .feed-main__copy {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2.25rem;
+    padding-inline: 0.75rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorNeutralBackground1);
+    color: var(--colorNeutralForeground1);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: var(--fontWeightSemibold);
     cursor: pointer;
-    transition: background-color var(--durationFast) var(--curveEasyEase);
+    transition:
+      background-color var(--durationFast) var(--curveEasyEase),
+      border-color var(--durationFast) var(--curveEasyEase);
   }
 
-  .feed-card__copy:hover {
+  .feed-main__copy svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .feed-main__copy:hover {
     background-color: var(--colorSubtleBackgroundHover);
+    border-color: var(--colorNeutralStroke1Hover);
   }
 
-  .feed-card__copy[data-done='true'] {
+  .feed-main__copy[data-done='true'] {
     border-color: transparent;
     background-color: var(--colorBrandBackground2);
     color: var(--colorBrandForeground1);
   }
 
-  .feed-card__open {
+  .feed-main__open {
+    flex: none;
     color: var(--colorBrandForeground1);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    padding-inline: 0.25rem;
     text-decoration: none;
   }
 
-  .feed-card__open:hover {
+  .feed-main__open:hover {
     text-decoration: underline;
   }
 
+  /* ── 列表：分类源 + 评论源 ── */
+  .feed-list {
+    margin-top: 2.5rem;
+  }
+
+  .feed-list__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .feed-list__title {
+    margin: 0;
+    color: var(--colorNeutralForeground1);
+    font-size: 1rem;
+    font-weight: var(--fontWeightSemibold);
+  }
+
+  .feed-list__note {
+    margin: 0;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.8125rem;
+  }
+
+  .feed-rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusXLarge);
+    background-color: var(--colorNeutralCardBackground);
+    overflow: hidden;
+    list-style: none;
+  }
+
+  .feed-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    transition: background-color var(--durationFast) var(--curveEasyEase);
+  }
+
+  .feed-row + .feed-row {
+    border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  }
+
+  .feed-row:hover {
+    background-color: var(--colorSubtleBackgroundHover);
+  }
+
+  .feed-row__dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--borderRadiusCircular);
+    background-color: var(--cat-solid, var(--colorBrandStroke1));
+  }
+
+  .feed-row__text {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .feed-row__name {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    color: var(--colorNeutralForeground1);
+    font-size: 0.875rem;
+    font-weight: var(--fontWeightSemibold);
+    line-height: 1.375rem;
+  }
+
+  .feed-row__count {
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+    font-weight: var(--fontWeightRegular);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .feed-row__desc {
+    overflow: hidden;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .feed-row__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .feed-row__btn {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: var(--borderRadiusMedium);
+    background: transparent;
+    color: var(--colorNeutralForeground3);
+    cursor: pointer;
+    transition:
+      background-color var(--durationFast) var(--curveEasyEase),
+      color var(--durationFast) var(--curveEasyEase);
+  }
+
+  .feed-row__btn svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .feed-row__btn:hover {
+    background-color: var(--colorSubtleBackgroundHover);
+    color: var(--colorNeutralForeground1);
+  }
+
+  .feed-row__btn[data-done='true'] {
+    background-color: var(--colorBrandBackground2);
+    color: var(--colorBrandForeground1);
+  }
+
+  /* ── 说明 ── */
   .feed-note {
     margin-top: 3rem;
     padding-top: 1.75rem;
@@ -284,7 +513,8 @@ const feeds: Feed[] = [
   }
 
   .feed-note__title {
-    font-size: 1.0625rem;
+    margin: 0;
+    font-size: 1rem;
     font-weight: var(--fontWeightSemibold);
     color: var(--colorNeutralForeground1);
   }
@@ -302,15 +532,33 @@ const feeds: Feed[] = [
   }
 
   .feed-note__grid h3 {
+    margin: 0;
     font-size: 0.875rem;
     font-weight: var(--fontWeightSemibold);
     color: var(--colorNeutralForeground1);
   }
 
   .feed-note__grid p {
-    margin-top: 0.375rem;
+    margin: 0.375rem 0 0;
     color: var(--colorNeutralForeground3);
     font-size: 0.8125rem;
     line-height: 1.5rem;
+  }
+
+  @media (max-width: 560px) {
+    .feed-main {
+      padding: 1rem;
+    }
+
+    .feed-row {
+      padding: 0.75rem;
+    }
+
+    .feed-row__desc {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
   }
 </style>

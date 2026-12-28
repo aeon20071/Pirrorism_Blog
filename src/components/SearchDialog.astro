@@ -77,7 +77,7 @@ const pool = posts.map((post) => {
 
       <input
         id="search-input"
-        type="search"
+        type="text"
         autocomplete="off"
         spellcheck="false"
         placeholder="搜索文章标题与正文…"
@@ -89,9 +89,13 @@ const pool = posts.map((post) => {
       <button
         type="button"
         data-search-close
-        class="shrink-0 rounded-md border border-stroke-subtle px-s py-xxs text-caption1 text-fg3 transition-colors hover:bg-subtle-hover hover:text-fg1"
+        aria-label="关闭搜索"
+        title="关闭（Esc）"
+        class="grid size-8 shrink-0 place-items-center rounded-md border border-stroke-subtle text-fg3 transition-colors hover:bg-subtle-hover hover:text-fg1"
       >
-        Esc
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="size-4" aria-hidden="true">
+          <path d="m6 6 8 8M14 6l-8 8" stroke-linecap="round"></path>
+        </svg>
       </button>
     </div>
 
@@ -115,12 +119,10 @@ const pool = posts.map((post) => {
     <!-- 结果列表 -->
     <ul id="search-results" class="flex-1 overflow-y-auto px-s pb-s"></ul>
 
-    <!-- 键位提示：只在有键盘的设备上出现 -->
+    <!-- 键位提示：一条就够。分四段排开像说明书，反而没人读 -->
     <div class="search-hints flex items-center gap-m border-t border-stroke-subtle px-l py-s">
-      <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-      <span><kbd>Enter</kbd> 打开</span>
-      <span><kbd>Esc</kbd> 关闭</span>
-      <span class="ml-auto"><kbd>Ctrl</kbd>+<kbd>K</kbd> 随时唤起</span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 打开</span>
+      <span class="ml-auto"><kbd>Ctrl</kbd>+<kbd>K</kbd> 唤起</span>
     </div>
   </div>
 </dialog>

@@ -1,5 +1,11 @@
 ---
-/** 标签总览：标签云，字号按文章数分三档。 */
+/**
+ * 标签总览：标签云，字号按文章数分三档。
+ *
+ * 之前整块云包在一张描边卡里，看着像一个待填的表单；51 个标签平铺也没有入口，
+ * 想找某个词只能靠眼睛扫。现在去掉外框，顶上给一条搜索框（只在本地过滤，
+ * 不发请求），字号三档拉开差距，数量少但确实存在的标签不再和中档挤在一起。
+ */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getPosts, getTags } from '@/lib/posts';
 import { tagUrl } from '@/lib/url';
@@ -9,12 +15,11 @@ const tags = (await getTags()).sort((a, b) => b[1].length - a[1].length);
 const posts = await getPosts();
 const max = Math.max(1, ...tags.map(([, list]) => list.length));
 
-/** 文章数映射到三档字号，避免标签云大小差得太夸张 */
+/** 文章数映射到三档字号：>60% 大、2 篇及以下小，其余中档 */
 const sizeClass = (count: number) => {
-  const ratio = count / max;
-  if (ratio > 0.66) return 'tag-pill--lg';
-  if (ratio > 0.33) return '';
-  return 'tag-pill--sm';
+  if (count / max > 0.6) return 'tag-pill--lg';
+  if (count <= 2) return 'tag-pill--sm';
+  return '';
 };
 ---
 
@@ -34,18 +39,39 @@ const sizeClass = (count: number) => {
 
     {
       tags.length > 0 ? (
-        <div class="tag-panel">
-          <p class="tag-panel__note">按文章数从多到少排列</p>
-          <ul class="tag-cloud">
+        <div class="tag-panel" data-tag-panel>
+          <div class="tag-panel__bar">
+            <label class="tag-search">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5" />
+                <path d="M13.2 13.2 17 17" stroke-linecap="round" />
+              </svg>
+              <input
+                type="text"
+                data-tag-filter
+                placeholder="输入关键词筛选标签"
+                aria-label="筛选标签"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+            <p class="tag-panel__note">
+              按文章数从多到少排列 · <span data-tag-count>{tags.length}</span> 个
+            </p>
+          </div>
+
+          <ul class="tag-cloud" data-tag-cloud>
             {tags.map(([name, list]) => (
-              <li data-reveal>
+              <li data-reveal data-tag-name={name}>
                 <a class:list={['tag-pill', sizeClass(list.length)]} href={tagUrl(name)}>
                   <span class="tag-pill__name">#{name}</span>
-                  <span class="tag-pill__count">{list.length}</span>
+                  {list.length > 1 && <span class="tag-pill__count">{list.length}</span>}
                 </a>
               </li>
             ))}
           </ul>
+
+          <p class="tag-panel__empty" data-tag-empty hidden>没有匹配的标签，换个词试试。</p>
         </div>
       ) : (
         <p class="empty-state">还没有任何标签。</p>
@@ -53,3 +79,28 @@ const sizeClass = (count: number) => {
     }
   </div>
 </BaseLayout>
+
+<script>
+  const panel = document.querySelector<HTMLElement>('[data-tag-panel]');
+  if (panel) {
+    const input = panel.querySelector<HTMLInputElement>('[data-tag-filter]');
+    const items = [...panel.querySelectorAll<HTMLElement>('[data-tag-name]')];
+    const count = panel.querySelector<HTMLElement>('[data-tag-count]');
+    const empty = panel.querySelector<HTMLElement>('[data-tag-empty]');
+
+    const apply = () => {
+      const keyword = (input?.value || '').trim().toLowerCase();
+      let shown = 0;
+      for (const item of items) {
+        const hit = !keyword || (item.dataset.tagName || '').toLowerCase().includes(keyword);
+        item.hidden = !hit;
+        if (hit) shown += 1;
+      }
+      if (count) count.textContent = String(shown);
+      if (empty) empty.hidden = shown > 0;
+    };
+
+    input?.addEventListener('input', apply);
+    apply();
+  }
+</script>

@@ -5,6 +5,11 @@
  * 样式在 post.css（post.css 里那套 .js [data-reveal] 规则是全站复用的），
  * 文章页的正文块由 PostLayout 自己的观察器负责——它必须等代码块包好再收集目标。
  * 这里只管页头、卡片这类结构性元素，两边目标不重叠。
+ *
+ * 两条保险：
+ *   1. 首屏内的元素直接显示，不参与观察。否则首屏标题要靠第一次回调节点才亮，
+ *      慢一帧、或者截图/打印/无头浏览器里没等到回调，整块就是黑的。
+ *   2. 打印前全部显示，别把 opacity: 0 带进 PDF。
  */
 ---
 
@@ -16,19 +21,29 @@
     if (reduce || !('IntersectionObserver' in window)) {
       targets.forEach((el) => el.classList.add('is-in'));
     } else {
+      const fold = window.innerHeight * 0.92;
+      /** 首屏内（含稍微压线）的元素：直接显示 */
+      const above = targets.filter((el) => el.getBoundingClientRect().top < fold);
+      above.forEach((el) => el.classList.add('is-in'));
+
       const observer = new IntersectionObserver(
         (entries) => {
           const visible = entries.filter((entry) => entry.isIntersecting);
           visible.forEach((entry, index) => {
             const el = entry.target as HTMLElement;
-            el.style.setProperty('--reveal-delay', `${Math.min(index * 45, 270)}ms`);
+            el.style.setProperty('--reveal-delay', `${Math.min(index * 30, 120)}ms`);
             el.classList.add('is-in');
             observer.unobserve(el);
           });
         },
         { rootMargin: '0px 0px -6% 0px', threshold: 0.01 },
       );
-      targets.forEach((el) => observer.observe(el));
+
+      targets.filter((el) => !above.includes(el)).forEach((el) => observer.observe(el));
+
+      window.addEventListener('beforeprint', () => {
+        targets.forEach((el) => el.classList.add('is-in'));
+      });
     }
   }
 </script>

@@ -143,15 +143,17 @@ const ld = [
                 </a>
               )
             }
-            <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
-            <span class="post-meta__sep" aria-hidden="true">·</span>
-            <span>{readingMinutes(post.body)} 分钟阅读</span>
+            <span class="post-meta__unit"><time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time></span>
+            <span class="post-meta__unit">
+              <span class="post-meta__sep" aria-hidden="true">·</span>
+              <span>{readingMinutes(post.body)} 分钟阅读</span>
+            </span>
             {
               showUpdated && (
-                <>
+                <span class="post-meta__unit">
                   <span class="post-meta__sep" aria-hidden="true">·</span>
                   <span>更新于 {formatDate(updatedDate!)}</span>
-                </>
+                </span>
               )
             }
             {draft && <span class="post-draft">草稿</span>}
@@ -417,29 +419,32 @@ const ld = [
   });
 
   /* ── 1. 滚动入场 ─────────────────────────────────────────
-   * 页头元素和正文每个块错峰浮现；同一批进入视口的元素间隔 45ms。
+   * 只收集带 data-reveal 的结构块（页头、页尾卡片）。正文段落不做逐段动画：
+   * 边读边有文字从透明浮上来，滚一快就像页面在抖。
    */
-  const revealTargets = [
-    ...document.querySelectorAll<HTMLElement>('[data-reveal]'),
-    ...document.querySelectorAll<HTMLElement>('.prose > *'),
-  ];
+  const revealTargets = [...document.querySelectorAll<HTMLElement>('[data-reveal]')];
 
   if (reduceMotion || !('IntersectionObserver' in window)) {
     revealTargets.forEach((el) => el.classList.add('is-in'));
   } else {
+    // 首屏内的结构块直接显示：不能指望第一次观察器回调来决定标题可见不可见
+    const fold = window.innerHeight * 0.92;
+    const aboveFold = revealTargets.filter((el) => el.getBoundingClientRect().top < fold);
+    aboveFold.forEach((el) => el.classList.add('is-in'));
+
     const revealer = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((entry) => entry.isIntersecting);
         visible.forEach((entry, index) => {
           const el = entry.target as HTMLElement;
-          el.style.setProperty('--reveal-delay', `${Math.min(index * 45, 270)}ms`);
+          el.style.setProperty('--reveal-delay', `${Math.min(index * 30, 120)}ms`);
           el.classList.add('is-in');
           revealer.unobserve(el);
         });
       },
       { rootMargin: '0px 0px -6% 0px', threshold: 0.05 },
     );
-    revealTargets.forEach((el) => revealer.observe(el));
+    revealTargets.filter((el) => !aboveFold.includes(el)).forEach((el) => revealer.observe(el));
   }
 
   /* ── 2. 进度条 / 目录高亮 / 封面视差 ──────────────────────

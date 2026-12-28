@@ -4,7 +4,7 @@
  *
  * 独立博客之间互相指路的地方，也是这一站唯一「不按文章组织」的页面。
  *   - 数据在 src/data/links.json，后台「友链」页增删改；
- *   - 卡片给头像、一句话、最近更新（有 RSS 才显示，取不到就不显示，不编时间）；
+ *   - 卡片给头像、一句话、站名 + 「有订阅源 / 自哪年起」；取不到的信息就不写，不编时间；
  *   - 头像留空时用名字首字生成色块：不去抓外站 favicon，省一次第三方请求。
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
@@ -68,7 +68,16 @@ const letters = items.map((item) => item.name.trim().slice(0, 1).toUpperCase());
                   <span class="link-card__desc">{item.desc}</span>
                   <span class="link-card__host">
                     {new URL(item.url).hostname.replace(/^www\./, '')}
-                    {item.rss && <span class="link-card__rss">有订阅源</span>}
+                    {item.rss && (
+                      <span class="link-card__tag">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                          <circle cx="5.4" cy="14.6" r="1.2" fill="currentColor" stroke="none" />
+                          <path d="M4.6 10.4a5 5 0 0 1 5 5M4.6 6a9.4 9.4 0 0 1 9.4 9.4" stroke-linecap="round" />
+                        </svg>
+                        订阅源
+                      </span>
+                    )}
+                    {item.since && <span class="link-card__tag">自 {item.since}</span>}
                   </span>
                 </span>
               </a>

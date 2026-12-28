@@ -53,6 +53,8 @@ const icons = {
   folder: S('<path d="M2.8 5.2A1.2 1.2 0 0 1 4 4h3.4l1.4 1.8h7.2A1.2 1.2 0 0 1 17.2 7v7.8A1.2 1.2 0 0 1 16 16H4a1.2 1.2 0 0 1-1.2-1.2z"/>'),
   git: S('<circle cx="6" cy="5.4" r="1.9"/><circle cx="6" cy="14.6" r="1.9"/><circle cx="14" cy="9" r="1.9"/><path d="M6 7.3v5.4"/><path d="M6 8.6c0 2.6 8 1.4 8-2.4"/>'),
   play: S('<path d="M6.6 4.4l9 5.6-9 5.6z"/>'),
+  playFill: SF('<path d="M6.6 4.4l9 5.6-9 5.6z"/>'),
+  pauseFill: SF('<rect x="6.2" y="4.6" width="2.8" height="10.8" rx="1"/><rect x="11" y="4.6" width="2.8" height="10.8" rx="1"/>'),
   wave: S('<path d="M3.4 8.2v3.6M6.8 5.6v8.8M10 3.4v13.2M13.2 6.6v6.8M16.6 8.6v2.8"/>'),
   ghMark: SF('<g transform="scale(0.8333)"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></g>', 'aria-hidden="true"'),
   mailBox: S('<rect x="2.6" y="4.8" width="14.8" height="10.4" rx="1.6"/><path d="M3.4 5.8L10 10.6l6.6-4.8"/>'),
@@ -3766,10 +3768,15 @@ async function viewMedia(route, root) {
                  <span class="audio-card__icon">${icons.wave}</span>
                  <div class="audio-card__text">
                    <strong>${esc(item.name)}</strong>
-                   <span>${fmtBytes(item.size)} · 拖动进度条试听</span>
+                   <span>${fmtBytes(item.size)} · 音频</span>
                  </div>
                </div>
-               <audio src="${esc(item.path)}" controls preload="metadata"></audio>
+               <div class="audio-player">
+                 <button type="button" class="audio-player__btn" data-audio-toggle aria-label="播放">${icons.playFill}</button>
+                 <input type="range" class="audio-player__seek" data-audio-seek min="0" max="1000" value="0" step="1" aria-label="播放进度" />
+                 <span class="audio-player__time"><b data-audio-cur>0:00</b><span aria-hidden="true">/</span><span data-audio-dur>--:--</span></span>
+               </div>
+               <audio data-audio src="${esc(item.path)}" preload="metadata"></audio>
              </div>`
           : `<div class="preview preview--file">${icons.file}<span>这个类型不能内嵌预览，用下面的按钮在新标签里打开。</span></div>`;
 
@@ -3826,6 +3833,59 @@ async function viewMedia(route, root) {
         <button class="btn btn--secondary" data-p-copy>${icons.copy}<span>复制路径</span></button>
         <button class="btn btn--primary" data-p-replace>${icons.upload}<span>替换文件</span></button>`;
       if (!foot.parentElement) drawer.el.appendChild(foot);
+
+      /* 音频用自绘播放器：原生 <audio controls> 的胶囊宽度由浏览器决定，
+         会在加载和打开抽屉时变长变短，和 Fluent 的控件也对不上 */
+      const raw = drawer.el.querySelector('[data-audio]');
+      if (raw) {
+        const btn = drawer.el.querySelector('[data-audio-toggle]');
+        const seek = drawer.el.querySelector('[data-audio-seek]');
+        const cur = drawer.el.querySelector('[data-audio-cur]');
+        const dur = drawer.el.querySelector('[data-audio-dur]');
+        const mmss = (s) => {
+          if (!Number.isFinite(s) || s < 0) return '0:00';
+          const m = Math.floor(s / 60);
+          const sec = Math.floor(s % 60);
+          return `${m}:${String(sec).padStart(2, '0')}`;
+        };
+        const paintSeek = () => {
+          const p = raw.duration ? raw.currentTime / raw.duration : 0;
+          const pct = Math.max(0, Math.min(100, p * 100));
+          seek.value = String(Math.round(pct * 10));
+          seek.style.setProperty('--p', `${pct.toFixed(2)}%`);
+          cur.textContent = mmss(raw.currentTime);
+        };
+        const paintDur = () => {
+          dur.textContent = mmss(raw.duration);
+          paintSeek();
+        };
+        if (raw.readyState >= 1) paintDur();
+        else raw.addEventListener('loadedmetadata', paintDur, { once: true });
+        raw.addEventListener('timeupdate', paintSeek);
+        raw.addEventListener('play', () => {
+          btn.innerHTML = icons.pauseFill;
+          btn.setAttribute('aria-label', '暂停');
+        });
+        raw.addEventListener('pause', () => {
+          btn.innerHTML = icons.playFill;
+          btn.setAttribute('aria-label', '播放');
+        });
+        raw.addEventListener('ended', () => {
+          raw.currentTime = 0;
+          paintSeek();
+        });
+        btn.addEventListener('click', () => {
+          if (raw.paused) raw.play().catch(() => {});
+          else raw.pause();
+        });
+        seek.addEventListener('input', () => {
+          const v = Number(seek.value) / 1000;
+          if (Number.isFinite(raw.duration)) raw.currentTime = v * raw.duration;
+          seek.style.setProperty('--p', `${(v * 100).toFixed(2)}%`);
+          cur.textContent = mmss(v * (Number.isFinite(raw.duration) ? raw.duration : 0));
+        });
+        paintSeek();
+      }
     };
 
     const step = (delta) => {

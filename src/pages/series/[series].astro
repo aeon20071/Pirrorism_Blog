@@ -56,7 +56,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
               <span class="series-path__title">{post.data.title}</span>
               <span class="series-path__desc">{post.data.description}</span>
               <span class="series-path__meta">
-                {formatDate(post.data.pubDate)} · {readingMinutes(post.body)} 分钟
+                第 {index + 1}/{total} 篇 · {formatDate(post.data.pubDate)} · {readingMinutes(post.body)} 分钟
               </span>
             </a>
           </li>
@@ -199,6 +199,15 @@ const pad = (n: number) => String(n).padStart(2, '0');
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  /* 手机上一张卡只留一行摘要：八张卡各两行会把阅读路径拉成三屏，
+     系列页的用处是「看顺序、挑一篇」，不是在这里把每篇读完 */
+  @media (max-width: 520px) {
+    .series-path__desc {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
   }
 
   .series-path__meta {

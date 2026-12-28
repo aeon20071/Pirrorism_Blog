@@ -97,6 +97,12 @@
   const initial = (document.documentElement.dataset.themePref as Pref) || 'auto';
   syncLabel(ORDER.includes(initial) ? initial : 'auto');
 
+  // 别的入口（移动端抽屉的三态分段控件）改了主题，标签也要跟上
+  window.addEventListener('themechange', (event) => {
+    const pref = (event as CustomEvent<{ pref?: Pref }>).detail?.pref;
+    if (pref && ORDER.includes(pref)) syncLabel(pref);
+  });
+
   button?.addEventListener('click', () => {
     const root = document.documentElement;
     const current = (root.dataset.themePref as Pref) || 'auto';

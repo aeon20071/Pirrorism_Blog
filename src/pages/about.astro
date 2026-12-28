@@ -1,9 +1,20 @@
 ---
-/** 关于页。内容直接写在这里（不是内容集合），改文案改这个文件即可。 */
+/**
+ * 关于页。
+ *
+ * 以前是一整页纯文本：一个大标题顶着三节正文，字号和正文一样，读完不知道
+ * 「作者是谁」在哪。现在改成三块：
+ *   1. 作者卡（头像、名字、所在地、一句话介绍、联系方式）—— 这页首先是个人
+ *   2. 这个站的来路（技术上怎么搭的，做成两列清单，不再是长 bullet 串）
+ *   3. 联系与订阅（一行一条，带图标，邮箱可直接复制）
+ * 内容仍然写在这个文件里，改文案改这里即可。
+ */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SITE } from '@/config';
+import PageHero from '@/components/PageHero.astro';
+import { SITE, VISIBLE_CATEGORIES } from '@/config';
 import { personLd, breadcrumbLd } from '@/lib/seo';
-import { url } from '@/lib/url';
+import { getPosts, getTags } from '@/lib/posts';
+import { asset, url } from '@/lib/url';
 
 const origin = Astro.site ?? Astro.url;
 /** 关于页就是作者的 Entity 主页：Person + 面包屑 */
@@ -17,48 +28,370 @@ const ld = [
     origin,
   ),
 ];
+
+const posts = await getPosts();
+const tags = await getTags();
+const firstYear = posts.length
+  ? new Date(Math.min(...posts.map((post) => +new Date(post.data.pubDate)))).getFullYear()
+  : null;
+
+const stack: Array<{ name: string; what: string }> = [
+  { name: 'Astro', what: '静态站点框架，文章走 Content Collections，构建时就是 HTML' },
+  { name: 'Tailwind CSS', what: '样式，断点与间距直接映射 Fluent 2 的设计变量' },
+  { name: 'Pagefind', what: '站内全文搜索，索引在构建时生成，不发一次请求' },
+  { name: 'Video.js 10', what: '视频播放器；播客文章里换成了自绘的悬浮播放条' },
+  { name: '自建评论服务', what: '本机 Node 进程，带验证码、审核与反垃圾，不用第三方账号' },
+  { name: 'Node + JSON', what: '后台、浏览计数、评论与收藏都落在本机的 JSON 文件里，没有外部数据库' },
+];
 ---
 
-<BaseLayout
-  title="关于"
-  description={`关于 ${SITE.title}`}
-  jsonLd={ld}
-  imageAlt={`关于 ${SITE.title}`}
->
+<BaseLayout title="关于" description={`关于 ${SITE.title}`} jsonLd={ld} imageAlt={`关于 ${SITE.title}`}>
   <div class="content-width page">
-    <h1 class="text-title1 font-semibold text-fg1">关于</h1>
+    <PageHero
+      compact
+      eyebrow="About"
+      title="关于"
+      lead={`${SITE.title} —— ${SITE.tagline}`}
+    />
 
-    <div class="prose mt-l max-w-[46rem]">
-      <p>
-        这里是 {SITE.title}，一个基于 Astro + Tailwind CSS 搭建的个人博客。
-        视觉上遵循 <a href="https://fluent2.microsoft.design/" target="_blank" rel="noopener noreferrer">Fluent 2 Design System</a>：
-        Acrylic / Mica 材质、柔和圆角、分级阴影，以及浅色 / 深色两套主题。
+    <!-- 1. 作者卡：这页的主角 -->
+    <section class="about-author" data-reveal>
+      <div class="about-author__main">
+        <img
+          class="about-author__avatar"
+          src={asset(SITE.avatar)}
+          alt={`${SITE.author} 的头像`}
+          width="72"
+          height="72"
+          loading="eager"
+          decoding="async"
+          fetchpriority="high"
+        />
+        <div class="about-author__text">
+          <h2 class="about-author__name">{SITE.author}</h2>
+          <p class="about-author__role">
+            {SITE.location}
+            {firstYear && <span> · 自 {firstYear} 年起在这里写</span>}
+          </p>
+          <p class="about-author__bio">{SITE.authorBio}</p>
+        </div>
+      </div>
+
+      <ul class="about-author__facts">
+        <li>
+          <span class="about-author__fact-value">{posts.length}</span>
+          <span class="about-author__fact-label">篇文章</span>
+        </li>
+        <li>
+          <span class="about-author__fact-value">{VISIBLE_CATEGORIES.length}</span>
+          <span class="about-author__fact-label">个分类</span>
+        </li>
+        <li>
+          <span class="about-author__fact-value">{tags.length}</span>
+          <span class="about-author__fact-label">个标签</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 2. 这个站 -->
+    <section class="about-block" data-reveal>
+      <h2 class="about-block__title">这个站怎么搭的</h2>
+      <p class="about-block__lead">
+        整站构建成静态文件，没有运行时框架、没有外部字体、没有第三方统计。
+        看得见的交互都在本地完成，数据也留在自己的机器上。
       </p>
 
-      <h2>谁在写</h2>
-      <p>
-        {SITE.author}。在太原工作，白天和信息化打交道，晚上写代码、折腾硬件，
-        偶尔对着麦克风说一段话。这里放技术笔记、踩坑记录，和一些没处放的念头。
-      </p>
+      <dl class="about-stack">
+        {
+          stack.map((item) => (
+            <div class="about-stack__row">
+              <dt>{item.name}</dt>
+              <dd>{item.what}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
 
-      <h2>这个博客用什么搭的</h2>
-      <ul>
-        <li><strong>Astro</strong> — 静态站点框架，文章用 Content Collections 管理</li>
-        <li><strong>Tailwind CSS</strong> — 样式，token 直接映射 Fluent 2 官方设计变量</li>
-        <li><strong>Pagefind</strong> — 站内全文搜索，构建后生成纯静态索引</li>
-        <li><strong>Video.js 10</strong> — 视频播放器；播客文章里换成了自绘的悬浮播放条</li>
-        <li><strong>自建评论服务</strong> — 本机 Node 进程，带验证码、审核与反垃圾，不用第三方账号</li>
+    <!-- 3. 联系 -->
+    <section class="about-block" data-reveal>
+      <h2 class="about-block__title">联系</h2>
+      <p class="about-block__lead">文章下面也能直接评论，填个昵称和邮箱就行，不用注册账号。</p>
+
+      <ul class="about-contact">
+        <li>
+          <span class="about-contact__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M4 5.6h12v8.8H4z" />
+              <path d="m4.4 6.2 5.6 4.2 5.6-4.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="about-contact__label">邮箱</span>
+          <a class="about-contact__value" href={`mailto:${SITE.links.mail}`}>{SITE.links.mail}</a>
+        </li>
+        <li>
+          <span class="about-contact__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="currentColor">
+              <path
+                d="M10 2.6a7.4 7.4 0 0 0-6.4 11.1L2.6 17.4l3.8-1a7.4 7.4 0 1 0 3.6-13.8Zm4.1 10.4c-.2.5-1 1-1.5 1.1-.4 0-.9 0-2.6-.8-2-1-3.3-3.2-3.4-3.4-.1-.2-.8-1.2-.8-2.2 0-1 .5-1.5.7-1.7.2-.2.4-.2.5-.2h.4c.1 0 .3 0 .4.4l.6 1.4c0 .1.1.3 0 .4l-.3.4-.3.4c-.1.1-.2.2 0 .5.2.3.6.9 1.2 1.5.8.7 1.4.9 1.7 1 .2.1.4.1.5-.1l.7-.8c.2-.2.3-.1.5-.1l1.4.7c.2.1.3.2.3.3 0 .1 0 .6-.2 1Z"
+              />
+            </svg>
+          </span>
+          <span class="about-contact__label">抖音</span>
+          <span class="about-contact__value about-contact__value--plain">{SITE.links.douyin}</span>
+        </li>
+        <li>
+          <span class="about-contact__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="currentColor">
+              <path
+                d="M10 2.4a7.6 7.6 0 0 0-2.4 14.8c.4.1.5-.2.5-.4v-1.4c-2 .4-2.5-.9-2.5-.9-.3-.9-.8-1.1-.8-1.1-.7-.5 0-.5 0-.5.8 0 1.2.8 1.2.8.7 1.2 1.8.9 2.3.7.1-.5.3-.9.5-1.1-1.6-.2-3.3-.8-3.3-3.6 0-.8.3-1.5.8-2-.1-.2-.4-1 .1-2 0 0 .6-.2 2 .8a6.7 6.7 0 0 1 3.6 0c1.4-1 2-.8 2-.8.5 1 .2 1.8.1 2 .5.5.8 1.2.8 2 0 2.8-1.7 3.4-3.3 3.6.3.3.5.7.5 1.4v2.1c0 .2.1.5.5.4A7.6 7.6 0 0 0 10 2.4Z"
+              />
+            </svg>
+          </span>
+          <span class="about-contact__label">GitHub</span>
+          <a class="about-contact__value" href={SITE.links.github} target="_blank" rel="noopener noreferrer">
+            {SITE.links.githubHandle}
+          </a>
+        </li>
+        <li>
+          <span class="about-contact__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="5.4" cy="14.6" r="1.3" fill="currentColor" stroke="none" />
+              <path d="M4.6 10.4a5 5 0 0 1 5 5M4.6 6a9.4 9.4 0 0 1 9.4 9.4" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="about-contact__label">订阅</span>
+          <a class="about-contact__value" href={url('subscribe/')}>RSS / 订阅源</a>
+        </li>
       </ul>
-
-      <h2>怎么联系</h2>
-      <ul>
-        <li>GitHub：<a href={SITE.links.github} target="_blank" rel="noopener noreferrer">{SITE.links.githubHandle}</a></li>
-        <li>邮箱：<a href={`mailto:${SITE.links.mail}`}>{SITE.links.mail}</a></li>
-        <li>抖音：{SITE.links.douyin}</li>
-        <li>订阅：<a href={SITE.links.rss}>RSS</a></li>
-      </ul>
-
-      <p>文章下面也能直接评论，填个昵称和邮箱就行，不需要注册账号。</p>
-    </div>
+    </section>
   </div>
 </BaseLayout>
+
+<style>
+  .about-author {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin-top: 2rem;
+    padding: 1.5rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+    border-radius: var(--borderRadiusXLarge);
+    background-color: var(--colorNeutralCardBackground);
+    box-shadow: var(--shadow2);
+  }
+
+  .about-author__main {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .about-author__avatar {
+    width: 4.5rem;
+    height: 4.5rem;
+    flex: none;
+    border-radius: var(--borderRadiusCircular);
+    background-color: var(--colorNeutralBackground3);
+    object-fit: cover;
+    box-shadow: inset 0 0 0 1px var(--colorNeutralStrokeSubtle);
+  }
+
+  .about-author__text {
+    min-width: 0;
+  }
+
+  .about-author__name {
+    margin: 0;
+    color: var(--colorNeutralForeground1);
+    font-size: 1.25rem;
+    font-weight: var(--fontWeightSemibold);
+    letter-spacing: -0.01em;
+    line-height: 1.75rem;
+  }
+
+  .about-author__role {
+    margin: 0.125rem 0 0;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
+  }
+
+  .about-author__bio {
+    margin: 0.5rem 0 0;
+    color: var(--colorNeutralForeground2);
+    font-size: 0.875rem;
+    line-height: 1.625rem;
+  }
+
+  /* 三个数字：把「多少内容」摊在作者卡底部，比正文里数一遍更直观 */
+  .about-author__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.75rem 0 0;
+    border-top: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+    list-style: none;
+  }
+
+  .about-author__facts li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .about-author__fact-value {
+    color: var(--colorNeutralForeground1);
+    font-size: 1rem;
+    font-weight: var(--fontWeightSemibold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5rem;
+  }
+
+  .about-author__fact-label {
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+  }
+
+  @media (min-width: 640px) {
+    .about-author {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2rem;
+      padding: 1.75rem;
+    }
+
+    .about-author__facts {
+      flex: none;
+      width: 16rem;
+      padding: 0;
+      padding-left: 1.5rem;
+      border-top: 0;
+      border-left: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+    }
+  }
+
+  .about-block {
+    margin-top: 2.5rem;
+  }
+
+  .about-block__title {
+    margin: 0;
+    color: var(--colorNeutralForeground1);
+    font-size: 1.125rem;
+    font-weight: var(--fontWeightSemibold);
+    letter-spacing: -0.01em;
+    line-height: 1.75rem;
+  }
+
+  .about-block__lead {
+    max-width: 42rem;
+    margin: 0.375rem 0 0;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.875rem;
+    line-height: 1.625rem;
+  }
+
+  /* 技术清单：两列，不是一长串 bullet */
+  .about-stack {
+    display: grid;
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+  }
+
+  @media (min-width: 720px) {
+    .about-stack {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+  }
+
+  .about-stack__row {
+    padding: 0.75rem 0.875rem;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+    border-radius: var(--borderRadiusLarge);
+    background-color: var(--colorNeutralBackground2);
+  }
+
+  .about-stack__row dt {
+    color: var(--colorNeutralForeground1);
+    font-size: 0.8125rem;
+    font-weight: var(--fontWeightSemibold);
+    line-height: 1.375rem;
+  }
+
+  .about-stack__row dd {
+    margin: 0.125rem 0 0;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.75rem;
+    line-height: 1.5rem;
+  }
+
+  .about-contact {
+    display: flex;
+    flex-direction: column;
+    margin: 1rem 0 0;
+    padding: 0;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusXLarge);
+    background-color: var(--colorNeutralCardBackground);
+    overflow: hidden;
+    list-style: none;
+  }
+
+  .about-contact li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .about-contact li + li {
+    border-top: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+  }
+
+  .about-contact__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--borderRadiusMedium);
+    background-color: var(--colorNeutralBackground3);
+    color: var(--colorNeutralForeground2);
+  }
+
+  .about-contact__icon svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .about-contact__label {
+    flex: none;
+    width: 3.5rem;
+    color: var(--colorNeutralForeground3);
+    font-size: 0.8125rem;
+  }
+
+  .about-contact__value {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--colorNeutralForeground1);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  .about-contact__value:hover {
+    color: var(--colorBrandForeground1);
+    text-decoration: underline;
+  }
+
+  .about-contact__value--plain {
+    color: var(--colorNeutralForeground2);
+  }
+</style>

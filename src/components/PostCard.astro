@@ -34,12 +34,12 @@ const coverSet = responsiveImage(cover, '(max-width: 640px) 92vw, (max-width: 10
 <article
   data-reveal
   data-snow-surface
-  class="group relative flex flex-col rounded-2xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,transform,background-color] duration-200 ease-fluent hover:-translate-y-[3px] hover:bg-card-hover hover:shadow-8"
+  class="post-card group relative flex flex-col rounded-2xl border border-stroke1 bg-card shadow-2 transition-[box-shadow,background-color] duration-150 ease-fluent hover:bg-card-hover hover:shadow-8"
 >
   <div class="card-clip flex flex-1 flex-col overflow-hidden rounded-[inherit]">
     {
       cover && (
-        <div class="relative aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
+        <div class="post-card__media relative aspect-[16/9] overflow-hidden border-b border-stroke-subtle bg-layer">
           <img
             src={asset(cover)}
             srcset={coverSet?.srcset}
@@ -47,7 +47,7 @@ const coverSet = responsiveImage(cover, '(max-width: 640px) 92vw, (max-width: 10
             alt={coverAlt ?? ''}
             loading="lazy"
             decoding="async"
-            class="size-full object-cover transition-transform duration-300 ease-fluent group-hover:scale-[1.03]"
+            class="size-full object-cover"
           />
 
           {mediaKinds.length > 0 && (
@@ -62,37 +62,42 @@ const coverSet = responsiveImage(cover, '(max-width: 640px) 92vw, (max-width: 10
     }
 
     <div class="flex flex-1 flex-col gap-s p-l">
-      <!-- 分类 + 日期 -->
-      <div class="flex flex-wrap items-center gap-s text-caption1 text-fg3">
+      <!-- 分类 + 日期 + 计数：每一段都包成不可拆的小组，
+           分隔点放在组内，换行时不会有一枚「·」自己掉到下一行开头 -->
+      <div class="post-card__meta text-caption1 text-fg3">
         <a
           href={categoryUrl(categorySlug(category))}
           class="relative z-10 rounded-md bg-brand-tint px-s py-xxs font-medium text-fg-brand no-underline transition-colors hover:bg-brand-tint-hover"
         >
           {category}
         </a>
-        <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
-        <span aria-hidden="true">·</span>
-        <span>{readingMinutes(post.body)} 分钟阅读</span>
+        <span class="post-card__meta-unit">
+          <time datetime={toISODate(pubDate)}>{formatDate(pubDate)}</time>
+        </span>
+        <span class="post-card__meta-unit">
+          <span class="post-card__meta-sep" aria-hidden="true">·</span>
+          <span>{readingMinutes(post.body)} 分钟阅读</span>
+        </span>
         {
           heat && heat.views > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
+            <span class="post-card__meta-unit">
+              <span class="post-card__meta-sep" aria-hidden="true">·</span>
               <span class="post-card__heat">{formatCount(heat.views)} 阅读</span>
-            </>
+            </span>
           )
         }
         {
           heat && heat.comments > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
+            <span class="post-card__meta-unit">
+              <span class="post-card__meta-sep" aria-hidden="true">·</span>
               <span class="post-card__heat">{heat.comments} 评论</span>
-            </>
+            </span>
           )
         }
       </div>
 
       <!-- 标题：拉伸链接 -->
-      <h3 class="text-title3 font-semibold text-fg1">
+      <h3 class="line-clamp-2 text-title3 font-semibold text-fg1">
         <a
           href={href}
           class="text-fg1 no-underline transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-fg-brand"
@@ -122,3 +127,53 @@ const coverSet = responsiveImage(cover, '(max-width: 640px) 92vw, (max-width: 10
     </div>
   </div>
 </article>
+
+<style>
+  /* 元信息：每个小段自己成组、组内不换行，换行只发生在组与组之间 */
+  .post-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    line-height: 1.25rem;
+  }
+
+  .post-card__meta-unit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .post-card__meta-sep {
+    color: var(--colorNeutralForeground4);
+  }
+
+  /* 浅色主题下白底封面和卡片同色：给封面补一圈内描边，
+     否则只剩一条 1px 的外框，图片边界看不出来 */
+  .post-card__media {
+    box-shadow: inset 0 0 0 1px var(--colorNeutralStrokeSubtle);
+  }
+
+  /* 窄屏上没有放分隔点的余地：卡片宽度只够两三段，
+     点会掉到下一行开头，看着像排版错误。手机改成纯间距分组，桌面仍用点 */
+  @media (max-width: 40rem) {
+    .post-card__meta {
+      gap: 0.125rem 0.625rem;
+    }
+
+    .post-card__meta-unit {
+      gap: 0;
+    }
+
+    .post-card__meta-sep {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .post-card {
+      transition: none;
+    }
+  }
+</style>

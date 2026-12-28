@@ -42,6 +42,8 @@ const nextPath = page < total ? pageUrl(page + 1, base) : undefined;
         <span class="archive__count">第 {page} / {total} 页</span>
       </div>
 
+      <slot name="before" />
+
       <PostList posts={posts} heat={heat} />
       <Pagination page={page} total={total} base={base} />
     </div>

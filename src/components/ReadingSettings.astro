@@ -157,7 +157,20 @@
       }
     });
 
-    // 放大字号时面板可能顶出屏幕，滚动一下就收起来
-    window.addEventListener('scroll', () => setOpen(false), { passive: true });
+    // 放大字号时面板可能顶出屏幕，滚动一下就收起来；同时维护 Aa 的可见性
+    // （首屏它压着封面，进正文再出现）
+    const syncVisible = () => {
+      fab.classList.toggle('is-visible', window.scrollY > window.innerHeight * 0.45);
+    };
+    syncVisible();
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        setOpen(false);
+        syncVisible();
+      },
+      { passive: true },
+    );
   }
 </script>

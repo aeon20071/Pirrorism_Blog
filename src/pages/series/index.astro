@@ -70,7 +70,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
                 </a>
 
                 <a class="series-tile__start" href={postUrl(first.id)}>
-                  从第一篇开始 →
+                  <span>从《{first.data.title}》开始读</span>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M4 10h11m0 0-4.2-4.2M15 10l-4.2 4.2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
                 </a>
               </li>
             );
@@ -115,7 +118,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
   .series-tile:hover {
     box-shadow: var(--shadow8);
-    transform: translateY(-2px);
   }
 
   .series-tile__link {
@@ -189,29 +191,37 @@ const pad = (n: number) => String(n).padStart(2, '0');
     font-size: 0.75rem;
   }
 
+  /* 尾部不再是整条彩色带（那看起来像一个被拉长的按钮）：
+     一条分隔线 + 一行文字链接，只说「从哪篇开始」 */
   .series-tile__start {
-    display: block;
-    padding: 0.75rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1.5rem 0.875rem;
     border-top: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
-    border-radius: 0 0 var(--borderRadiusXLarge) var(--borderRadiusXLarge);
-    background-color: color-mix(
-      in srgb,
-      var(--cat-tint, var(--colorBrandBackground2)) 38%,
-      transparent
-    );
-    color: var(--cat-ink, var(--colorBrandForeground1));
+    color: var(--colorNeutralForeground2);
     font-size: 0.8125rem;
-    font-weight: var(--fontWeightSemibold);
+    line-height: 1.25rem;
     text-decoration: none;
-    transition: background-color var(--durationFast) var(--curveEasyEase);
+    transition: color var(--durationFast) var(--curveEasyEase);
+  }
+
+  .series-tile__start span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .series-tile__start svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--cat-ink, var(--colorBrandForeground1));
   }
 
   .series-tile__start:hover {
-    background-color: color-mix(
-      in srgb,
-      var(--cat-tint, var(--colorBrandBackground2)) 58%,
-      transparent
-    );
+    color: var(--cat-ink, var(--colorBrandForeground1));
   }
 
   @media (prefers-reduced-motion: reduce) {

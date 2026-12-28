@@ -6,6 +6,7 @@ import { getTags } from '@/lib/posts';
 import { url } from '@/lib/url';
 import PostList from '@/components/PostList.astro';
 import PageHero from '@/components/PageHero.astro';
+import { getHeat } from '@/lib/heat';
 
 export async function getStaticPaths() {
   const tags = await getTags();
@@ -21,6 +22,9 @@ interface Props {
 }
 
 const { name, posts } = Astro.props;
+/** 标签页和首页、分类页用同一种卡片：没有阅读/评论数就少一行信息，
+    同一篇在首页有数字、点进标签就消失，看起来像另一套卡片 */
+const heat = getHeat();
 ---
 
 <BaseLayout title={`标签：${name}`} description={`「${name}」标签下的文章`}>
@@ -37,6 +41,6 @@ const { name, posts } = Astro.props;
       lead={`这个标签下有 ${posts.length} 篇文章，按发布时间从新到旧排列。`}
     />
 
-    <PostList posts={posts} emptyText="这个标签下还没有文章。" />
+    <PostList posts={posts} heat={heat} emptyText="这个标签下还没有文章。" />
   </div>
 </BaseLayout>

@@ -12,7 +12,11 @@
  * 触发钮在 NavBurger.astro，和面板同处左侧。
  */
 import { VISIBLE_CATEGORIES, NAV, SITE } from '@/config';
-import { asset, categoryUrl, url } from '@/lib/url';
+import { asset, categoryUrl, postUrl, url } from '@/lib/url';
+import { getPosts } from '@/lib/posts';
+
+/** 抽屉里的「最近」：手机上没有别的入口能直接看最新三篇 */
+const recent = (await getPosts()).slice(0, 3);
 
 const pathname = Astro.url.pathname;
 const categoryHref = url('categories/');
@@ -42,7 +46,7 @@ const NAV_ICONS: Record<string, string> = {
 <div class="drawer" id="mobile-nav" data-drawer hidden>
   <div class="drawer__scrim" data-drawer-close aria-hidden="true"></div>
 
-  <nav class="drawer__panel" aria-label="主导航（移动端）">
+  <nav class="drawer__panel" aria-label="主导航（移动端）" tabindex="-1">
     <div class="drawer__head">
       <span class="drawer__mark" aria-hidden="true">
         <img src={asset('/brand/mark-white.png')} alt="" width="22" height="22" decoding="async" />
@@ -65,10 +69,16 @@ const NAV_ICONS: Record<string, string> = {
             item.href === categoryHref ? (
               <li class="drawer__group" data-drawer-group data-open={categoriesOpen ? 'true' : undefined}>
                 <div class="drawer__row">
-                  <a
-                    href={item.href}
-                    class:list={['drawer__link', 'drawer__link--parent', pathname === categoryHref && 'is-active']}
-                    aria-current={pathname === categoryHref ? 'page' : undefined}
+                  {/* 这一行只负责展开：原来「整行跳分类总览 + 右侧箭头展开」
+                      是两个动作挤在一行上，点左边走了、点右边展开了，谁都猜不准。
+                      进分类总览的入口留在子菜单底部的「全部分类」。 */}
+                  <button
+                    type="button"
+                    class="drawer__link drawer__link--parent"
+                    data-drawer-expand
+                    aria-expanded={categoriesOpen ? 'true' : 'false'}
+                    aria-controls="drawer-categories"
+                    aria-label={categoriesOpen ? '收起分类' : '展开分类'}
                   >
                     <span class="drawer__icon">
                       <svg
@@ -84,18 +94,11 @@ const NAV_ICONS: Record<string, string> = {
                       </svg>
                     </span>
                     <span class="drawer__text">{item.label}</span>
-                  </a>
-                  <button
-                    type="button"
-                    class="drawer__chev"
-                    data-drawer-expand
-                    aria-expanded={categoriesOpen ? 'true' : 'false'}
-                    aria-controls="drawer-categories"
-                    aria-label={categoriesOpen ? '收起分类' : '展开分类'}
-                  >
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                      <path d="M5.6 7.8 10 12.2l4.4-4.4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
+                    <span class="drawer__chev" aria-hidden="true">
+                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <path d="M5.6 7.8 10 12.2l4.4-4.4" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
                   </button>
                 </div>
 
@@ -151,18 +154,61 @@ const NAV_ICONS: Record<string, string> = {
           )
         }
       </ul>
+
+      {/* 抽屉原来只排到半屏，下面一大片空的。
+          这里补一组「发现」，把不常进顶栏但确实会用的入口收进来 */}
+      <div class="drawer__more">
+        <p class="drawer__more-title">发现</p>
+        <ul class="drawer__more-list">
+          <li><a class="drawer__more-link" href={url('hot/')}>按热度读</a></li>
+          <li><a class="drawer__more-link" href={url('talk/')}>按讨论读</a></li>
+          <li><a class="drawer__more-link" href={url('subscribe/')}>订阅</a></li>
+          <li><a class="drawer__more-link" href={url('about/')}>关于</a></li>
+        </ul>
+
+        {recent.length > 0 && (
+          <>
+            <p class="drawer__more-title drawer__more-title--gap">最近</p>
+            <ul class="drawer__recent">
+              {recent.map((post) => (
+                <li>
+                  <a class="drawer__recent-link" href={postUrl(post.id)}>
+                    <span class="drawer__recent-cat">{post.data.category}</span>
+                    <span class="drawer__recent-title">{post.data.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
     </div>
 
     <div class="drawer__foot">
-      <button type="button" class="drawer__link drawer__link--quiet" data-drawer-theme>
-        <span class="drawer__icon">
+      {/* 外观三态：跟随系统 / 浅色 / 深色。
+          原来是一枚循环切换的按钮，点两下才能回到想要的那个，还看不出当前在哪 */}
+      <div class="drawer__theme" role="group" aria-label="外观">
+        <button type="button" class="drawer__theme-btn" data-theme-pref="auto" aria-pressed="false">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M10 3.2v1.8M10 15v1.8M3.2 10H5M15 10h1.8M5.2 5.2l1.3 1.3M13.5 13.5l1.3 1.3M14.8 5.2l-1.3 1.3M6.5 13.5l-1.3 1.3" stroke-linecap="round" />
-            <circle cx="10" cy="10" r="2.6" />
+            <rect x="3.2" y="4.6" width="13.6" height="9.6" rx="1.4" />
+            <path d="M7 16.4h6" stroke-linecap="round" />
           </svg>
-        </span>
-        <span class="drawer__text">切换外观</span>
-      </button>
+          跟随系统
+        </button>
+        <button type="button" class="drawer__theme-btn" data-theme-pref="light" aria-pressed="false">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="10" cy="10" r="3" />
+            <path d="M10 3v1.6M10 15.4V17M3 10h1.6M15.4 10H17M5.5 5.5l1.1 1.1M13.4 13.4l1.1 1.1M14.5 5.5l-1.1 1.1M6.6 13.4l-1.1 1.1" stroke-linecap="round" />
+          </svg>
+          浅色
+        </button>
+        <button type="button" class="drawer__theme-btn" data-theme-pref="dark" aria-pressed="false">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M15.6 12.4A6.2 6.2 0 0 1 7.6 4.4a6.4 6.4 0 1 0 8 8Z" stroke-linejoin="round" />
+          </svg>
+          深色
+        </button>
+      </div>
     </div>
   </nav>
 </div>
@@ -202,7 +248,9 @@ const NAV_ICONS: Record<string, string> = {
       lockScroll();
       openBtn.setAttribute('aria-expanded', 'true');
       requestAnimationFrame(() => drawer.classList.add('is-open'));
-      drawer.querySelector<HTMLAnchorElement>('.drawer__link')?.focus({ preventScroll: true });
+      // 焦点给面板本身（tabindex=-1），不落到第一项上：
+      // 落到链接上时鼠标打开也会带出一圈白色焦点环，压住「首页」的高亮块
+      panel.focus({ preventScroll: true });
       document.addEventListener('keydown', onKey);
     };
 
@@ -249,9 +297,36 @@ const NAV_ICONS: Record<string, string> = {
     // 只有导航链接关抽屉；展开箭头、切换外观都不该把面板关掉
     drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
 
-    drawer.querySelector('[data-drawer-theme]')?.addEventListener('click', () => {
-      document.querySelector<HTMLButtonElement>('[data-theme-toggle]')?.click();
+    // 外观三态：直接写 themePref，和 ThemeToggle 用同一套约定
+    const themeButtons = [...drawer.querySelectorAll<HTMLButtonElement>('[data-theme-pref]')];
+    const syncTheme = () => {
+      const pref = document.documentElement.dataset.themePref || 'auto';
+      themeButtons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.themePref === pref));
+      });
+    };
+
+    themeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pref = btn.dataset.themePref || 'auto';
+        const dark =
+          pref === 'dark' || (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.themePref = pref;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', dark);
+        try {
+          localStorage.setItem('theme', pref);
+        } catch {
+          /* 隐私模式下写不进去，主题只管本次会话 */
+        }
+        syncTheme();
+        // 顶栏那枚循环按钮的 aria-label 靠 themechange 更新，
+        // 抽屉这边改了主题也要通知一声，否则读屏还念旧值
+        window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: dark ? 'dark' : 'light', pref } }));
+      });
     });
+
+    syncTheme();
 
     // 分类展开：高度靠 grid-template-rows 从 0fr 到 1fr 过渡，避免写死 max-height
     drawer.querySelectorAll('[data-drawer-group]').forEach((group) => {

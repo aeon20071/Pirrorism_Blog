@@ -224,12 +224,20 @@ html.is-drawer {
 .drawer__scroll {
   position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-height: 0;
+  padding: 4px 0 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+/* 面板自己接焦点（tabindex=-1），不能画出焦点环 */
+.drawer__panel:focus,
+.drawer__panel:focus-visible {
+  outline: none;
 }
 
 .drawer__list {
@@ -340,29 +348,22 @@ html.is-drawer {
   align-items: center;
 }
 
-/* 整行仍是链接，右侧给箭头让出位置 */
+/* 整行就是展开器：右侧不再是独立的小按钮，
+   一行只有一个可点的目标 —— 点哪都展开/收起 */
 .drawer__link--parent {
-  padding-right: 40px;
+  padding-right: 8px;
 }
 
 .drawer__chev {
-  position: absolute;
-  right: 3px;
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid transparent;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
   border-radius: var(--borderRadiusMedium);
-  background: transparent;
   color: var(--colorNeutralForeground3);
-  cursor: pointer;
-  transition:
-    background var(--durationFast) var(--curveEasyEase),
-    color var(--durationFast) var(--curveEasyEase),
-    border-color var(--durationFast) var(--curveEasyEase);
 }
 
 .drawer__chev svg {
@@ -374,21 +375,6 @@ html.is-drawer {
 
 .drawer__group[data-open] .drawer__chev svg {
   transform: rotate(0deg);
-}
-
-.drawer__chev:hover {
-  background: var(--colorSubtleBackgroundHover);
-  border-color: var(--colorNeutralStroke2);
-  color: var(--colorNeutralForeground1);
-}
-
-.drawer__chev:active {
-  background: var(--colorSubtleBackgroundPressed);
-}
-
-.drawer__chev:focus-visible {
-  outline: 2px solid var(--colorStrokeFocus2);
-  outline-offset: -2px;
 }
 
 /* 展开容器：0fr → 1fr 过渡，不写死高度，分类增减都不用改样式 */
@@ -512,6 +498,99 @@ html.is-drawer {
 
 /* ============================== 底部 ============================== */
 
+/* 「发现」组：不常进顶栏、但确实会用的入口，紧跟导航列表，
+   不再靠 margin-top:auto 甩到面板最底下 —— 那样中间会空出一大片 */
+.drawer__more {
+  margin-top: 10px;
+  padding: 10px 2px 0;
+  border-top: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 55%, transparent);
+}
+
+.drawer__more-title {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  color: var(--colorNeutralForeground3);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  line-height: 1rem;
+}
+
+.drawer__more-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawer__more-link {
+  display: block;
+  padding: 6px 10px;
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__more-link:hover {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 62%, transparent);
+  color: var(--colorNeutralForeground1);
+}
+
+/* 最近三篇：两行一条（分类 + 标题），把抽屉下半屏填起来 */
+.drawer__more-title--gap {
+  margin-top: 16px;
+}
+
+.drawer__recent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawer__recent-link {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: var(--borderRadiusMedium);
+  text-decoration: none;
+  transition: background var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__recent-link:hover {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 62%, transparent);
+}
+
+.drawer__recent-cat {
+  color: var(--colorNeutralForeground4);
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+}
+
+.drawer__recent-title {
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer__recent-link:hover .drawer__recent-title {
+  color: var(--colorNeutralForeground1);
+}
+
 .drawer__foot {
   position: relative;
   display: flex;
@@ -522,7 +601,61 @@ html.is-drawer {
   border-top: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 60%, transparent);
 }
 
-/* 底部两条里有按钮（切换外观），把浏览器默认样式抹平 */
+/* 外观三态：一枚分段控件，当前那档是实心底 + 品牌色
+   （和 Fluent 的 Segmented Control 一致，不再是「点一下换个名字」的循环按钮） */
+.drawer__theme {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--borderRadiusMedium);
+  background: color-mix(in srgb, var(--colorNeutralBackground3) 70%, transparent);
+}
+
+.drawer__theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusSmall);
+  background: transparent;
+  color: var(--colorNeutralForeground3);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  cursor: pointer;
+  transition:
+    background var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.drawer__theme-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.drawer__theme-btn:hover {
+  color: var(--colorNeutralForeground1);
+}
+
+.drawer__theme-btn[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--colorNeutralStroke2) 70%, transparent);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorBrandForeground1);
+  font-weight: var(--fontWeightSemibold);
+  box-shadow: var(--shadow2);
+}
+
+.drawer__theme-btn:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -1px;
+}
+
+/* 底部原来的「切换外观」按钮样式先留着给别处复用 */
 button.drawer__link {
   font-family: inherit;
   cursor: pointer;

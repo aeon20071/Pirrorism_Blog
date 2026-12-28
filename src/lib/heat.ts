@@ -73,9 +73,44 @@ export function heatOf(id: string): Heat {
   return getHeat()[normalizePostId(id)] ?? { views: 0, comments: 0 };
 }
 
-/** 1200 → 1.2k，让卡片上的数字不占地方 */
+/**
+ * 计数的显示口径（全站统一）。
+ *
+ * 一万以内一律给准确数字：卡片上原本混着「352 阅读」和「1.3k 阅读」，
+ * 同一列数字一半是估算值，读起来像两套系统。超过一万才换成「1.2 万」，
+ * 保留一位小数、去掉 .0。
+ */
 export function formatCount(n: number): string {
-  if (n < 1000) return String(n);
-  if (n < 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return `${(n / 10000).toFixed(1).replace(/\.0$/, '')}w`;
+  if (n < 10000) return String(n);
+  return `${(n / 10000).toFixed(1).replace(/\.0$/, '')} 万`;
+}
+
+/** 一条已通过审核的评论，用于「讨论最多」页把讨论内容露出来 */
+export interface LatestComment {
+  postId: string;
+  name: string;
+  body: string;
+  createdAt: string;
+}
+
+let cachedComments: LatestComment[] | null = null;
+
+/** 最近通过的评论，新的在前；data/comments.json 不存在时返回空数组 */
+export function getLatestComments(limit = 3): LatestComment[] {
+  if (!cachedComments) {
+    const store = readJson(join(process.cwd(), 'data', 'comments.json'));
+    const list = Array.isArray(store?.comments) ? (store!.comments as Array<Record<string, unknown>>) : [];
+    cachedComments = list
+      .filter((comment) => comment.status === 'approved')
+      .map((comment) => ({
+        postId: normalizePostId(String(comment.postSlug || '')),
+        name: String(comment.name || comment.author || '匿名'),
+        body: String(comment.content || comment.body || ''),
+        createdAt: String(comment.createdAt || ''),
+      }))
+      .filter((comment) => comment.postId && comment.body)
+      .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
+      .slice(0, 50);
+  }
+  return cachedComments.slice(0, Math.max(0, limit));
 }

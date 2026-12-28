@@ -988,10 +988,11 @@
 /* ───────────── 右下角浮动按钮 ───────────── */
 .post-fab {
   position: fixed;
-  /* 右下角一列，自下而上：返回顶部 → 阅读设置（Aa）→ 这篇。三者各占 2.75rem，
-     间距 0.875rem；这里要让开下面那两个，而不是和 Aa 挤在同一个坐标上 */
+  /* 右下角一列，自下而上：返回顶部 → 阅读设置（Aa）→ 这篇。
+     三者都是 2.75rem、间距统一 0.75rem，坐标全部由 --fab-base 推出来，
+     改一处就能整列一起动，不会出现两个按钮叠在同一格。 */
   right: 1.25rem;
-  bottom: calc(1.25rem + 2.75rem + 0.625rem + 2.75rem + 0.875rem);
+  bottom: calc(var(--fab-base, 1.25rem) + 2 * (2.75rem + 0.75rem));
   z-index: 30;
   display: grid;
   place-items: center;
@@ -1021,11 +1022,11 @@
   transform: none;
 }
 
-/* 大屏把两个按钮都往里挪一点，和容器对齐 */
+/* 大屏把三个按钮都往里挪一点，和容器对齐 */
 @media (min-width: 768px) {
   .post-fab {
     right: 2rem;
-    bottom: calc(2rem + 2.75rem + 0.625rem + 2.75rem + 0.875rem);
+    bottom: calc(var(--fab-base, 2rem) + 2 * (2.75rem + 0.75rem));
   }
 }
 

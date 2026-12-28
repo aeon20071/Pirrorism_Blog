@@ -55,78 +55,110 @@ const announceTime = (iso: string) =>
       <ul class="hero__meta">
         <li><strong>{posts.length}</strong> 篇文章</li>
         <li><strong>{years.length}</strong> 年</li>
-        <li><strong>{Math.round(total / 1000)}k</strong> 字左右</li>
+        <li>
+          <strong>{total >= 10000 ? `${(total / 10000).toFixed(1).replace(/\.0$/, '')} 万字` : `${total} 字`}</strong>
+          左右
+        </li>
         {announcements.length > 0 && <li><strong>{announcements.length}</strong> 条公告</li>}
       </ul>
     </PageHero>
 
+    {/* 年份跳转：一条横滑的小胶囊，长归档里省掉一路滚 */}
     {
-      /* 一条公告都没有时整节不出现：空的「公告 0 条」只是噪音 */
-      announcements.length > 0 && (
-        <section class="archive-year archive-announce" id="announcements" data-reveal>
-          <header class="archive-year__head">
-            <h2 class="archive-year__year">公告</h2>
-            <span class="archive-year__count">{announcements.length} 条</span>
-            <span class="archive-year__line" aria-hidden="true" />
-          </header>
+      years.length > 1 && (
+        <nav class="archive-jump" aria-label="跳到年份">
+          {years.map(({ year, posts: list }) => (
+            <a class="archive-jump__chip" href={`#year-${year}`}>
+              {year}
+              <span>{list.length}</span>
+            </a>
+          ))}
+        </nav>
+      )
+    }
 
-          <ol class="announce-archive">
-            {announcements.map((item) => (
-              <li class="announce-archive__item" data-state={announcementState(item, now)}>
-                <details>
-                  <summary class="announce-archive__sum">
-                    <span class="announce-archive__date">{formatShortDate(new Date(item.createdAt))}</span>
-                    <span class="announce-archive__main">
-                      <span class="announce-archive__title">{item.title}</span>
-                      <span class="announce-archive__meta">
-                        <span class={`announce-archive__chip is-${announcementState(item, now)}`}>
-                          {ANNOUNCE_LABEL[announcementState(item, now)]}
-                        </span>
-                        {(item.startAt || item.endAt) && (
-                          <span>
-                            {item.startAt ? announceTime(item.startAt) : '即刻'}
-                            {' → '}
-                            {item.endAt ? announceTime(item.endAt) : '长期'}
+    {
+      /* 一条公告都没有时整节不出现：空的「公告 0 条」只是噪音。
+         公告是会翻回去查的历史，不是每天要看的东西 —— 默认收起，
+         标题行给条数和时间范围，点开才铺条目。 */
+      announcements.length > 0 && (
+        <section class="archive-announce" id="announcements" data-reveal>
+          <details class="archive-announce__fold">
+            <summary class="archive-announce__sum">
+              <span class="archive-announce__label">公告</span>
+              <span class="archive-announce__count">{announcements.length} 条</span>
+              <span class="archive-announce__hint">过去的站内公告，点开看</span>
+              <span class="archive-announce__chev" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                  <path
+                    d="M6 8l4 4 4-4"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+            </summary>
+
+            <ol class="announce-archive">
+              {announcements.map((item) => (
+                <li class="announce-archive__item" data-state={announcementState(item, now)}>
+                  <details>
+                    <summary class="announce-archive__sum">
+                      <span class="announce-archive__date">{formatShortDate(new Date(item.createdAt))}</span>
+                      <span class="announce-archive__main">
+                        <span class="announce-archive__title">{item.title}</span>
+                        <span class="announce-archive__meta">
+                          <span class={`announce-archive__chip is-${announcementState(item, now)}`}>
+                            {ANNOUNCE_LABEL[announcementState(item, now)]}
                           </span>
-                        )}
-                        {item.image && <span>带配图</span>}
+                          {(item.startAt || item.endAt) && (
+                            <span>
+                              {item.startAt ? announceTime(item.startAt) : '即刻'}
+                              {' → '}
+                              {item.endAt ? announceTime(item.endAt) : '长期'}
+                            </span>
+                          )}
+                          {item.image && <span>带配图</span>}
+                        </span>
                       </span>
-                    </span>
-                    <span class="announce-archive__chev" aria-hidden="true">
-                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-                        <path
-                          d="M6 8l4 4 4-4"
-                          stroke="currentColor"
-                          stroke-width="1.6"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        />
-                      </svg>
-                    </span>
-                  </summary>
-                  <div class="announce-archive__body">
-                    {item.body && <p class="announce-archive__text">{item.body}</p>}
-                    {item.image && (
-                      <img class="announce-archive__image" src={item.image} alt="" loading="lazy" />
-                    )}
-                    {item.url && (
-                      <a class="announce-archive__link" href={item.url}>
-                        {item.urlLabel || '前往查看'}
-                        <span aria-hidden="true">→</span>
-                      </a>
-                    )}
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ol>
+                      <span class="announce-archive__chev" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                          <path
+                            d="M6 8l4 4 4-4"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      </span>
+                    </summary>
+                    <div class="announce-archive__body">
+                      {item.body && <p class="announce-archive__text">{item.body}</p>}
+                      {item.image && (
+                        <img class="announce-archive__image" src={item.image} alt="" loading="lazy" />
+                      )}
+                      {item.url && (
+                        <a class="announce-archive__link" href={item.url}>
+                          {item.urlLabel || '前往查看'}
+                          <span aria-hidden="true">→</span>
+                        </a>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </details>
         </section>
       )
     }
 
     {
       years.map(({ year, posts: list }) => (
-        <section class="archive-year" data-reveal>
+        <section class="archive-year" id={`year-${year}`} data-reveal>
           <header class="archive-year__head">
             <h2 class="archive-year__year">{year}</h2>
             <span class="archive-year__count">{list.length} 篇</span>

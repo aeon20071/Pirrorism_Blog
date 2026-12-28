@@ -1,7 +1,9 @@
 ---
 /**
- * 返回顶部按钮：滚动超过一屏后淡入，点击平滑回到顶部。
+ * 返回顶部按钮：滚过两屏之后才淡入，点击平滑回到顶部。
  * 固定在右下角，Acrylic 材质，和导航栏、搜索弹窗保持一致。
+ * 一屏就出现太急：文章页右下角已经排着「评论」和 Aa，三个一起常驻会让正文右缘
+ * 一直缺一块；真的需要回顶时，人已经在很下面了。
  */
 ---
 
@@ -25,7 +27,7 @@
 
     const update = () => {
       frame = 0;
-      button.classList.toggle('is-visible', window.scrollY > window.innerHeight * 0.75);
+      button.classList.toggle('is-visible', window.scrollY > window.innerHeight * 1.6);
     };
 
     window.addEventListener(
