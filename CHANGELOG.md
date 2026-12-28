@@ -2,6 +2,23 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.15.0] - 2026-12-28
+
+这一版不新增功能，专治后台**同一件事两套说法**：仪表盘说「1 处提醒该补」，体检页说「21 条建议」，两处还各有一套配色和评语。顺带把侧栏 14 项平铺收成四组，把「分类」「标签」并成一页两 tab，再修掉一个点了没反应的按钮。
+
+### 变更
+
+- **体检口径统一**：`admin/lib/stats.mjs` 不再自造一套 checks（缺摘要 / 分类不在五类 / 没封面 / frontmatter 坏），改为直接调 `health.mjs` 的 `healthReport()`，返回 `health: { score, counts, totals, scannedAt, top }`；「分类不在五类内」不属于体检九类，单独留 `misCategorized`。仪表盘卡片从此读 `stats.health`。
+- **仪表盘体检卡改版**：右上 meta 写 `96 分 · 22 条`（错误 + 提醒 + 建议），列前 4 条（标题 + `类型 · 说明`），卡片底部 `card__foot` 写与体检页**同一句**评语，链到 `#/health` 看全部。
+- **评语与配色单点定义**：`healthScoreColor`（≥90 绿 / ≥70 品牌色 / 否则红）、`healthVerdict`（有错 / 有提醒 / 只有建议 / 全清四档）、`healthRing`（r=34 环形 SVG）提到 `HEALTH_LABEL`、`HEALTH_LEVEL` 旁的模块级位置，体检页里原来那份同名局部实现删掉，两处共用。
+- **体检页按严重度的 code 按钮换成 Fluent Tag**：原来套 `.chip` 是胶囊形，全站里胶囊只给「状态」用（已发布 / 草稿 / 待审）。改成 `.health-code`：高 24px、4px 圆角、`NeutralBackground3` 底、12px/600，hover 加中性描边、`:active` 用 pressed 色、`:focus-visible` 2px 焦点环，选中态换品牌色底 + 品牌描边；计数 `__n` 11px `tabular-nums`。问题清单行里的类型标签同步换 `.health-tag`（同外形、不可点），整页不再混着两种标签形状。
+- **侧栏分组**：`NAV` 从 14 项平铺改成带 `group` 的四段 —— 概览（仪表盘、数据）、内容（文章、评论、分类与标签、媒体库）、站点（公告、友链、节日、个人）、维护（内容体检、构建与发布、设置）。组名 11px/600 `NeutralForeground3`，收起态收成一条 1px 分隔线；入场错峰只在真实项上递增。
+- **分类与标签并成一页**：`viewCategories` + `viewTags` 合成 `viewTaxonomy`，右上分段控件「分类 · 5 / 标签 · 51」，同一 URL 切 tab（`#/taxonomy?tab=categories|tags`）。分类卡与标签排行/标签云的内容原样搬过来。`#/categories`、`#/tags` 仍是可用别名，会跳到对应 tab，旧书签不用改。仪表盘「分类分布」的「管理」链接也指到 `#/taxonomy`。
+
+### 修复
+
+- **分类「隐藏」按钮点了没反应**：`PUT /api/categories/hidden` 的白名单是按中文名（`c.name`）建的，页面发的是 slug，于是每次都被过滤成空数组 —— 请求成功、状态没变。改成按 `c.slug`，与前台的 `VISIBLE_CATEGORIES` 对齐（`src/config.ts` 也从按 `name` 过滤改成按 `slug`，注释写明存 slug 的理由：中文名改一个字，存的值就失效了）。实测「隐藏 → `site.json` 写 `["essays"]` → 恢复 → `[]`」闭环通过。
+
 ## [0.14.0] - 2026-12-23
 
 上一版补齐了「读者能回应、作者能知道」，这一版回头看**写作者这一侧**：文章改坏了能不能退回去、发出去有没有死链、草稿能不能先给人看排版、图片是不是白白胖着、到点的稿子还要不要我记着手点。顺手修了两个挡路的界面缺陷。

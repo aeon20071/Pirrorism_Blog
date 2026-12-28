@@ -481,18 +481,23 @@ $('#login-form')?.addEventListener('submit', async (e) => {
 
 /* ============================== 导航 ============================== */
 
+/* 侧栏按"你在做什么"分组，不是按开发顺序罗列。
+   14 个平铺项找东西全靠记位置；分组后每段不超过 4 项。 */
 const NAV = [
+  { group: '概览' },
   { id: 'dashboard', label: '仪表盘', icon: 'dashboard', href: '#/dashboard' },
-  { id: 'profile', label: '个人', icon: 'person', href: '#/profile' },
   { id: 'analytics', label: '数据', icon: 'eye', href: '#/analytics' },
+  { group: '内容' },
   { id: 'posts', label: '文章', icon: 'post', href: '#/posts', badge: 'posts' },
   { id: 'comments', label: '评论', icon: 'comment', href: '#/comments', badge: 'comments' },
-  { id: 'categories', label: '分类', icon: 'category', href: '#/categories' },
-  { id: 'tags', label: '标签', icon: 'tag', href: '#/tags' },
+  { id: 'taxonomy', label: '分类与标签', icon: 'category', href: '#/taxonomy' },
   { id: 'media', label: '媒体库', icon: 'media', href: '#/media' },
+  { group: '站点' },
   { id: 'announcements', label: '公告', icon: 'bell', href: '#/announcements' },
   { id: 'links', label: '友链', icon: 'link', href: '#/links' },
   { id: 'festivals', label: '节日', icon: 'sparkle', href: '#/festivals' },
+  { id: 'profile', label: '个人', icon: 'person', href: '#/profile' },
+  { group: '维护' },
   { id: 'health', label: '内容体检', icon: 'health', href: '#/health' },
   { id: 'publish', label: '构建与发布', icon: 'publish', href: '#/publish' },
   { id: 'settings', label: '设置', icon: 'settings', href: '#/settings' },
@@ -500,20 +505,27 @@ const NAV = [
 
 function buildNav() {
   const list = $('#nav-list');
-  list.innerHTML = NAV.map(
-    (item, i) => `
-    <a class="nav__item reveal" style="--i:${i}" href="${item.href}" data-nav="${item.id}" data-tip="${item.label}">
+  let i = 0;
+  list.innerHTML = NAV.map((item) => {
+    if (item.group) {
+      return `<p class="nav__group" data-nav-group>${item.group}</p>`;
+    }
+    return `
+    <a class="nav__item reveal" style="--i:${i++}" href="${item.href}" data-nav="${item.id}" data-tip="${item.label}">
       <span class="nav__icon">${icons[item.icon]}</span>
       <span class="nav__text">${item.label}</span>
       ${item.badge ? `<span class="nav__badge" data-nav-badge-${item.badge} hidden></span>` : ''}
-    </a>`,
-  ).join('');
+    </a>`;
+  }).join('');
   // 图标占位（顶栏按钮）
   $$('[data-icon]').forEach((el) => {
     el.innerHTML = icons[el.dataset.icon] || '';
   });
   $('#theme-toggle .nav__icon').innerHTML = state.theme === 'dark' ? icons.sun : icons.moon;
 }
+
+/* 旧链接（#/categories、#/tags）落到合并后的那一页，不出现空页 */
+const NAV_ALIAS = { categories: 'taxonomy', tags: 'taxonomy' };
 
 function setActiveNav(id) {
   $$('.nav__item').forEach((el) => el.classList.toggle('is-active', el.dataset.nav === id));
@@ -614,9 +626,10 @@ const routes = {
   analytics: viewAnalytics,
   posts: viewPosts,
   editor: viewEditor,
-  categories: viewCategories,
+  categories: (route, root) => viewTaxonomy(route, root, 'categories'),
   comments: viewComments,
-  tags: viewTags,
+  tags: (route, root) => viewTaxonomy(route, root, 'tags'),
+  taxonomy: viewTaxonomy,
   media: viewMedia,
   announcements: viewAnnouncements,
   links: viewLinks,
@@ -669,7 +682,7 @@ async function renderRoute() {
     content.innerHTML = `<div class="empty">${icons.warning}<strong>加载失败</strong><span>${esc(err.message)}</span></div>`;
   } finally {
     content.removeAttribute('aria-busy');
-    setActiveNav(route.name === 'editor' ? 'posts' : route.name);
+    setActiveNav(NAV_ALIAS[route.name] || (route.name === 'editor' ? 'posts' : route.name));
     refreshNavBadges();
   }
 }
@@ -753,7 +766,7 @@ async function viewDashboard(route, root) {
       <section class="card card--fill">
         <div class="card__head">
           <h2 class="card__title">分类分布</h2>
-          <a class="btn btn--subtle btn--sm" href="#/categories">管理</a>
+          <a class="btn btn--subtle btn--sm" href="#/taxonomy">管理</a>
         </div>
         <div class="bars bars--fill" id="cat-bars"></div>
         <p class="card__foot" id="cat-foot"></p>
@@ -771,6 +784,7 @@ async function viewDashboard(route, root) {
           <span class="card__meta" id="check-count"></span>
         </div>
         <div class="checks" id="checks"></div>
+        <p class="card__foot" id="check-foot"></p>
       </section>
     </div>
   </div>`;
@@ -855,17 +869,23 @@ async function viewDashboard(route, root) {
     ? `共 ${catTotal} 篇 · 最多的是「${topCat.name}」${topCat.count} 篇 · 平均每类 ${Math.round(catTotal / stats.categories.length)} 篇`
     : '还没有文章';
 
-  $('#check-count').textContent = stats.checks.length ? `${stats.checks.length} 条待处理` : '没有发现问题';
+  /* 体检卡：数据与体检页同一份（health.mjs），只是这里只露前几条 */
+  const health = stats.health;
+  const openCount = health ? health.counts.error + health.counts.warn + health.counts.info : 0;
+  $('#check-count').textContent = health ? `${health.score} 分 · ${openCount} 条` : '';
   $('#checks').innerHTML =
-    stats.checks
-      .slice(0, 12)
-      .map(
-        (c) => `<div class="check check--${c.level}" data-open="${esc(c.slug)}">
+    (health?.top || [])
+      .map((c) => {
+        const label = HEALTH_LABEL[c.code] || c.code;
+        return `<div class="check check--${c.level}" ${c.slug ? `data-open="${esc(c.slug)}"` : ''}>
         <span class="check__dot"></span>
-        <div class="check__body"><strong>${esc(c.title)}</strong><span>${esc(c.text)}</span></div>
-      </div>`,
-      )
+        <div class="check__body"><strong>${esc(c.title || label)}</strong><span>${esc(label)} · ${esc(c.detail)}</span></div>
+      </div>`;
+      })
       .join('') || '<div class="empty">内容都齐了</div>';
+  $('#check-foot').innerHTML = health
+    ? `${esc(healthVerdict(health.counts))} <a class="linkish" href="#/health">细看这 ${openCount} 条 →</a>`
+    : '';
 
   requestAnimationFrame(() => {
     $$('.bar__fill').forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`));
@@ -2344,32 +2364,54 @@ async function viewEditor(route, root) {
   markDirty();
 }
 
-/* ============================== 分类 ============================== */
+/* ============================== 分类与标签 ============================== */
 
-async function viewCategories(route, root) {
-  setCrumbs(['后台', '分类']);
+/**
+ * 分类和标签原来各占一页，做的事是同一件：看内容怎么被组织、怎么跳去筛选文章。
+ * 合成一页，用分段控件切换 —— 分类少而固定（还能隐藏），标签多而散，
+ * 分开看比混在一屏更清楚，但没必要占两个导航位。
+ */
+async function viewTaxonomy(route, root, forcedTab) {
+  setCrumbs(['后台', '分类与标签']);
+  let tab = forcedTab || route.params.get('tab') || 'categories';
+  if (tab !== 'tags') tab = 'categories';
+
   const [taxonomy, stats] = await Promise.all([loadTaxonomy(true), loadStats(true)]);
   const byName = new Map(stats.categories.map((c) => [c.name, c]));
   const maxWords = Math.max(1, ...stats.categories.map((c) => c.words));
+  const tags = [...taxonomy.tags].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh'));
+  const tagMax = Math.max(1, ...tags.map((t) => t.count));
+  const totalRefs = tags.reduce((n, t) => n + t.count, 0);
+  const cloudLevel = (count) => (count >= 3 ? ' cloud-chip--l3' : count === 2 ? ' cloud-chip--l2' : '');
   let hidden = [...(taxonomy.hiddenCategories || [])];
   const isHidden = (slug) => hidden.includes(slug);
 
   root.innerHTML = `
     <div class="page-head">
       <div>
-        <h1 class="page-title">分类</h1>
-        <p class="page-lead">五个固定分类，导航和分类页都按这个顺序。藏在 <code>src/data/site.json</code> 的 <code>hiddenCategories</code> 里。</p>
+        <h1 class="page-title">分类与标签</h1>
+        <p class="page-lead">分类是固定五个、决定导航与列表骨架；标签随写随长、用来串同类内容。管入口、看分布都在这一页。</p>
       </div>
       <div class="page-actions">
-        <span class="chip ${hidden.length ? 'chip--draft' : 'chip--ok'}">${hidden.length ? `已隐藏 ${hidden.length} 个` : '全部显示中'}</span>
+        <div class="seg" role="tablist" aria-label="分类或标签">
+          <button type="button" class="seg__btn" role="tab" data-tax-tab="categories" aria-selected="${tab === 'categories'}">分类 · ${taxonomy.categories.length}</button>
+          <button type="button" class="seg__btn" role="tab" data-tax-tab="tags" aria-selected="${tab === 'tags'}">标签 · ${tags.length}</button>
+        </div>
       </div>
     </div>
-    <div class="grid grid--2" id="cat-grid">
+    <div data-tax-panel></div>`;
+
+  const categoriesHtml = () => `
+    <div class="row" style="margin-bottom:14px">
+      <span class="chip ${hidden.length ? 'chip--draft' : 'chip--ok'}">${hidden.length ? `已隐藏 ${hidden.length} 个` : '全部显示中'}</span>
+      <span class="card__meta">隐藏只撤入口，文章、分类页与 RSS 都不动</span>
+    </div>
+    <div class="grid grid--2">
       ${taxonomy.categories
         .map((c, i) => {
           const extra = byName.get(c.name) || { count: 0, words: 0, drafts: 0 };
           const off = isHidden(c.slug);
-          return `<article class="card card--hover reveal${off ? ' is-hidden-cat' : ''}" style="--i:${i}" data-cat="${esc(c.slug)}">
+          return `<article class="card card--hover reveal${off ? ' is-hidden-cat' : ''}" style="--i:${Math.min(i, 6)}" data-cat="${esc(c.slug)}">
           <div class="card__head">
             <div>
               <h2 class="card__title">${esc(c.name)}</h2>
@@ -2398,65 +2440,22 @@ async function viewCategories(route, root) {
         })
         .join('')}
     </div>
-    <p class="field__hint" style="margin-top:16px">隐藏只是把入口从导航、分类菜单、首页分类带和分类总览里撤下来：文章、分类页和 RSS 都不动，搜索引擎能抓到的旧链接照常打开。</p>`;
+    <p class="field__hint" style="margin-top:16px">藏在 <code>src/data/site.json</code> 的 <code>hiddenCategories</code>。改完要重新构建，前台才生效。</p>`;
 
-  requestAnimationFrame(() => $$('.bar__fill', root).forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`)));
-
-  $('#cat-grid').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-hide]');
-    if (!btn) return;
-    const slug = btn.dataset.hide;
-    btn.disabled = true;
-    const next = isHidden(slug) ? hidden.filter((s) => s !== slug) : [...hidden, slug];
-    try {
-      const res = await api.put('/api/categories/hidden', { hidden: next });
-      hidden = res.hiddenCategories || next;
-      const card = btn.closest('[data-cat]');
-      const off = isHidden(slug);
-      card.classList.toggle('is-hidden-cat', off);
-      btn.setAttribute('aria-pressed', String(off));
-      btn.innerHTML = `${off ? icons.eye : icons.eyeOff}<span>${off ? '恢复显示' : '隐藏'}</span>`;
-      $('.page-actions .chip', root).outerHTML = `<span class="chip ${hidden.length ? 'chip--draft' : 'chip--ok'}">${hidden.length ? `已隐藏 ${hidden.length} 个` : '全部显示中'}</span>`;
-      toast(off ? '已隐藏，重新构建后前台生效' : '已恢复显示，重新构建后前台生效');
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally {
-      btn.disabled = false;
-    }
-  });
-}
-
-/* ============================== 标签 ============================== */
-
-async function viewTags(route, root) {
-  setCrumbs(['后台', '标签']);
-  const taxonomy = await loadTaxonomy(true);
-  const tags = [...taxonomy.tags].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh'));
-  const max = Math.max(1, ...tags.map((t) => t.count));
-  const totalRefs = tags.reduce((n, t) => n + t.count, 0);
-  const cloudLevel = (count) => (count >= 3 ? ' cloud-chip--l3' : count === 2 ? ' cloud-chip--l2' : '');
-
-  root.innerHTML = `
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">标签</h1>
-        <p class="page-lead">共 ${tags.length} 个标签，${totalRefs} 次引用。点进去看该标签下的文章。</p>
-      </div>
-    </div>
-    ${
-      tags.length
-        ? `<div class="grid grid--sidebar">
+  const tagsHtml = () =>
+    tags.length
+      ? `<div class="grid grid--sidebar">
         <section class="card">
           <div class="card__head">
             <h2 class="card__title">全部标签</h2>
-            <span class="card__meta">按引用次数排序</span>
+            <span class="card__meta">${tags.length} 个 · ${totalRefs} 次引用 · 按引用次数排</span>
           </div>
           <div class="bars">
             ${tags
               .map(
                 (t, i) => `<a class="bar taglist-row reveal" style="--i:${Math.min(i, 12)}" href="#/posts?tag=${encodeURIComponent(t.name)}">
                 <span class="bar__name">${esc(t.name)}</span>
-                <span class="bar__track"><span class="bar__fill" data-w="${(t.count / max).toFixed(3)}"></span></span>
+                <span class="bar__track"><span class="bar__fill" data-w="${(t.count / tagMax).toFixed(3)}"></span></span>
                 <span class="bar__value">${t.count} 篇</span>
               </a>`,
               )
@@ -2480,15 +2479,63 @@ async function viewTags(route, root) {
           <section class="card card--flat">
             <div class="card__head"><h2 class="card__title">怎么用</h2></div>
             <p class="card__meta">
-              标签写在文章 frontmatter 的 <code>tags</code> 数组里，编辑器右栏可以直接加减。前台 <code>/tags/</code> 汇总全部标签，分类是固定的五个，标签随内容长。
+              标签写在文章 frontmatter 的 <code>tags</code> 数组里，编辑器右栏可以直接加减。前台 <code>/tags/</code> 汇总全部标签。
             </p>
           </section>
         </div>
       </div>`
-        : `<div class="card"><div class="empty">${icons.tag}<strong>还没有标签</strong><span>在编辑器右侧给文章加标签。</span></div></div>`
-    }`;
-  requestAnimationFrame(() => $$('.bar__fill', root).forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`)));
+      : `<div class="card"><div class="empty">${icons.tag}<strong>还没有标签</strong><span>在编辑器右侧给文章加标签。</span></div></div>`;
+
+  const panel = $('[data-tax-panel]', root);
+
+  const paint = () => {
+    panel.innerHTML = tab === 'categories' ? categoriesHtml() : tagsHtml();
+    $$('[data-tax-tab]', root).forEach((btn) =>
+      btn.setAttribute('aria-selected', String(btn.dataset.taxTab === tab)),
+    );
+    history.replaceState(null, '', `#/taxonomy?tab=${tab}`);
+    requestAnimationFrame(() =>
+      $$('.bar__fill', panel).forEach((el) => (el.style.transform = `scaleX(${el.dataset.w})`)),
+    );
+
+    panel.querySelectorAll('[data-hide]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const slug = btn.dataset.hide;
+        btn.disabled = true;
+        const next = isHidden(slug) ? hidden.filter((s) => s !== slug) : [...hidden, slug];
+        try {
+          const res = await api.put('/api/categories/hidden', { hidden: next });
+          hidden = res.hiddenCategories || next;
+          const off = isHidden(slug);
+          const card = btn.closest('[data-cat]');
+          card.classList.toggle('is-hidden-cat', off);
+          btn.setAttribute('aria-pressed', String(off));
+          btn.innerHTML = `${off ? icons.eye : icons.eyeOff}<span>${off ? '恢复显示' : '隐藏'}</span>`;
+          const status = panel.querySelector('.chip--ok, .chip--draft');
+          if (status) {
+            status.className = `chip ${hidden.length ? 'chip--draft' : 'chip--ok'}`;
+            status.textContent = hidden.length ? `已隐藏 ${hidden.length} 个` : '全部显示中';
+          }
+          toast(off ? '已隐藏，重新构建后前台生效' : '已恢复显示，重新构建后前台生效');
+        } catch (err) {
+          toast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      }),
+    );
+  };
+
+  $$('[data-tax-tab]', root).forEach((btn) =>
+    btn.addEventListener('click', () => {
+      tab = btn.dataset.taxTab;
+      paint();
+    }),
+  );
+
+  paint();
 }
+
 
 /* ============================== 评论 ============================== */
 
@@ -3470,6 +3517,35 @@ const HEALTH_LABEL = {
 
 const HEALTH_LEVEL = { error: '错误', warn: '提醒', info: '建议' };
 
+/* 分数配色与评语只有一处定义：仪表盘卡片和体检页读同一套，
+   否则同一天两处说法不一样，看的人会先怀疑数据。 */
+const healthScoreColor = (score) =>
+  score >= 90
+    ? 'var(--colorPaletteGreenForeground1)'
+    : score >= 70
+      ? 'var(--colorBrandForeground1)'
+      : 'var(--colorPaletteRedForeground1)';
+
+const healthVerdict = (counts) =>
+  counts.error > 0
+    ? `${counts.error} 处错误会让读者点进 404，先清掉。`
+    : counts.warn > 0
+      ? `没有会 404 的错，${counts.warn} 处提醒是读者能忍但该补的。`
+      : counts.info > 0
+        ? `${counts.info} 条建议：孤岛文章、内链这类，越写越多自然会有。`
+        : '这一轮很干净，可以放心发。';
+
+const healthRing = (score) => {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const on = (Math.max(0, Math.min(100, score)) / 100) * c;
+  return `<svg class="health-ring" viewBox="0 0 84 84" aria-hidden="true">
+    <circle class="health-ring__track" cx="42" cy="42" r="${r}" />
+    <circle class="health-ring__value" cx="42" cy="42" r="${r}"
+      stroke="${healthScoreColor(score)}" stroke-dasharray="${on.toFixed(1)} ${c.toFixed(1)}" />
+  </svg>`;
+};
+
 async function viewHealth(route, root) {
   setCrumbs(['后台', '内容体检']);
   let level = route.params.get('level') || '';
@@ -3490,38 +3566,13 @@ async function viewHealth(route, root) {
 
   let report = null;
 
-  const scoreColor = (score) =>
-    score >= 90
-      ? 'var(--colorPaletteGreenForeground1)'
-      : score >= 70
-        ? 'var(--colorBrandForeground1)'
-        : 'var(--colorPaletteRedForeground1)';
-
-  const ring = (score) => {
-    const r = 34;
-    const c = 2 * Math.PI * r;
-    const on = (Math.max(0, Math.min(100, score)) / 100) * c;
-    return `<svg class="health-ring" viewBox="0 0 84 84" aria-hidden="true">
-      <circle class="health-ring__track" cx="42" cy="42" r="${r}" />
-      <circle class="health-ring__value" cx="42" cy="42" r="${r}"
-        stroke="${scoreColor(score)}" stroke-dasharray="${on.toFixed(1)} ${c.toFixed(1)}" />
-    </svg>`;
-  };
-
   const paint = () => {
     const h = report;
     const list = h.issues.filter(
       (it) => (!level || it.level === level) && (!code || it.code === code),
     );
     const head = report.counts;
-    const verdict =
-      head.error > 0
-        ? `${head.error} 处错误会让读者点进 404，先清掉。`
-        : head.warn > 0
-          ? `没有会 404 的错，${head.warn} 处提醒是读者能忍但该补的。`
-          : head.info > 0
-            ? '剩下的都是建议项：孤岛文章、内链，属于越写越多自然会有的事。'
-            : '这一轮很干净，可以放心发。';
+    const verdict = healthVerdict(head);
 
     root.innerHTML = `
       <div class="page-head">
@@ -3537,8 +3588,8 @@ async function viewHealth(route, root) {
       <div class="health-top">
         <section class="card health-score">
           <div class="health-score__ring">
-            ${ring(h.score)}
-            <div class="health-score__num" style="color:${scoreColor(h.score)}">${h.score}<span>分</span></div>
+            ${healthRing(h.score)}
+            <div class="health-score__num" style="color:${healthScoreColor(h.score)}">${h.score}<span>分</span></div>
           </div>
           <div class="health-score__side">
             <p class="health-score__verdict">${esc(verdict)}</p>
@@ -3561,7 +3612,7 @@ async function viewHealth(route, root) {
           <div class="health-codes">
             ${(h.codes || [])
               .map(
-                (c) => `<button type="button" class="chip health-code${code === c.code ? ' is-active' : ''}" data-code="${esc(c.code)}">
+                (c) => `<button type="button" class="health-code${code === c.code ? ' is-active' : ''}" data-code="${esc(c.code)}" aria-pressed="${code === c.code}">
                   ${esc(HEALTH_LABEL[c.code] || c.code)}<span class="health-code__n">${c.count}</span>
                 </button>`,
               )
@@ -3591,7 +3642,7 @@ async function viewHealth(route, root) {
                     <div class="health-row__body">
                       <p class="health-row__title">
                         ${it.slug ? `<a href="#/editor/${encodeURIComponent(it.slug)}">${esc(it.title || it.slug)}</a>` : esc(it.title)}
-                        <span class="chip chip--off">${esc(HEALTH_LABEL[it.code] || it.code)}</span>
+                        <span class="health-tag">${esc(HEALTH_LABEL[it.code] || it.code)}</span>
                         ${it.draft ? '<span class="chip chip--draft">草稿</span>' : ''}
                       </p>
                       <p class="health-row__detail">${esc(it.detail)}</p>

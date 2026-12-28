@@ -292,6 +292,33 @@ button {
   margin-inline: -2px;
 }
 
+/* 分组标签：14 项平铺找不到东西，按「概览 / 内容 / 站点 / 维护」分段。
+   Fluent 2 NavigationView 的分节标题也是这种小字重、低对比度的做法。 */
+.nav__group {
+  margin: 10px 0 0;
+  padding: 0 10px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--colorNeutralForeground3);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.nav__group:first-child {
+  margin-top: 0;
+}
+
+/* 收起成图标轨道时，分组标题没有意义，收掉用一条细线分隔 */
+.is-collapsed .nav__group {
+  height: 0;
+  margin: 4px 6px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  border-top: 1px solid var(--colorNeutralStroke3);
+}
+
 .nav__item {
   position: relative;
   display: flex;
@@ -4923,13 +4950,42 @@ kbd {
   margin-top: 12px;
 }
 
+/* 筛选用 Tag（Fluent 2）：4px 圆角 + 中性色底，不是胶囊。
+   之前借 .chip 的胶囊外形，和页面里的卡片、按钮不是一套语言。 */
 .health-code {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  cursor: pointer;
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
   font: inherit;
   font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--durationFast) var(--curveEasyEase),
+    color var(--durationFast) var(--curveEasyEase),
+    border-color var(--durationFast) var(--curveEasyEase);
+}
+
+.health-code:hover {
+  background-color: var(--colorNeutralBackground3Hover, var(--colorNeutralBackground3));
+  border-color: var(--colorNeutralStroke2);
+  color: var(--colorNeutralForeground1);
+}
+
+.health-code:active {
+  background-color: var(--colorNeutralBackground3Pressed, var(--colorNeutralBackground3));
+}
+
+.health-code:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2, var(--colorBrandStroke1));
+  outline-offset: 1px;
 }
 
 .health-code.is-active {
@@ -4939,12 +4995,29 @@ kbd {
 }
 
 .health-code__n {
-  padding: 0 5px;
-  border-radius: 999px;
-  background-color: var(--colorNeutralBackground3);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--colorNeutralForeground3);
+}
+
+.health-code.is-active .health-code__n {
+  color: var(--colorBrandForeground1);
+}
+
+/* 清单行里的问题类型标签：和筛选 Tag 同一外形，但不可点 */
+.health-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .health-list {

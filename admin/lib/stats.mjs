@@ -5,6 +5,7 @@
  */
 import { listPosts, readingMinutes, taxonomy } from './content.mjs';
 import { listMedia } from './media.mjs';
+import { healthReport } from './health.mjs';
 
 const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -47,14 +48,12 @@ export function stats() {
   }
 
   const validCategories = new Set(categories.map((c) => c.name));
-  const checks = [];
-  for (const p of posts) {
-    if (!p.description) checks.push({ level: 'warn', slug: p.slug, title: p.title, text: '缺摘要（description）' });
-    if (!validCategories.has(p.category))
-      checks.push({ level: 'error', slug: p.slug, title: p.title, text: `分类「${p.category}」不在固定分类里` });
-    if (!p.cover) checks.push({ level: 'info', slug: p.slug, title: p.title, text: '没有封面图' });
-    if (p.broken) checks.push({ level: 'error', slug: p.slug, title: p.title, text: `frontmatter 解析失败：${p.broken}` });
-  }
+  /* 体检不再另写一套：直接拿 health.mjs 的那份结果，
+     否则仪表盘说"缺摘要"，体检页说"摘要过长 + 孤岛"，两处口径打架。 */
+  const health = healthReport();
+  const misCategorized = posts
+    .filter((p) => !validCategories.has(p.category))
+    .map((p) => ({ level: 'error', slug: p.slug, title: p.title, text: `分类「${p.category}」不在固定分类里` }));
 
   const monthPrefix = new Date().toISOString().slice(0, 7);
   const thisMonth = posts.filter((p) => p.pubDate.startsWith(monthPrefix)).length;
@@ -84,6 +83,15 @@ export function stats() {
     recent: [...posts].sort((a, b) => b.modified - a.modified).slice(0, 6),
     drafts: drafts.slice(0, 5),
     media: media.usage,
-    checks,
+    /* 给仪表盘用的一份摘要：分数、三档计数、前几条问题 */
+    health: {
+      score: health.score,
+      counts: health.counts,
+      totals: health.totals,
+      scannedAt: health.scannedAt,
+      top: health.issues.slice(0, 4),
+    },
+    /* 分类写错的检查 health 里没有（它看的是文件层面），单独留一条 */
+    misCategorized,
   };
 }

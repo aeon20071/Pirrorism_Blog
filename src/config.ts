@@ -154,15 +154,18 @@ export const CATEGORIES: CategoryDef[] = [
   },
 ];
 
-/** 后台「分类」页可以隐藏某个分类：只是从前台导航/总览/列表里撤掉，文章还在 */
+/**
+ * 后台「分类与标签」页可以隐藏某个分类：只是从前台导航/总览/列表里撤掉，文章还在。
+ * 存的是 slug（design / life …），不是中文名 —— 中文名改一个字，存的值就失效了。
+ */
 export const HIDDEN_CATEGORIES: string[] = PROFILE.hiddenCategories;
 
 /** 前台可见的分类（顺序不变）。隐藏分类的文章仍会出现在首页、标签和归档里 */
 export const VISIBLE_CATEGORIES: CategoryDef[] = CATEGORIES.filter(
-  (item) => !HIDDEN_CATEGORIES.includes(item.name),
+  (item) => !HIDDEN_CATEGORIES.includes(item.slug),
 );
 
-export const isHiddenCategory = (name: string): boolean => HIDDEN_CATEGORIES.includes(name);
+export const isHiddenCategory = (slug: string): boolean => HIDDEN_CATEGORIES.includes(slug);
 
 /** 按名字取分类定义 */
 export function getCategory(name: string): CategoryDef | undefined {

@@ -375,11 +375,15 @@ async function handleApi(req, res, path, method, url) {
   }
 
   // 分类隐藏只改 hiddenCategories 一个字段，和主题色之类互不覆盖
-  if (path === '/api/categories/hidden' && method === 'PUT') {    const payload = await readJson(req);
+  if (path === '/api/categories/hidden' && method === 'PUT') {
+    const payload = await readJson(req);
     const hidden = Array.isArray(payload.hidden) ? payload.hidden : [];
-    const known = new Set(taxonomy().categories.map((c) => c.name));
+    /* 存 slug：和前台 config.ts 的 VISIBLE_CATEGORIES 对齐。
+       这里原来按中文名白名单过滤，而页面发的是 slug —— 点「隐藏」永远被过滤成空，
+       于是按钮看起来没反应。 */
+    const known = new Set(taxonomy().categories.map((c) => c.slug));
     const profile = await saveProfile({
-      hiddenCategories: hidden.filter((name) => known.has(name)),
+      hiddenCategories: hidden.filter((slug) => known.has(slug)),
     });
     return ok(res, { hiddenCategories: profile.hiddenCategories });
   }

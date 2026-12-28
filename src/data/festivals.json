@@ -1,1 +1,25 @@
-{"enabled":true,"mode":"auto","fixed":null,"overrides":{}}
+{
+  "enabled": true,
+  "mode": "auto",
+  "fixed": "sale",
+  "overrides": {
+    "newyear": {
+      "enabled": true
+    },
+    "spring": {
+      "enabled": true
+    },
+    "christmas": {
+      "enabled": true
+    },
+    "halloween": {
+      "enabled": true
+    },
+    "sale": {
+      "enabled": true
+    },
+    "national": {
+      "enabled": true
+    }
+  }
+}
