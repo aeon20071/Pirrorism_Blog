@@ -63,7 +63,9 @@ import {
 } from './lib/announcements.mjs';
 import {
   buildState,
+  cancelBuild,
   gitCommit,
+  gitFileDiff,
   gitPush,
   gitStatus,
   projectInfo,
@@ -708,6 +710,13 @@ async function handleApi(req, res, path, method, url) {
     return ok(res, { git: await gitStatus({ force }) });
   }
 
+  // 单文件改动预览：发布页提交清单里点「看改动」
+  if (path === '/api/git/diff' && method === 'GET') {
+    const file = url.searchParams.get('path') || '';
+    if (!file) return fail(res, 400, '缺少 path');
+    return ok(res, await gitFileDiff(file));
+  }
+
   if (path === '/api/git/commit' && method === 'POST') {
     const payload = await readJson(req);
     const result = await gitCommit(payload.message);
@@ -721,6 +730,10 @@ async function handleApi(req, res, path, method, url) {
 
   if (path === '/api/build' && method === 'POST') {
     return ok(res, { build: startBuild() });
+  }
+
+  if (path === '/api/build/cancel' && method === 'POST') {
+    return ok(res, { ...cancelBuild(), build: buildState() });
   }
 
   if (path === '/api/build' && method === 'GET') {

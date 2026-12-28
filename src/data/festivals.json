@@ -1,7 +1,7 @@
 {
   "enabled": true,
-  "mode": "auto",
-  "fixed": "sale",
+  "mode": "fixed",
+  "fixed": "newyear",
   "overrides": {
     "newyear": {
       "enabled": true

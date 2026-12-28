@@ -5,7 +5,7 @@
  * - 提交和推送分成两个按钮，提交前先把 diff 摆出来，按用户约定不自动推送。
  * - 构建是子进程，日志进内存环形缓冲，前端轮询拿增量，不搞 WebSocket。
  */
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { promisify } from 'node:util';
@@ -101,6 +101,29 @@ export async function gitPush() {
   return { output: `${push.out}\n${push.err}`.trim() };
 }
 
+/** 单个文件的改动：已跟踪走 git diff，未跟踪直接给内容前 300 行 */
+export async function gitFileDiff(file) {
+  const clean = String(file || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!clean || clean.includes('..')) throw new Error('路径不合法');
+  const tracked = await git(['ls-files', '--error-unmatch', '--', clean]);
+  if (tracked.code === 0) {
+    const res = await git(['diff', '--no-color', 'HEAD', '--', clean]);
+    return { path: clean, tracked: true, diff: (res.out || res.err || '').trim() };
+  }
+  const abs = join(paths.root, clean);
+  if (!existsSync(abs)) throw new Error('文件已经不在工作区里了');
+  const text = readFileSync(abs, 'utf8').split(/\r?\n/);
+  return {
+    path: clean,
+    tracked: false,
+    diff: text
+      .slice(0, 300)
+      .map((line) => `+${line}`)
+      .join('\n'),
+    truncated: text.length > 300,
+  };
+}
+
 /* ------------------------------ 构建 ------------------------------ */
 
 const state = {
@@ -111,6 +134,49 @@ const state = {
   log: [],
   error: '',
 };
+
+/* 正在跑的构建进程。取消要连子进程树一起杀（npm → node → astro），
+   只杀 npm 会让 astro 继续占着 dist。 */
+let currentChild = null;
+
+export function cancelBuild() {
+  if (state.status !== 'running' || !currentChild) return { cancelled: false };
+  const pid = currentChild.pid;
+  try {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true });
+    } else {
+      process.kill(pid, 'SIGTERM');
+    }
+  } catch {
+    /* 进程已经自己结束了 */
+  }
+  pushLog('已手动取消构建');
+  state.status = 'fail';
+  state.finishedAt = Date.now();
+  state.error = '手动取消';
+  currentChild = null;
+  try {
+    writeFileSync(
+      STATE_FILE,
+      JSON.stringify(
+        {
+          status: state.status,
+          startedAt: state.startedAt,
+          finishedAt: state.finishedAt,
+          pages: state.pages,
+          error: state.error,
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+  } catch {
+    /* 状态文件写不了不影响 */
+  }
+  return { cancelled: true };
+}
 
 const STATE_FILE = paths.state;
 
@@ -154,6 +220,7 @@ export function startBuild() {
     windowsHide: true,
     env: { ...process.env, FORCE_COLOR: '0' },
   });
+  currentChild = child;
 
   const onData = (buf) => {
     for (const line of buf.toString('utf8').split(/\r?\n/)) {
@@ -168,6 +235,7 @@ export function startBuild() {
   child.stderr.on('data', onData);
 
   child.on('close', (code) => {
+    currentChild = null;
     state.finishedAt = Date.now();
     state.status = code === 0 ? 'ok' : 'fail';
     if (code !== 0) state.error = state.log.slice(-6).join('\n');

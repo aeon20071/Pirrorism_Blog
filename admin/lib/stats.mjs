@@ -83,13 +83,15 @@ export function stats() {
     recent: [...posts].sort((a, b) => b.modified - a.modified).slice(0, 6),
     drafts: drafts.slice(0, 5),
     media: media.usage,
-    /* 给仪表盘用的一份摘要：分数、三档计数、前几条问题 */
+    /* 给仪表盘用的一份摘要：分数、三档计数、问题条目。
+       条目给到 60 条而不是 4 条 —— 仪表盘要按文章聚合"哪篇有几处"，
+       只给前 4 条会把同一篇的问题拆成好几行，看着像四篇都脏。 */
     health: {
       score: health.score,
       counts: health.counts,
       totals: health.totals,
       scannedAt: health.scannedAt,
-      top: health.issues.slice(0, 4),
+      issues: health.issues.slice(0, 60),
     },
     /* 分类写错的检查 health 里没有（它看的是文件层面），单独留一条 */
     misCategorized,
