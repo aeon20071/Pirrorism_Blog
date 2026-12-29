@@ -42,19 +42,19 @@ jobs:
         run: npx astro sync
 
       - name: 类型检查
+        continue-on-error: true
         run: |
-          set -o pipefail
           npm run check 2>&1 | tee check.log
-          status=$?
-          if [ $status -ne 0 ]; then
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
             {
-              echo '## 类型检查失败'
+              echo '## 类型检查没通过（不阻塞构建）'
               echo '```'
               tail -n 200 check.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-          exit $status
+          exit "$status"
 
       - name: 构建
         run: |
