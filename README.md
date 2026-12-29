@@ -70,6 +70,15 @@
 
 运行期依赖只有 3 个：`astro`、`@videojs/html`、`qrcode-generator`。
 
+## 可以直接抄的部分
+
+这几块和本站业务无关，单独拿走也有用：
+
+- `src/styles/fluent-tokens.css`：Fluent 2 的 token 表，明暗两套，变量名与官方一致。
+- `src/styles/motion.css`：跨页过渡、导航指示条滑动、搜索开合，一层 CSS 加少量 JS。
+- `admin/lib/`：原生 Node 的图形验证码、IP 限流、评论审核队列、`sharp` 图片管线，没有框架依赖。
+- `data/*.json` 的读写与并发处理：没有数据库时，多进程写同一份状态文件怎么不打架。
+
 ## 跑起来
 
 需要 Node ≥ 22.23.4、npm ≥ 9.6.5。
