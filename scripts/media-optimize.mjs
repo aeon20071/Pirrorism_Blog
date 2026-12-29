@@ -32,12 +32,11 @@ const WIDTHS = [640, 960, 1440];
 const MIN_WIDTH = 760;
 const EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
-/** 与 astro.config.mjs 的 base 同源，保证 srcset 里的路径在子路径部署下也对 */
-const BASE = (() => {
-  const raw = process.env.BASE_PATH || '/';
-  const trimmed = `/${raw.replace(/^\/+|\/+$/g, '')}`;
-  return trimmed === '/' ? '/' : `${trimmed}/`;
-})();
+/**
+ * 清单里只写站内路径（/media/variants/…），不带 base。
+ * 部署到子路径时由渲染层补前缀（src/lib/images.ts、rehype-responsive-images.mjs），
+ * 这样同一份清单在根路径与 /repo/ 两种部署下都能用。
+ */
 
 const readJson = (path, fallback) => {
   try {
@@ -125,7 +124,7 @@ for (const name of files) {
       .resize({ width, withoutEnlargement: true })
       .webp({ quality: 80, effort: 5 })
       .toFile(outAbs);
-    variants.push({ w: info.width, h: info.height, src: `${BASE}media/variants/${outName}` });
+    variants.push({ w: info.width, h: info.height, src: `/media/variants/${outName}` });
     bytesOut += info.size;
   }
 
@@ -140,7 +139,7 @@ for (const name of files) {
 mkdirSync(join(ROOT, 'src', 'lib', 'generated'), { recursive: true });
 writeFileSync(
   MANIFEST,
-  `${JSON.stringify({ base: BASE, generatedAt: new Date().toISOString(), items }, null, 1)}\n`,
+  `${JSON.stringify({ generatedAt: new Date().toISOString(), items }, null, 1)}\n`,
   'utf8',
 );
 mkdirSync(join(ROOT, 'node_modules', '.cache'), { recursive: true });

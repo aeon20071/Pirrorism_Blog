@@ -13,6 +13,11 @@ const BASE = import.meta.env.BASE_URL; // '/' 或 '/仓库名/'
 export function url(path: string): string {
   const clean = path.replace(/^\/+/, '');
   const prefix = BASE.endsWith('/') ? BASE : `${BASE}/`;
+  // 幂等：已经带 base 的路径不再重复加（清单里有旧版本可能已经写过前缀）
+  const baseName = prefix.replace(/^\/+|\/+$/g, '');
+  if (baseName && (clean === baseName || clean.startsWith(`${baseName}/`))) {
+    return `/${clean}`;
+  }
   return `${prefix}${clean}`;
 }
 

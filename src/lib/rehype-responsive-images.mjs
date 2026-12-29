@@ -51,7 +51,13 @@ export default function rehypeResponsiveImages(options = {}) {
   // 子路径部署（GitHub Pages 项目页）时，清单里的 /media/… 必须补上 base，
   // 否则 srcset 里一张都取不到，整组候选作废，浏览器退回原图甚至空图。
   const base = String(options.base ?? '/').replace(/\/+$/, '');
-  const withBase = (p) => (base && String(p).startsWith('/') ? `${base}${p}` : String(p));
+  const withBase = (p) => {
+    const value = String(p);
+    if (!base || !value.startsWith('/')) return value;
+    // 幂等：清单若已经带前缀（旧版本或旧缓存写过），不再重复加
+    if (value === base || value.startsWith(`${base}/`)) return value;
+    return `${base}${value}`;
+  };
 
   return (tree) => {
     const map = load()?.items;
