@@ -4,8 +4,9 @@
 
 **在线演示：<https://aeon20071.github.io/Pirrorism_Blog/>** —— 只含静态前台，后台与评论不在线上。
 
+[![demo](https://img.shields.io/badge/demo-%E5%9C%A8%E7%BA%BF%E6%BC%94%E7%A4%BA-0f6cbd)](https://aeon20071.github.io/Pirrorism_Blog/)
+[![release](https://img.shields.io/github/v/release/aeon20071/Pirrorism_Blog?label=release&color=0f6cbd)](https://github.com/aeon20071/Pirrorism_Blog/releases)
 [![CI](https://github.com/aeon20071/Pirrorism_Blog/actions/workflows/ci.yml/badge.svg)](https://github.com/aeon20071/Pirrorism_Blog/actions/workflows/ci.yml)
-[![version](https://img.shields.io/github/package-json/v/aeon20071/Pirrorism_Blog?label=version&color=0f6cbd)](CHANGELOG.md)
 [![license](https://img.shields.io/github/license/aeon20071/Pirrorism_Blog?color=0f6cbd)](LICENSE)
 [![astro](https://img.shields.io/badge/Astro-7-ff5d01?logo=astro&logoColor=white)](https://astro.build)
 [![tailwind](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
