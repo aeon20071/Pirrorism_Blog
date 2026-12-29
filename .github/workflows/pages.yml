@@ -1,0 +1,67 @@
+name: Pages
+
+# 把 dist 发到 GitHub Pages，作为不用自己搭服务器的在线演示。
+#
+# 这是项目页，地址带一层仓库名（https://aeon20071.github.io/Pirrorism_Blog/），
+# 所以构建时要给 BASE_PATH，站内链接才会带上这个前缀（astro.config.mjs 早就留了口子，
+# 所有内部链接都走 src/lib/url.ts）。
+#
+# 演示站是纯静态产物：评论、点赞、收藏、阅读量这些要连本机 4322 后台的功能，
+# 在演示站上会显示「没连上后台」的空态，这是预期行为，不是坏了。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: 构建并发布
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22.23.4
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 构建（子路径 + 演示域名）
+        env:
+          SITE_URL: https://aeon20071.github.io
+          BASE_PATH: /Pirrorism_Blog/
+        run: |
+          npx astro sync
+          npm run build
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 打包产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: 发布
+        id: deployment
+        uses: actions/deploy-pages@v4
