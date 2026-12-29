@@ -18,8 +18,8 @@ export function url(path: string): string {
 
 /** public 下的静态资源（图片、音视频、附件） */
 export function asset(path: string): string {
-  // 已经是完整 URL 的直接返回
-  if (/^(https?:)?\/\//.test(path)) return path;
+  // 已经是完整 URL 或非路径协议的直接返回
+  if (/^(https?:)?\/\//.test(path) || /^(mailto:|tel:|data:|javascript:)/i.test(path)) return path;
   return url(path);
 }
 

@@ -9,7 +9,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHero from '@/components/PageHero.astro';
 import { getPosts, groupByYear } from '@/lib/posts';
-import { postUrl } from '@/lib/url';
+import { asset, postUrl } from '@/lib/url';
 import { formatShortDate } from '@/lib/format';
 import { heatOf, formatCount } from '@/lib/heat';
 import { readAnnouncementFile, announcementState, sortAnnouncements } from '@/lib/announcements.mjs';
@@ -138,10 +138,10 @@ const announceTime = (iso: string) =>
                     <div class="announce-archive__body">
                       {item.body && <p class="announce-archive__text">{item.body}</p>}
                       {item.image && (
-                        <img class="announce-archive__image" src={item.image} alt="" loading="lazy" />
+                        <img class="announce-archive__image" src={asset(item.image)} alt="" loading="lazy" />
                       )}
                       {item.url && (
-                        <a class="announce-archive__link" href={item.url}>
+                        <a class="announce-archive__link" href={asset(item.url)}>
                           {item.urlLabel || '前往查看'}
                           <span aria-hidden="true">→</span>
                         </a>

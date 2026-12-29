@@ -51,7 +51,8 @@ export default defineConfig({
     // 改由 processor 显式声明：这里用官方的 remark/rehype 处理器，只多挂一个插件。
     processor: unified({
       // 正文图片补 srcset / sizes / 宽高（清单由 scripts/media-optimize.mjs 生成）
-      rehypePlugins: [rehypeResponsiveImages, rehypeProseExtras],
+      // base 一并传进去：清单里存的是相对根路径，子路径部署时要补前缀
+      rehypePlugins: [[rehypeResponsiveImages, { base: BASE_PATH }], rehypeProseExtras],
     }),
     shikiConfig: {
       themes: { light: 'github-light', dark: 'github-dark' },

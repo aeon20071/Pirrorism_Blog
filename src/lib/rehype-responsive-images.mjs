@@ -47,7 +47,12 @@ const walk = (node, visit) => {
   for (const child of node.children ?? []) walk(child, visit);
 };
 
-export default function rehypeResponsiveImages() {
+export default function rehypeResponsiveImages(options = {}) {
+  // 子路径部署（GitHub Pages 项目页）时，清单里的 /media/… 必须补上 base，
+  // 否则 srcset 里一张都取不到，整组候选作废，浏览器退回原图甚至空图。
+  const base = String(options.base ?? '/').replace(/\/+$/, '');
+  const withBase = (p) => (base && String(p).startsWith('/') ? `${base}${p}` : String(p));
+
   return (tree) => {
     const map = load()?.items;
     if (!map) return;
@@ -58,7 +63,9 @@ export default function rehypeResponsiveImages() {
       const entry = map[keyOf(props.src)];
       if (!entry?.variants?.length) return;
 
-      props.srcset = entry.variants.map((v) => `${v.src} ${v.w}w`).join(', ');
+      // 先按原始路径查清单，查到之后再补前缀，顺序不能反
+      props.src = withBase(props.src);
+      props.srcset = entry.variants.map((v) => `${withBase(v.src)} ${v.w}w`).join(', ');
       props.sizes = SIZES;
       /* 原始宽高写进去，浏览器才能在图片到达前把版面占住，避免正文跳动 */
       if (entry.w) props.width = entry.w;

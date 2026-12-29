@@ -53,6 +53,15 @@ const archive = `${url('archive/')}#${archiveAnchor}`;
     const list = root.querySelector<HTMLElement>('[data-announce-list]');
     if (!list) return;
 
+    /* 公告的链接和配图是后台填的，多半写成站内相对根路径（/archive/、/media/…）。
+       部署到子路径（GitHub Pages 项目页）时这些要补上 base，否则点进去是 404。 */
+    const BASE = import.meta.env.BASE_URL.replace(/\/+$/, '');
+    const withBase = (value: string): string => {
+      const v = String(value ?? '');
+      if (!v || /^(https?:)?\/\//.test(v) || v.startsWith('data:') || v.startsWith('mailto:')) return v;
+      return v.startsWith('/') ? `${BASE}${v}` : v;
+    };
+
     const source = root.dataset.src || '';
     const archive = root.dataset.archive || '';
     const DISMISS_KEY = 'announce-dismissed';
@@ -104,10 +113,10 @@ const archive = `${url('archive/')}#${archiveAnchor}`;
 
     const card = (item: Item) => {
       const image = item.image
-        ? `<figure class="announce__media"><img src="${esc(item.image)}" alt="" loading="lazy" decoding="async" /></figure>`
+        ? `<figure class="announce__media"><img src="${esc(withBase(item.image))}" alt="" loading="lazy" decoding="async" /></figure>`
         : '';
       const link = item.url
-        ? `<a class="announce__cta" href="${esc(item.url)}">${esc(item.urlLabel || '看看详情')}
+        ? `<a class="announce__cta" href="${esc(withBase(item.url))}">${esc(item.urlLabel || '看看详情')}
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M4 10h11m0 0-4.2-4.2M15 10l-4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>

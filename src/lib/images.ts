@@ -6,6 +6,7 @@
  * 尺寸和路径不会各说各话。
  */
 import manifest from '@/lib/generated/media-variants.json';
+import { asset } from '@/lib/url';
 
 interface Variant {
   w: number;
@@ -39,7 +40,9 @@ export function responsiveImage(
   const entry = ITEMS[keyOf(src)];
   if (!entry?.variants?.length) return null;
   return {
-    srcset: entry.variants.map((v) => `${v.src} ${v.w}w`).join(', '),
+    // 清单里的变体是相对站点根的路径，子路径部署（base）时必须补前缀，
+    // 否则浏览器会因为 srcset 里没有一张能取到而整个 srcset 失效、退回原图。
+    srcset: entry.variants.map((v) => `${asset(v.src)} ${v.w}w`).join(', '),
     sizes,
   };
 }
