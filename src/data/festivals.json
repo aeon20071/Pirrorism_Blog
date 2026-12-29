@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "mode": "fixed",
+  "mode": "auto",
   "fixed": "newyear",
   "overrides": {
     "newyear": {
