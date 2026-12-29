@@ -53,9 +53,9 @@ jobs:
           npm run build
 
       - name: 配置 Pages
+        # enablement 交给仓库设置：GITHUB_TOKEN 没有创建 Pages 站点的权限，
+        # 需要先在 Settings → Pages 把 Source 选成 "GitHub Actions"，之后这里就能正常跑。
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: 打包产物
         uses: actions/upload-pages-artifact@v3
