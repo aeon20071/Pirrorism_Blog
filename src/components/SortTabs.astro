@@ -31,6 +31,7 @@ const tabs: { key: PostSort; label: string; href: string }[] = [
         aria-current={tab.key === active ? 'page' : undefined}
       >
         {tab.label}
+        {tab.key === active && <span class="sort-tab__marker" aria-hidden="true"></span>}
       </a>
     ))
   }

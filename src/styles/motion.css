@@ -1,0 +1,127 @@
+/*
+ * motion.css — 跨页面与全局动效层
+ *
+ * 这里只放「页面之间」的事，组件自己的过渡仍写在各自样式里。
+ *
+ * 跨文档 View Transition（MPA）：
+ *   整站是静态多页，不引入 ClientRouter（那会把每个组件的脚本改成
+ *   必须在 astro:page-load 里重新绑定，成本远大于收益）。改用浏览器原生的
+ *   `@view-transition { navigation: auto }`：换页时浏览器给旧页和新页各拍一张
+ *   快照，再按下面的规则做交叉淡入。Chromium 126+ 生效，其余浏览器保持原来的
+ *   瞬时跳转 —— 属于渐进增强，不写 JS 也不会坏。
+ *
+ * 命名元素（view-transition-name）：
+ *   site-header / site-footer  顶栏与页脚，跨页面「稳住」，不参与整页淡入；
+ *   nav-indicator              桌面导航的聚焦条，从旧页位置滑到新页位置；
+ *   sort-underline             列表页的排序下划线，同样滑动过渡。
+ * 未命名的部分并进 root 快照，一起做 180ms 的淡入。
+ *
+ * 时长与曲线全部取 Fluent 2 的 motion token：出场 90ms accelerate、
+ * 入场 180ms decelerate、位移动画 250ms decelerate。
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* 顶栏 / 页脚不参与整页淡入：它们跨页面是同一块，动了反而像页面在抖 */
+  body > header {
+    view-transition-name: site-header;
+  }
+
+  body > footer {
+    view-transition-name: site-footer;
+  }
+
+  /* 顶栏 / 页脚：两张快照都原样显示，看起来就是「没动过」 */
+  ::view-transition-group(site-header),
+  ::view-transition-group(site-footer) {
+    animation: none;
+  }
+
+  ::view-transition-old(site-header),
+  ::view-transition-new(site-header),
+  ::view-transition-old(site-footer),
+  ::view-transition-new(site-footer) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  /* 旧页先退（90ms），新页再进（180ms）：中间不出现两页叠加的糊影 */
+  ::view-transition-old(root) {
+    animation: pb-vt-out 90ms var(--curveAccelerateMin) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: pb-vt-in 180ms var(--curveDecelerateMin) both;
+  }
+
+  /* 导航聚焦条：位置靠 group 的几何插值滑过去，颜色直接交给新快照 */
+  ::view-transition-group(nav-indicator) {
+    animation-duration: var(--durationGentle);
+    animation-timing-function: var(--curveDecelerateMin);
+  }
+
+  ::view-transition-old(nav-indicator) {
+    animation: pb-vt-out 80ms linear both;
+  }
+
+  ::view-transition-new(nav-indicator) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  /* 排序下划线同理，比导航稍快一点，免得和页面淡入抢注意力 */
+  ::view-transition-group(sort-underline) {
+    animation-duration: var(--durationNormal);
+    animation-timing-function: var(--curveDecelerateMin);
+  }
+
+  ::view-transition-old(sort-underline) {
+    animation: pb-vt-out 70ms linear both;
+  }
+
+  ::view-transition-new(sort-underline) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+}
+
+@keyframes pb-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pb-vt-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* 不支持跨文档过渡的浏览器（Firefox / Safari）：给首屏一次很短的淡入，
+   至少不是「白纸一拍就出来」。支持 VT 的浏览器由快照接管，不叠加两层动画。 */
+@supports not (view-transition-name: none) {
+  @media (prefers-reduced-motion: no-preference) {
+    main#main {
+      animation: pb-page-in 200ms var(--curveDecelerateMin) both;
+    }
+  }
+}
+
+@keyframes pb-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

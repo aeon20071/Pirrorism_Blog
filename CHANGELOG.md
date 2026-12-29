@@ -2,6 +2,36 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.18.0] - 2026-12-29
+
+这一版只动前台的「怎么动」：把换页、搜索、目录、导航这几处原来「啪一下就到」的地方，换成有起点的过渡；再加一层跨文档 View Transition，让整站换页不再是硬切。不动信息结构，不加页面，站点仍不上线。
+
+### 新增
+
+- **跨页过渡层**（`src/styles/motion.css`，约 140 行）：用浏览器原生跨文档 View Transition（`@view-transition { navigation: auto }`，Chromium 126+）承接换页 —— 旧页 90ms 加速淡出、新页 180ms 减速淡入，顶栏与页脚各自具名、退到 `animation: none` 保持不动，所以观感是「内容在换、框架稳住」，而不是整页一起闪。没有引入 `ClientRouter`：Astro 的 SPA 换页会把全站二十来个组件脚本改成必须在 `astro:page-load` 重绑，成本远高于收益；这里用 CSS 选择器 + 原生 API，Firefox / Safari 自动退化成原来的瞬时跳转，不写 JS 也不坏。
+- **无 VT 浏览器兜底**：`@supports not (view-transition-name: none)` 下给 `main#main` 一次 200ms 淡入 + 4px 上浮，让老浏览器也有「进入」的层次；`prefers-reduced-motion` 时整层关闭。
+
+### 变更
+
+- **顶栏聚焦条**：原来每个 `aria-current` 链接各画一条 3px 下划线，换页就是「旧页那条消失、新页那条凭空出现」。现在抽成一枚独立元素（`.site-nav__indicator`），位置由 `--nav-x / --nav-w` 驱动、200ms 减速缓动；鼠标移到哪一项、键盘焦点落到哪一项，它滑过去；鼠标离开导航回到当前页那一项。换页时它带 `view-transition-name: nav-indicator`，由浏览器把旧页位置插值到新页位置 —— 这才是「条跟着页面移动」。分类按钮的下划线也交给这枚条统一画，导航里不再有两种粗细不一致的线。
+- **文章目录指示条**：右侧目录原来靠 `.toc__link.is-active::before` 伪元素，切换是「这节亮、那节灭」，而且 `is-active` 带了 `font-weight: 600` —— 字重一变，目录项宽度跟着变，整列会横向抖一下。现在改成 `.toc__marker` 一枚 2px 竖条，按当前项的实测位置写 `--toc-y / --toc-h`，位移与高度都走 200ms 减速缓动；`.is-active` 只保留品牌色，去掉字重。移动端折叠目录展开后再量一次（`toggle` + `document.fonts.ready`），不会量到 0 高度。
+- **搜索弹窗开合**：`<dialog>` 原来 `display` 一翻就直接出现/消失。现在入场是 `opacity 0 → 1`（150ms）+ `translateY(10px) scale(.985) → 0`（250ms）配 `@starting-style`，出场反向收到 4px / .99，`::backdrop` 同步淡入淡出，`overlay` / `display` 走 `allow-discrete` 等动画走完再收。
+- **搜索结果跳转**：回车或点一条结果，原来是 `location.href` 硬赋值 —— 弹窗和整页同一帧消失。现在先给这一行上品牌底高亮、弹窗按出场动效收 120ms，再 `location.assign`，目标页由跨页过渡层接手淡入；连按两次回车有 `leaving` 去重。
+- **排序下划线**：`.sort-tab.is-active::after` 换成 `.sort-tab__marker` 元素，带 `view-transition-name: sort-underline`，在「最新 / 热度 / 热议」之间换页时下划线滑过去，而不是各自出现。
+- **主题三态开关**：三枚图标原来是 `display: none / block` 瞬切。现在叠在同一格里，靠 `opacity` + 轻微旋转缩放（150 / 200ms）交叉过渡，切换时是「换掉」不是「闪掉」。
+- **归档公告折叠**：`<details>` 的高度没法过渡，展开的内容给一次 180ms 淡入 + 4px 下落，chevron 保持原有的 180° 旋转。
+
+### 修复
+
+- 聚焦条的定位从 `offsetLeft` 改成 `getBoundingClientRect()` 差值：分类按钮的 `offsetParent` 是它自己的包裹元素，`offsetLeft` 恒为 0，鼠标移上去聚焦条会滑到导航最左边。
+- 搜索弹窗 `Esc` 原来由 `<dialog>` 默认行为直接 `close()`，绕过出场动画：改成拦下 `cancel` 事件、`preventDefault()` 后走同一条关闭路径；`close` 事件里统一清掉 `.is-closing / .is-opening` 与行上的临时高亮，下一次打开是干净状态。
+
+### 验证
+
+- `npm run check`：125 文件 0 error / 0 warning；`npm run build`：102 页、Pagefind 21 页 10421 词。
+- 真机（Chromium，1440×900 / 390×844）：`pagereveal` 事件带 `viewTransition`，跨页过渡确实在跑；导航聚焦条悬停时 `--nav-x` 逐帧插值（60ms 采样中点 → 200ms 落位），分类项位置 54+78、标签页 134+52 与实测 rect 一致；目录指示条随滚动插值（145.3px → 152px）、`.is-active` 字重回到 400；搜索弹窗入场 40ms 时 opacity 0.31 / scale 0.986，关闭与 `Esc` 都先跑 `.is-closing` 再 `close()`；移动端 390 宽无横向溢出，折叠目录展开后指示条正常出现。
+- 换页、搜索、目录滚动过程中控制台无异常、无 VT 中断报错。
+
 ## [0.17.0] - 2026-12-28
 
 这一版只动前台：把逐页评审里的 3 个重做页、9 个优化页和 8 条系统性缺陷一次改完。后台只带上一处遗留（媒体库音频预览的胶囊宽度）。站点仍不上线，只做上线准备。

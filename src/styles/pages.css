@@ -502,8 +502,9 @@
   font-weight: var(--fontWeightSemibold);
 }
 
-.sort-tab.is-active::after {
-  content: '';
+/* 当前项的下划线是一枚真实元素，带着 view-transition-name：
+   从「最新」点到「热度」时，下划线从左滑到右，而不是旧页消失、新页重画。 */
+.sort-tab__marker {
   position: absolute;
   right: 0.625rem;
   bottom: -0.0625rem;
@@ -511,6 +512,7 @@
   height: 2px;
   border-radius: 1px;
   background-color: var(--colorBrandBackground);
+  view-transition-name: sort-underline;
 }
 
 .sort-tab:focus-visible {
@@ -2052,6 +2054,24 @@
 
 .archive-announce__fold[open] > .archive-announce__sum .archive-announce__chev svg {
   transform: rotate(180deg);
+}
+
+/* 展开内容淡入 + 4px 下落；<details> 本身高度没法过渡，
+   这一层动画至少让「啪一下全出来」变成「顺下来」 */
+.archive-announce__fold[open] > .announce-archive {
+  animation: pb-fold-in var(--durationNormal) var(--curveDecelerateMin) both;
+}
+
+@keyframes pb-fold-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .announce-archive {

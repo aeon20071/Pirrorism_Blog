@@ -339,8 +339,32 @@
 
 /* ───────────── 目录 ───────────── */
 .toc {
+  position: relative;
   font-size: 0.875rem;
   line-height: 1.375rem;
+}
+
+/* 章节指示条：纵向位置由 PostLayout 的滚动脚本写进 --toc-y / --toc-h，
+   高度和位移都做过渡，换节时是「滑过去」而不是「这节亮那条灭」。 */
+.toc__marker {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 2px;
+  height: var(--toc-h, 1.375rem);
+  border-radius: 2px;
+  background-color: var(--colorBrandBackground);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--toc-y, 0px));
+  transition:
+    transform var(--durationNormal) var(--curveDecelerateMid),
+    height var(--durationNormal) var(--curveDecelerateMid),
+    opacity var(--durationFast) linear;
+}
+
+.toc__marker.is-on {
+  opacity: 1;
 }
 
 .toc__title {
@@ -392,21 +416,10 @@
   line-height: 1.25rem;
 }
 
-/* 当前章节：品牌色 + 左侧指示条。指示条用伪元素，避免占位跳动 */
+/* 当前章节：品牌色 + 滑动指示条。不加粗 —— 字重一变，整行宽度跟着变，
+   目录会左右抖一下，反而不如颜色与位置清楚。 */
 .toc__link.is-active {
   color: var(--colorBrandForeground1);
-  font-weight: var(--fontWeightSemibold);
-}
-
-.toc__link.is-active::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 0.25rem;
-  bottom: 0.25rem;
-  width: 2px;
-  border-radius: 2px;
-  background-color: var(--colorBrandBackground);
 }
 
 /* ───────────── 阅读进度条 ───────────── */

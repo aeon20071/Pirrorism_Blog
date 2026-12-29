@@ -48,8 +48,9 @@ const isActive = (href: string) => {
       <span class="hidden text-subtitle2 font-semibold sm:inline">{SITE.title}</span>
     </a>
 
-    <!-- 桌面端导航 -->
-    <nav aria-label="主导航" class="hidden items-center gap-xxs lg:flex">
+    <!-- 桌面端导航。聚焦条是一枚独立元素：鼠标移过去、换页都由它滑到新位置 -->
+    <nav aria-label="主导航" class="site-nav hidden items-center gap-xxs lg:flex" data-site-nav>
+      <span class="site-nav__indicator" data-nav-indicator aria-hidden="true"></span>
       {
         NAV.map((item) =>
           item.href === categoryHref ? (
@@ -59,18 +60,12 @@ const isActive = (href: string) => {
               href={item.href}
               aria-current={isActive(item.href) ? 'page' : undefined}
               class:list={[
-                'relative rounded-md px-m py-s text-body1 no-underline transition-colors',
+                'site-nav__link relative rounded-md px-m py-s text-body1 no-underline transition-colors',
                 'hover:bg-subtle-hover',
                 isActive(item.href) ? 'font-semibold text-fg1' : 'text-fg2',
               ]}
             >
               {item.label}
-              {isActive(item.href) && (
-                <span
-                  class="absolute inset-x-m bottom-0 h-[3px] rounded-full bg-brand"
-                  aria-hidden="true"
-                />
-              )}
             </a>
           ),
         )
@@ -104,3 +99,112 @@ const isActive = (href: string) => {
   </div>
   <MobileNav />
 </header>
+
+<style>
+  /* 聚焦条：一枚元素跟着「当前页 / 鼠标所在项 / 键盘焦点」走，
+     不再每个链接各画一条。换页时它带着 view-transition-name，
+     由浏览器把旧页的位置插值到新页的位置 —— 这就是「条移动到新页面」的过程。 */
+  .site-nav {
+    position: relative;
+  }
+
+  .site-nav__indicator {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--nav-w, 0px);
+    height: 3px;
+    border-radius: var(--borderRadiusCircular);
+    background-color: var(--colorBrandBackground);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(var(--nav-x, 0px));
+    transition:
+      transform var(--durationNormal) var(--curveDecelerateMid),
+      width var(--durationNormal) var(--curveDecelerateMid),
+      opacity var(--durationFast) var(--curveEasyEase);
+    view-transition-name: nav-indicator;
+  }
+
+  /* 没有当前项（文章页、404）时不参与快照，免得从页头左边滑出来 */
+  .site-nav__indicator:not(.is-on) {
+    view-transition-name: none;
+  }
+
+  .site-nav__indicator.is-on {
+    opacity: 1;
+  }
+
+  /* 分类是按钮不是链接，它自己的下划线交给这枚聚焦条统一画 */
+  :global(.site-nav .catmenu__trigger.is-active::after) {
+    display: none;
+  }
+</style>
+
+<script>
+  const nav = document.querySelector<HTMLElement>('[data-site-nav]');
+  const indicator = nav?.querySelector<HTMLElement>('[data-nav-indicator]');
+
+  if (nav && indicator) {
+    const items = [...nav.querySelectorAll<HTMLElement>('.site-nav__link, .catmenu__trigger')];
+    const currentItem = () =>
+      nav.querySelector<HTMLElement>('.site-nav__link[aria-current="page"], .catmenu__trigger.is-active');
+
+    let lastKey = '';
+
+    /** instant：不播过渡，直接落位（首帧、resize、字体加载完都要这样） */
+    const moveTo = (el: HTMLElement | null, instant = false) => {
+      if (!el) {
+        indicator.classList.remove('is-on');
+        lastKey = '';
+        return;
+      }
+      // 用 rect 而不是 offsetLeft：分类按钮的 offsetParent 是它自己的包裹元素，
+      // offsetLeft 量出来永远是 0，聚焦条会滑到导航最左边
+      const navBox = nav.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const x = Math.round(box.left - navBox.left);
+      const w = Math.round(box.width);
+      const key = `${x}:${w}`;
+      if (key === lastKey && indicator.classList.contains('is-on')) return;
+      lastKey = key;
+      const previous = indicator.style.transition;
+      if (instant) indicator.style.transition = 'none';
+      indicator.style.setProperty('--nav-x', `${x}px`);
+      indicator.style.setProperty('--nav-w', `${w}px`);
+      indicator.classList.add('is-on');
+      if (instant) {
+        void indicator.offsetWidth;
+        indicator.style.transition = previous;
+      }
+    };
+
+    moveTo(currentItem(), true);
+
+    items.forEach((el) => {
+      el.addEventListener('pointerenter', () => moveTo(el));
+      el.addEventListener('focus', () => moveTo(el));
+    });
+
+    // 鼠标移出导航、焦点离开导航：回到当前页那一项
+    nav.addEventListener('pointerleave', () => moveTo(currentItem()));
+    nav.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget as HTMLElement | null;
+      // 焦点进了分类下拉面板（面板挂在 body 下，不在 nav 里），不算离开导航
+      if (next?.closest?.('.catmenu__panel')) return;
+      if (!nav.contains(next)) moveTo(currentItem());
+    });
+
+    let frame = 0;
+    const reposition = () => {
+      frame = 0;
+      lastKey = '';
+      moveTo(currentItem(), true);
+    };
+    window.addEventListener('resize', () => {
+      if (!frame) frame = window.requestAnimationFrame(reposition);
+    });
+    // 字体换上来之后宽度会变，聚焦条得重新量一次
+    document.fonts?.ready.then(reposition).catch(() => {});
+  }
+</script>

@@ -35,6 +35,8 @@ const items = headings.filter((h) => h.depth === 2 || h.depth === 3);
           目录
         </p>
       )}
+      {/* 当前章节的指示条：一枚元素跟着滚动位置滑动，而不是每节各画一条 */}
+      <span class="toc__marker" data-toc-marker aria-hidden="true"></span>
       <ul class="toc__list">
         {items.map((heading) => (
           <li class:list={['toc__item', `toc__item--h${heading.depth}`]}>

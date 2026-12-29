@@ -60,18 +60,25 @@
 </button>
 
 <style>
-  /* 只显示当前状态对应的那个图标。选择器挂在 <html> 的属性上，
-     所以按钮放在顶栏还是抽屉里，表现都一致 */
+  /* 三个图标叠在同一个小格子里，只让当前状态那个亮起来：
+     透明度 + 轻微旋转 / 缩放过渡，切换时是「换掉」而不是「闪掉」。 */
   .theme-toggle svg {
-    display: none;
+    display: block;
+    grid-area: 1 / 1;
     width: 1.25rem;
     height: 1.25rem;
+    opacity: 0;
+    transform: rotate(-24deg) scale(0.82);
+    transition:
+      opacity var(--durationFast) var(--curveEasyEase),
+      transform var(--durationNormal) var(--curveDecelerateMid);
   }
 
   :global(html[data-theme-pref='auto']) .theme-toggle svg[data-when='auto'],
   :global(html[data-theme-pref='light']) .theme-toggle svg[data-when='light'],
   :global(html[data-theme-pref='dark']) .theme-toggle svg[data-when='dark'] {
-    display: block;
+    opacity: 1;
+    transform: none;
   }
 </style>
 

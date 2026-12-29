@@ -137,6 +137,11 @@ const pool = posts.map((post) => {
   const PAGEFIND_URL = dialog?.dataset.pagefindUrl ?? '/pagefind/pagefind.js';
   const BASE = dialog?.dataset.base ?? '/';
   const API = (dialog?.dataset.api ?? '').replace(/\/+$/, '');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** 已经点了某条结果、正在收弹窗准备跳转 */
+  let leaving = false;
+  /** 关闭动画的定时器（浏览器 setTimeout 的 id，不是 Node 的 Timeout） */
+  let closeTimer: number | undefined;
   const SUGGESTIONS: { url: string; title: string; category: string; meta: string }[] = (() => {
     try {
       return JSON.parse(dialog?.dataset.suggestions || '[]');
@@ -468,13 +473,31 @@ const pool = posts.map((post) => {
     applyActive();
   }
 
+  /**
+   * 打开一条结果。
+   * 先给这一行上「选中」态、把弹窗按出场动效收掉，再跳转 —— 直接 location.href
+   * 会让弹窗连同整页「啪」一下消失。目标页本身由跨文档 View Transition 接手淡入。
+   */
+  function navigate(href: string, row?: HTMLElement | null) {
+    if (leaving) return;
+    leaving = true;
+    row?.setAttribute('data-opening', 'true');
+    dialog?.classList.add('is-opening');
+    window.setTimeout(
+      () => {
+        location.assign(href);
+      },
+      reduceMotion ? 0 : 120,
+    );
+  }
+
   function openActive() {
     const links = listEl?.querySelectorAll<HTMLAnchorElement>('.search-row') ?? [];
     const target = links[activeIndex] ?? links[0];
     if (!target) return;
     // 真的打开了一条结果，才算「搜过这个词」
     if (input?.value.trim()) rememberQuery(input.value);
-    location.href = target.href;
+    navigate(target.href, target);
   }
 
   async function run(query: string) {
@@ -540,6 +563,9 @@ const pool = posts.map((post) => {
 
   function open() {
     if (!dialog) return;
+    leaving = false;
+    window.clearTimeout(closeTimer);
+    dialog.classList.remove('is-closing');
     if (!dialog.open) dialog.showModal();
     if (!input?.value.trim()) {
       // 打开就给一点可读的东西，而不是一片空白
@@ -551,8 +577,19 @@ const pool = posts.map((post) => {
     input?.select();
   }
 
+  /** 关闭要等出场动画走完；Esc（cancel 事件）与点遮罩都走这里 */
   function close() {
-    dialog?.close();
+    if (!dialog?.open) return;
+    if (reduceMotion) {
+      dialog.close();
+      return;
+    }
+    dialog.classList.add('is-closing');
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      dialog.classList.remove('is-closing');
+      dialog.close();
+    }, 150);
   }
 
   document.querySelectorAll('[data-search-open]').forEach((btn) =>
@@ -563,6 +600,18 @@ const pool = posts.map((post) => {
   // 点击遮罩（dialog 元素本身）关闭
   dialog?.addEventListener('click', (event) => {
     if (event.target === dialog) close();
+  });
+
+  // Esc：dialog 默认会立刻 close，先把这次取消拦下来走动画
+  dialog?.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    close();
+  });
+
+  // 关闭完成后收尾：清掉临时态，下次打开是干净的
+  dialog?.addEventListener('close', () => {
+    dialog.classList.remove('is-closing', 'is-opening');
+    listEl?.querySelectorAll('.search-row[data-opening]').forEach((row) => row.removeAttribute('data-opening'));
   });
 
   // 全局快捷键 Ctrl/Cmd + K
@@ -594,15 +643,78 @@ const pool = posts.map((post) => {
     timer = setTimeout(() => void run(input.value), 180);
   });
 
-  // 鼠标点开结果也算搜过这一次
+  // 鼠标点开结果也算搜过这一次，并且走同一套「先收起、再跳转」的动效
   listEl?.addEventListener('click', (event) => {
-    if ((event.target as HTMLElement).closest('.search-row') && input?.value.trim()) {
-      rememberQuery(input.value);
-    }
+    const row = (event.target as HTMLElement).closest<HTMLAnchorElement>('.search-row');
+    if (!row) return;
+    event.preventDefault();
+    if (input?.value.trim()) rememberQuery(input.value);
+    navigate(row.href, row);
   });
 </script>
 
 <style>
+  /* 弹窗开合：Fluent 2 的 Dialog 动效 —— 入场 250ms「淡入 + 从下方 10px 托起
+     + 0.985 放大」，出场 150ms 反向收掉。遮罩同步淡入淡出。
+     用 @starting-style 让首次显示也有起点，关闭则在脚本里先挂 .is-closing
+     等动画走完再 close()，不然 dialog 会瞬间消失。 */
+  #search-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    transition:
+      opacity var(--durationFast) var(--curveDecelerateMin),
+      transform var(--durationGentle) var(--curveDecelerateMin),
+      overlay var(--durationGentle) allow-discrete,
+      display var(--durationGentle) allow-discrete;
+  }
+
+  #search-dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    #search-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+  }
+
+  #search-dialog.is-closing,
+  #search-dialog.is-opening {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+
+  #search-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity var(--durationFast) var(--curveEasyEase),
+      overlay var(--durationGentle) allow-discrete,
+      display var(--durationGentle) allow-discrete;
+  }
+
+  #search-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    #search-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  #search-dialog.is-closing::backdrop,
+  #search-dialog.is-opening::backdrop {
+    opacity: 0;
+  }
+
+  /* 选中某条结果、准备跳走时，那一条先亮一下，给「点到了」一个落点 */
+  #search-results :global(.search-row[data-opening='true']) {
+    background-color: var(--colorBrandBackground2);
+    outline-color: var(--colorBrandStroke2, var(--colorBrandStroke1));
+  }
+
   /* 搜索结果里的关键词高亮。元素由 JS 动态创建，所以要用 :global() 绕过 Astro 的样式作用域。 */
   #search-results :global(mark) {
     background-color: var(--colorBrandBackground2);

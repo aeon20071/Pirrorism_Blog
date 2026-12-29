@@ -340,6 +340,7 @@ const ld = [
   const cover = document.querySelector<HTMLElement>('[data-cover]');
   const coverImg = document.querySelector<HTMLElement>('[data-cover-img]');
   const headings = [...document.querySelectorAll<HTMLElement>('.prose :is(h2, h3)[id]')];
+  const tocs = [...document.querySelectorAll<HTMLElement>('[data-toc]')];
   const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('.toc__link')];
 
   /* ── 0. 阅读量上报 ───────────────────────────────────────
@@ -458,6 +459,32 @@ const ld = [
       if (active) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
+
+    // 指示条：按当前项在目录里的位置写 --toc-y / --toc-h，
+    // 位移与高度都走 CSS 过渡，换节时是滑过去
+    for (const nav of tocs) {
+      const marker = nav.querySelector<HTMLElement>('[data-toc-marker]');
+      if (!marker) continue;
+      const active = id
+        ? [...nav.querySelectorAll<HTMLAnchorElement>('.toc__link')].find(
+            (link) => decodeURIComponent(link.hash.replace(/^#/, '')) === id,
+          )
+        : undefined;
+      if (!active) {
+        marker.classList.remove('is-on');
+        continue;
+      }
+      const navBox = nav.getBoundingClientRect();
+      const linkBox = active.getBoundingClientRect();
+      if (linkBox.height < 1) {
+        // 移动端目录还折着，量不到高度；等展开后再算
+        marker.classList.remove('is-on');
+        continue;
+      }
+      marker.style.setProperty('--toc-y', `${linkBox.top - navBox.top + 4}px`);
+      marker.style.setProperty('--toc-h', `${Math.max(linkBox.height - 8, 10)}px`);
+      marker.classList.add('is-on');
+    }
   };
 
   let frame = 0;
@@ -506,6 +533,9 @@ const ld = [
 
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule);
+  // 移动端目录展开 / 收起、字体换上来，目录项的高度都会变，指示条要重量
+  document.querySelectorAll('.post-toc-mobile').forEach((el) => el.addEventListener('toggle', schedule));
+  document.fonts?.ready.then(schedule).catch(() => {});
   update();
 
   /* ── 3. 标题锚点 ─────────────────────────────────────────

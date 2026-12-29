@@ -18,6 +18,7 @@
  *  14. lightbox.css          图片灯箱
  *  15. drawer.css            移动端导航抽屉
  *  16. festival.css          节日主题：首页右上角图案、雪 / 雨粒子层
+ *  17. motion.css            跨页面过渡（View Transition）与首屏淡入
  *
  * 只在 BaseLayout.astro 里 import 一次。
  */
@@ -37,3 +38,4 @@
 @import './lightbox.css';
 @import './drawer.css';
 @import './festival.css';
+@import './motion.css';
