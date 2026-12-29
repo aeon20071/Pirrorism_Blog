@@ -4,6 +4,11 @@ import { SITE } from '@/config';
 import { asset } from '@/lib/url';
 
 const year = new Date().getFullYear();
+/**
+ * 后台入口。后台进程只监听 127.0.0.1，线上（Pages）没有它，
+ * 所以线上构建时把 PUBLIC_ADMIN_URL 置空，这一块就不渲染，避免给访客一个死链。
+ */
+const adminUrl = (import.meta.env.PUBLIC_ADMIN_URL ?? 'http://127.0.0.1:4322').trim();
 ---
 
 <footer class="mt-xxxl border-t border-stroke-subtle">
@@ -12,7 +17,7 @@ const year = new Date().getFullYear();
   >
     <p>© {year} {SITE.author} · {SITE.title}</p>
 
-    <nav aria-label="页脚链接" class="flex items-center gap-l">
+    <nav aria-label="页脚链接" class="flex flex-wrap items-center gap-l">
       {
         SITE.links.github && (
           <a href={SITE.links.github} target="_blank" rel="noopener noreferrer" class="no-underline hover:underline">
@@ -24,6 +29,62 @@ const year = new Date().getFullYear();
       <a href={asset('links/')} class="no-underline hover:underline">友链</a>
       <a href={asset('subscribe/')} class="no-underline hover:underline">订阅</a>
       <a href={asset(SITE.links.rss)} class="no-underline hover:underline">RSS</a>
+      {
+        adminUrl && (
+          <a class="footer-admin" href={adminUrl} target="_blank" rel="noopener noreferrer">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+              <path
+                d="M4.6 3.4h4v4M8.6 3.4 3.6 8.4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            后台管理
+          </a>
+        )
+      }
     </nav>
   </div>
 </footer>
+
+<style>
+  /* 次级按钮：1px 描边 + 悬停换到底色，动效只用 Fluent 的 fast / decelerateMid */
+  .footer-admin {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStrokeSubtle);
+    border-radius: var(--borderRadiusLarge);
+    color: var(--colorNeutralForeground2);
+    text-decoration: none;
+    transition:
+      background-color var(--durationFast) var(--curveDecelerateMid),
+      border-color var(--durationFast) var(--curveDecelerateMid),
+      color var(--durationFast) var(--curveDecelerateMid);
+  }
+
+  .footer-admin:hover {
+    background-color: var(--colorSubtleBackgroundHover);
+    border-color: transparent;
+    color: var(--colorBrandForeground1);
+  }
+
+  .footer-admin:active {
+    background-color: var(--colorSubtleBackgroundPressed);
+  }
+
+  .footer-admin:focus-visible {
+    outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .footer-admin {
+      transition: none;
+    }
+  }
+</style>

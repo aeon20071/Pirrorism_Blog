@@ -2,6 +2,20 @@
 
 版本号规则见 README「版本号规则」：上线前固定 `0.MINOR.PATCH`，功能与结构调整走 MINOR，修复与文档走 PATCH，每次发版打 `vX.Y.Z` 标签。
 
+## [0.19.0] - 2026-12-29
+
+以前想进后台，得自己记住 `127.0.0.1:4322` 这个地址。这一版把它放到页脚，顺手解决一个隐患：线上是纯静态站，没有后台进程，页脚不能挂一个点开后必然失败的链接。
+
+### 新增
+
+- **页脚「后台管理」入口**（`src/components/Footer.astro`）：导航组末尾一枚次级按钮，1px `--colorNeutralStrokeSubtle` 描边、`--borderRadiusLarge` 圆角，悬停换 `--colorSubtleBackgroundHover` 并把文字转成品牌色，按下走 `--colorSubtleBackgroundPressed`，过渡统一 `--durationFast` + `--curveDecelerateMid`；`prefers-reduced-motion` 时关闭过渡。右侧带一枚 12px 的外链箭头（`stroke-linecap: round`，和全站图标的描边口径一致），指向后台地址并在新标签页打开。
+- **`PUBLIC_ADMIN_URL` 变量**：默认 `http://127.0.0.1:4322`；置空则整个入口不渲染。
+
+### 变更
+
+- **Pages 构建注入空值**（`.github/workflows/pages.yml`）：线上没有后台进程，`PUBLIC_ADMIN_URL: ''` 让这个入口不出现在演示站，访客不会点到一个连不上的 `127.0.0.1`。
+- **页脚导航允许换行**：链接组加 `flex-wrap`，移动端多了这枚按钮也不会把版权行挤成一条。
+
 ## [0.18.0] - 2026-12-29
 
 这一版只动前台的「怎么动」：把换页、搜索、目录、导航这几处原来「啪一下就到」的地方，换成有起点的过渡；再加一层跨文档 View Transition，让整站换页不再是硬切。不动信息结构，不加页面，站点仍不上线。

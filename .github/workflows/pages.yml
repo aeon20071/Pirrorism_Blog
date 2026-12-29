@@ -48,6 +48,8 @@ jobs:
         env:
           SITE_URL: https://aeon20071.github.io
           BASE_PATH: /Pirrorism_Blog/
+          # 线上没有后台进程，页脚的「后台管理」入口置空不渲染
+          PUBLIC_ADMIN_URL: ''
         run: |
           npx astro sync
           npm run build
