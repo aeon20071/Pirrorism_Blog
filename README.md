@@ -2,6 +2,8 @@
 
 一个跑在自己电脑上的个人博客：**Astro 7 + Tailwind CSS 4** 输出纯静态 HTML，视觉按 **Fluent 2** 的官方 token 手写，评论和写作后台是同一台机器上的一个 Node 进程，只监听 `127.0.0.1`。
 
+**在线演示：<https://aeon20071.github.io/Pirrorism_Blog/>** —— 只含静态前台，后台与评论不在线上。
+
 [![CI](https://github.com/aeon20071/Pirrorism_Blog/actions/workflows/ci.yml/badge.svg)](https://github.com/aeon20071/Pirrorism_Blog/actions/workflows/ci.yml)
 [![version](https://img.shields.io/github/package-json/v/aeon20071/Pirrorism_Blog?label=version&color=0f6cbd)](CHANGELOG.md)
 [![license](https://img.shields.io/github/license/aeon20071/Pirrorism_Blog?color=0f6cbd)](LICENSE)
@@ -100,6 +102,8 @@ npm run admin        # http://127.0.0.1:4322
 
 完整的初始化、每个模块怎么单独调试、写文章的约定、上线前要改什么，见 **[docs/HANDBOOK.md](docs/HANDBOOK.md)**。
 
+要部署到子路径（例如 `https://<user>.github.io/<repo>/`），构建时给两个环境变量：`SITE_URL=https://<user>.github.io`、`BASE_PATH=/<repo>/`，然后发布 `dist/`。仓库自带 `.github/workflows/pages.yml`，push 到 main 就自动构建并发布到 Pages。
+
 ## 目录
 
 ```
@@ -118,7 +122,7 @@ docs/           手册与截图
 
 ## 状态
 
-还没上线，在做上线准备：`SITE_URL` 没配时 canonical 会写成 `example.com`。前台功能是完整的，后台只在本机跑，别往外暴露。
+前台已部署在 GitHub Pages 的子路径下（[在线演示](https://aeon20071.github.io/Pirrorism_Blog/)），构建时注入 `SITE_URL` 与 `BASE_PATH`，站内链接、图片和 `srcset` 统一由 `src/lib/url.ts` 补前缀。后台与评论仍只在本机跑，别往外暴露；线上只有静态页面，评论、收藏、阅读量按“无后台”降级。
 
 <p align="center"><img src="docs/screens/mobile-dark.webp" width="300" alt="移动端首页：抽屉导航、分类条、文章卡"></p>
 
