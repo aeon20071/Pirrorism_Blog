@@ -1,0 +1,66 @@
+name: Release
+
+# 推一个 v* tag 就发一版 Release，正文直接从 CHANGELOG.md 里同版本的段落取，
+# 这样版本说明只有一处来源，不用在网页上再手写一遍。
+# 也可在 Actions 页面手动重跑（tag 已经在仓库里时用得到）。
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要重新发布的 tag（例如 v0.18.0），必须已存在
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 从 CHANGELOG 取出本版正文
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          python3 - "$ver" > notes.md <<'PY'
+          import re
+          import sys
+
+          ver = sys.argv[1]
+          text = open('CHANGELOG.md', encoding='utf-8').read()
+          m = re.search(r'^## \[' + re.escape(ver) + r'\][^\n]*\n(.*?)(?=^## \[|\Z)', text, re.S | re.M)
+          body = (m.group(1).strip() if m else '')
+          print(body or f'这一版的改动见 CHANGELOG.md 的 {ver} 段。')
+          PY
+          echo "----- notes.md -----"
+          cat notes.md
+
+      - name: 发布 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "已存在，改为更新正文"
+            gh release edit "$TAG" --title "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag
+          fi
+          gh release view "$TAG" --json url --jq .url
